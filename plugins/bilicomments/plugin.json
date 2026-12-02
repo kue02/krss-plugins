@@ -1,0 +1,28 @@
+{
+  "id": "bilicomments",
+  "name": "B 站评论",
+  "version": "1.0.0",
+  "transport": "http",
+  "entrypoint": "./bilicomments",
+  "capabilities": [
+    "contributions",
+    "ui"
+  ],
+  "permissions": [
+    "network",
+    "ui:custom",
+    "settings"
+  ],
+  "contributions": [
+    {
+      "id": "comments",
+      "surface": "entry.detail.footer",
+      "page": "index.html",
+      "match": "bilibili.com,b23.tv",
+      "label": "评论",
+      "icon": "message-circle",
+      "selection": "none",
+      "action": ""
+    }
+  ]
+}

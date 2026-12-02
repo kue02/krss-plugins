@@ -1,0 +1,5 @@
+module github.com/kue02/krss-plugins/plugins/bilicomments
+
+go 1.25.5
+
+require github.com/kue02/krss/sdk v0.1.0

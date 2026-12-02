@@ -1,0 +1,27 @@
+{
+  "id": "youtubecomments",
+  "name": "YouTube 评论",
+  "version": "1.0.0",
+  "transport": "http",
+  "entrypoint": "./youtubecomments",
+  "capabilities": [
+    "contributions",
+    "ui"
+  ],
+  "permissions": [
+    "network",
+    "ui:custom"
+  ],
+  "contributions": [
+    {
+      "id": "comments",
+      "surface": "entry.detail.footer",
+      "page": "index.html",
+      "match": "youtube.com,youtu.be",
+      "label": "评论",
+      "icon": "message-circle",
+      "selection": "none",
+      "action": ""
+    }
+  ]
+}

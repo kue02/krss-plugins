@@ -1,0 +1,28 @@
+{
+  "id": "zhihucomments",
+  "name": "知乎评论",
+  "version": "1.0.0",
+  "transport": "http",
+  "entrypoint": "./zhihucomments",
+  "capabilities": [
+    "contributions",
+    "ui"
+  ],
+  "permissions": [
+    "network",
+    "ui:custom",
+    "settings"
+  ],
+  "contributions": [
+    {
+      "id": "comments",
+      "surface": "entry.detail.footer",
+      "page": "index.html",
+      "match": "zhihu.com",
+      "label": "知乎评论",
+      "icon": "message-circle",
+      "selection": "none",
+      "action": ""
+    }
+  ]
+}
