@@ -1,5 +1,202 @@
 {
   "version": 1,
   "generatedAt": "2026-12-02",
-  "plugins": []
+  "plugins": [
+    {
+      "id": "bark",
+      "name": "Bark 推送",
+      "description": "把订阅条目推送到手机（Bark）",
+      "version": "1.0.0",
+      "platforms": {
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/bark-1.0.0-linux_amd64.zip",
+          "sha256": "865ced61f0ea95bb1a2bb5a8d987e56c68b9eae0cb491d660076571b84807ef5",
+          "size": 3069210
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/bark-1.0.0-linux_arm64.zip",
+          "sha256": "5a65f15b785a0b12d908ed7c263b5bb05a357dac4e41c852b9b454a508ee50ca",
+          "size": 2757563
+        },
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/bark-1.0.0-darwin_amd64.zip",
+          "sha256": "111b72da6e9bf489ea2f585fc104ea7e0665e7801509b9ff9b0593d1df267c58",
+          "size": 3120231
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/bark-1.0.0-darwin_arm64.zip",
+          "sha256": "981998e29da56704244f5ccb8c6c21ab68cd224a8c7dcfd3e8bd6165246f7194",
+          "size": 2861511
+        }
+      }
+    },
+    {
+      "id": "rsshub",
+      "name": "RSSHub 适配",
+      "description": "RSSHub 实例适配与抓取失败归类",
+      "version": "1.0.0",
+      "platforms": {
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/rsshub-1.0.0-linux_amd64.zip",
+          "sha256": "073a9eb13926be368e730d121f46755afdecb0afa22767fa052b0e774200df5d",
+          "size": 2951119
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/rsshub-1.0.0-linux_arm64.zip",
+          "sha256": "f30660ba00758695ef13025a532d0a09132d8b15d5dc4a6fd9eb57ecbba8cd1e",
+          "size": 2649565
+        },
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/rsshub-1.0.0-darwin_amd64.zip",
+          "sha256": "82be518952cbe02a5dfb3a309dcd7da710c7598dfe07d180c426ebf2c258691b",
+          "size": 2999710
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/rsshub-1.0.0-darwin_arm64.zip",
+          "sha256": "71bbd83db0f783e9c788dfd5d63941d553ff622ddf8f72963dabfc7828828104",
+          "size": 2750321
+        }
+      }
+    },
+    {
+      "id": "bilicomments",
+      "name": "B 站评论",
+      "description": "在视频详情页显示 B 站视频评论",
+      "version": "1.0.0",
+      "platforms": {
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/bilicomments-1.0.0-linux_amd64.zip",
+          "sha256": "46a003c4b6d3c97a791ed221ecfd13fcb5a6cabe55ac9471d5cac01047c87914",
+          "size": 2860002
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/bilicomments-1.0.0-linux_arm64.zip",
+          "sha256": "dcec649a225aff3928a2fa487826b00a28aa9dce753edbeb2d4370ac85e07b59",
+          "size": 2569420
+        },
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/bilicomments-1.0.0-darwin_amd64.zip",
+          "sha256": "5d234fdf2d313e128bb3c1d9896be3e05b67eae50004d42d34562b2ce96b018b",
+          "size": 2905054
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/bilicomments-1.0.0-darwin_arm64.zip",
+          "sha256": "720a416c50247fb6c324b7c48d193e8d22d67fdb96f05d385c240b32226a7706",
+          "size": 2665221
+        }
+      }
+    },
+    {
+      "id": "youtubecomments",
+      "name": "YouTube 评论",
+      "description": "在视频详情页显示 YouTube 视频评论",
+      "version": "1.0.0",
+      "platforms": {
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/youtubecomments-1.0.0-linux_amd64.zip",
+          "sha256": "554c7fc40fbeb43cd5b98e075644f8a64555c872680f02daa11f22e6a2c363d9",
+          "size": 2858057
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/youtubecomments-1.0.0-linux_arm64.zip",
+          "sha256": "030a8669fd24dad8589f91344a74c9dc76b009111deafa8634df977ed62e1a89",
+          "size": 2567798
+        },
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/youtubecomments-1.0.0-darwin_amd64.zip",
+          "sha256": "2fe449e48e710fa43118347ec85b68f42c77bfed8b877714a3e3f7dad5c38e3d",
+          "size": 2904656
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/youtubecomments-1.0.0-darwin_arm64.zip",
+          "sha256": "a11fbaf0c0ac4dd023aaaa9e48b9799b09a46fa4c461bb4c3ada22e29ac7d402",
+          "size": 2662955
+        }
+      }
+    },
+    {
+      "id": "zhihucomments",
+      "name": "知乎评论",
+      "description": "在文章详情页显示知乎文章 / 回答的评论（需登录）",
+      "version": "1.0.0",
+      "platforms": {
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/zhihucomments-1.0.0-linux_amd64.zip",
+          "sha256": "eeeadc78a755113bd3897dd693179d8ad964b76433003c6276e833798219834e",
+          "size": 2861926
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/zhihucomments-1.0.0-linux_arm64.zip",
+          "sha256": "299bf7918e837b6379aee68a0b0df44621543cf077e08536fc4621bfb28599b5",
+          "size": 2571507
+        },
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/zhihucomments-1.0.0-darwin_amd64.zip",
+          "sha256": "f05429d5505f34cb40540c37c87bfcc19ec7d434172ef28f850bfc22358803a1",
+          "size": 2908241
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/zhihucomments-1.0.0-darwin_arm64.zip",
+          "sha256": "74cf5e1e04c062c506493f9f512e65035087b3c76c34cd51d0ca6413ea677749",
+          "size": 2666374
+        }
+      }
+    },
+    {
+      "id": "githubavatar",
+      "name": "GitHub 头像",
+      "description": "让 GitHub 订阅源显示账号头像",
+      "version": "1.0.0",
+      "platforms": {
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/githubavatar-1.0.0-linux_amd64.zip",
+          "sha256": "ce7c18b3f13a0679fbc61de00a02cc4b943810698f937525f8928a6f52d4b1c5",
+          "size": 2942472
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/githubavatar-1.0.0-linux_arm64.zip",
+          "sha256": "ee55a99ea94f0e0fa22e587588abbbf43dcf153e219dfd7db7e8faed262cc357",
+          "size": 2641077
+        },
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/githubavatar-1.0.0-darwin_amd64.zip",
+          "sha256": "5a67ebd2ea4f47c33820f883c10b1db52eec1d6b2c2d86223060423c2d233bf0",
+          "size": 2990734
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/githubavatar-1.0.0-darwin_arm64.zip",
+          "sha256": "2dc2266fc99725675a21ef4c2206973a5a9106ecea6276029230a1f45812551a",
+          "size": 2742949
+        }
+      }
+    },
+    {
+      "id": "wechatread",
+      "name": "微信公众号正文",
+      "description": "修复公众号正文抓取，并让「查看原文」可同源内嵌",
+      "version": "1.0.0",
+      "platforms": {
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/wechatread-1.0.0-linux_amd64.zip",
+          "sha256": "13d90d4b3e5adb9056f22f76cd88ae53de78ced69d6ff9cdcb794d6a481be26e",
+          "size": 2945112
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/wechatread-1.0.0-linux_arm64.zip",
+          "sha256": "4cc833f3b722d029edbc7fc3f3fb52918049c993fdece6b779eb7ab3cfffc83c",
+          "size": 2651141
+        },
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/wechatread-1.0.0-darwin_amd64.zip",
+          "sha256": "ce3b094f0d680b59be3af03a788b4c5d3efe4a029d5dccb40d23d64bcce6887c",
+          "size": 2996133
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.1.0/wechatread-1.0.0-darwin_arm64.zip",
+          "sha256": "0ab7f2af065a5c801d6924b6fb4604691ce1a64d838068765dd99336270e0b3a",
+          "size": 2749269
+        }
+      }
+    }
+  ]
 }
