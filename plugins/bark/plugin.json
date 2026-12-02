@@ -1,0 +1,9 @@
+{
+  "id": "bark",
+  "name": "Bark 推送",
+  "version": "1.0.0",
+  "transport": "http",
+  "entrypoint": "./bark",
+  "capabilities": ["action", "contributions", "settings"],
+  "permissions": []
+}
