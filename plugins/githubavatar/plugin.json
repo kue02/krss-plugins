@@ -1,0 +1,9 @@
+{
+  "id": "githubavatar",
+  "name": "GitHub 头像",
+  "version": "1.0.0",
+  "transport": "http",
+  "entrypoint": "./githubavatar",
+  "capabilities": ["feed-icon"],
+  "permissions": []
+}
