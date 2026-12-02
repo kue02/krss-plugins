@@ -7,9 +7,10 @@ go.work.sum
 .DS_Store
 
 # 插件目录只保留源码类文件，屏蔽编译出的同名二进制
-plugins/*/*
-!plugins/*/*.go
-!plugins/*/*.json
-!plugins/*/go.mod
-!plugins/*/go.sum
-!plugins/*/README.md
+plugins/**
+!plugins/**/
+!plugins/**/*.go
+!plugins/**/*.json
+!plugins/**/go.mod
+!plugins/**/go.sum
+!plugins/**/README.md
