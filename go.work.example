@@ -1,0 +1,6 @@
+go 1.25.5
+
+use ./plugins/hello-menu
+
+// 指向本机 Krss 仓库里的 sdk 目录（按实际路径修改）
+use ../krss/sdk

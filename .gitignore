@@ -1,0 +1,15 @@
+# 构建产物
+dist/
+# 本地开发用 workspace（不提交，见 go.work.example）
+go.work
+go.work.sum
+*.out
+.DS_Store
+
+# 插件目录只保留源码类文件，屏蔽编译出的同名二进制
+plugins/*/*
+!plugins/*/*.go
+!plugins/*/*.json
+!plugins/*/go.mod
+!plugins/*/go.sum
+!plugins/*/README.md

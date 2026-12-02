@@ -1,0 +1,19 @@
+{
+  "id": "hello-menu",
+  "name": "打个招呼",
+  "version": "0.1.0",
+  "transport": "http",
+  "entrypoint": "./hello-menu",
+  "capabilities": ["action"],
+  "permissions": ["entries:read"],
+  "contributions": [
+    {
+      "id": "hi",
+      "surface": "entry.contextMenu",
+      "action": "hi",
+      "label": "打个招呼",
+      "icon": "sparkles",
+      "selection": "single"
+    }
+  ]
+}
