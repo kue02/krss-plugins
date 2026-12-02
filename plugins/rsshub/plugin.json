@@ -1,7 +1,7 @@
 {
   "id": "rsshub",
   "name": "RSSHub 适配",
-  "version": "1.0.0",
+  "version": "0.0.1",
   "transport": "http",
   "entrypoint": "./rsshub",
   "capabilities": ["fetchClassifier", "settings"],

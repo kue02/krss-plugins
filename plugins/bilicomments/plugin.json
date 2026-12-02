@@ -1,7 +1,7 @@
 {
   "id": "bilicomments",
   "name": "B 站评论",
-  "version": "1.0.0",
+  "version": "0.0.1",
   "transport": "http",
   "entrypoint": "./bilicomments",
   "capabilities": [
