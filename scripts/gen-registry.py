@@ -91,15 +91,15 @@ def collect(base_url: str | None, repo: str) -> dict:
             item["network"] = manifest["network"]
         if manifest.get("credentialSites"):
             item["credentialSites"] = manifest["credentialSites"]
-        # 详情面板用：插件主页（默认指向仓库里的插件目录）+ README 原文。
-        # README 内联进 registry.json（每个几百字节），商店不必再打 GitHub raw；
-        # Krss 后端用 goldmark 转成 HTML 给前端渲染。
+        # 详情面板用：插件主页 + README 地址。清单只放地址不放全文，
+        # 点「查看详情」时由 Krss 后端按需拉取并缓存（README 几千字也不占清单）。
         item["homepage"] = manifest.get("homepage") or (
             f"https://github.com/{repo}/tree/main/plugins/{pid}"
         )
-        readme_path = manifest_path.parent / "README.md"
-        if readme_path.is_file():
-            item["readme"] = readme_path.read_text(encoding="utf-8")
+        if (manifest_path.parent / "README.md").is_file():
+            item["readmeUrl"] = manifest.get("readmeUrl") or (
+                f"https://raw.githubusercontent.com/{repo}/main/plugins/{pid}/README.md"
+            )
         plugins.append(item)
     return {
         "version": 1,

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T12:17:18Z",
+  "generatedAt": "2026-12-03T12:42:07Z",
   "plugins": [
     {
       "id": "bark",
@@ -17,7 +17,7 @@
         ]
       },
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/bark",
-      "readme": "# bark\n\nBark 推送插件（官方）。把订阅条目推送到手机。\n\n- 动作 `notify`：规则命中后发送；界面右键菜单也可手动推送（三种贡献位）。\n- 设置：`url`（全局推送地址，secret）。规则里填地址优先，留空走这里。\n- 出网用默认 `http.Client`；错误信息里的目标地址会打码（只留 host、抹掉设备 key）。\n\n源码与本体内置轨同源（`extractHost` 从 `backend/pkg/network` 精简内联，去掉宿主内部依赖）。\n"
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/bark/README.md"
     },
     {
       "id": "bilicomments",
@@ -45,7 +45,7 @@
         "bilibili"
       ],
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/bilicomments",
-      "readme": "# bilicomments\n\nB 站评论（官方外部插件）。在视频详情页显示 B 站视频评论。\n\n- 形态：一条 `entry.detail.footer` 富面板，页面用沙箱 iframe 渲染，出网走宿主 `krss.net` 代理。\n- 命中：`bilibili.com,b23.tv`。\n- 界面资源随插件 embed（`internal/bilicomments/ui/`），经宿主 `/api/plugins/bilicomments/ui/` 代理。\n- 源码与本体内置轨同源（`backend/internal/plugin/builtin/bilicomments`），迁移时仅改注册方式与 transport。\n"
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/bilicomments/README.md"
     },
     {
       "id": "githubavatar",
@@ -63,7 +63,7 @@
         ]
       },
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/githubavatar",
-      "readme": "# githubavatar\n\n让 GitHub 订阅源显示账号头像（FeedIconProvider）。\n"
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/githubavatar/README.md"
     },
     {
       "id": "rsshub",
@@ -80,7 +80,7 @@
         ]
       },
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/rsshub",
-      "readme": "# rsshub\n\nRSSHub 实例适配插件（官方）。\n\n- **抓取失败归类**：订阅指向自建 RSSHub 实例时，把实例错误页里的真实原因翻成人话\n  （`rsshub route not found:` / `rsshub upstream error:` / `rsshub unreachable:`）。\n- **实例设置**：`base_url`（自有实例地址）、`access_key`（可选，拼进地址的 key 参数）。\n\n设置经 SDK 的 `SettingsReceiver` 注入（`sdk.Serve` 自动调用 `ConfigureSettings`），\n插件代码用 `plugin.Settings` 读取；宿主对外部插件用裸键，SDK 负责抹平 `plugin.<id>.` 前缀。\n\n源码与本体内置轨同源，纯搬迁；停用本插件 = 回到「只存 HTTP xxx」的老样子。\n"
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/rsshub/README.md"
     },
     {
       "id": "wechatread",
@@ -99,7 +99,7 @@
         ]
       },
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/wechatread",
-      "readme": "# wechatread\n\n阅读模式直接从公众号网页的 js_content 抽取正文（ReadabilityExtractor + OriginalSiteRenderer）。\n"
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/wechatread/README.md"
     },
     {
       "id": "youtubecomments",
@@ -124,7 +124,7 @@
         ]
       },
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/youtubecomments",
-      "readme": "# youtubecomments\n\nYouTube 评论（官方外部插件）。在视频详情页显示 YouTube 视频评论。\n\n- 形态：一条 `entry.detail.footer` 富面板，页面用沙箱 iframe 渲染，出网走宿主 `krss.net` 代理。\n- 命中：`youtube.com,youtu.be`。\n- 界面资源随插件 embed（`internal/youtubecomments/ui/`），经宿主 `/api/plugins/youtubecomments/ui/` 代理。\n- 源码与本体内置轨同源（`backend/internal/plugin/builtin/youtubecomments`），迁移时仅改注册方式与 transport。\n"
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/youtubecomments/README.md"
     },
     {
       "id": "zhihucomments",
@@ -150,7 +150,7 @@
         "zhihu"
       ],
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/zhihucomments",
-      "readme": "# zhihucomments\n\n知乎评论（官方外部插件）。在文章详情页显示知乎文章 / 回答的评论（需登录）。\n\n- 形态：一条 `entry.detail.footer` 富面板，页面用沙箱 iframe 渲染，出网走宿主 `krss.net` 代理。\n- 命中：`zhihu.com`。\n- 界面资源随插件 embed（`internal/zhihucomments/ui/`），经宿主 `/api/plugins/zhihucomments/ui/` 代理。\n- 源码与本体内置轨同源（`backend/internal/plugin/builtin/zhihucomments`），迁移时仅改注册方式与 transport。\n"
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/zhihucomments/README.md"
     }
   ]
 }
