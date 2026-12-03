@@ -43,7 +43,7 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          pluginID,
 		Name:        "YouTube 评论",
 		Description: "在视频详情页显示 YouTube 视频评论。",
-		Version:     "0.0.1",
+		Version:     "0.0.5",
 		Builtin:     false,
 		Transport:   plugin.TransportHTTP,
 		// DefaultEnabled 留 nil = 默认启用。
