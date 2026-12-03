@@ -7,3 +7,5 @@ require (
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/net v0.58.0
 )
+
+replace github.com/kue02/krss/sdk v0.1.0 => ../../sdk
