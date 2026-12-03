@@ -55,7 +55,7 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          "bark",
 		Name:        "Bark 推送",
 		Description: "推送到手机。",
-		Version:     "0.0.1",
+		Version:     "0.0.5",
 		Builtin:     false,
 	}
 }

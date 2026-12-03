@@ -45,7 +45,7 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          "rsshub",
 		Name:        "RSSHub 适配",
 		Description: "换到自己的 RSSHub 实例。",
-		Version:     "0.0.1",
+		Version:     "0.0.5",
 		Builtin:     false,
 		// DefaultEnabled 留 nil = 默认启用：稳定能力，老实例升级后行为零变化。
 	}
