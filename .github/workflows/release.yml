@@ -32,10 +32,14 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # tag 检出是游离 HEAD，直接推 HEAD:main 会被拒（或覆盖别人的提交），
+          # 因此基于最新 main 建临时分支再推；dist/ 被 gitignore 忽略，切换分支后仍在。
+          git fetch origin main
+          git checkout -B registry-update origin/main
           git add registry.json
           if git diff --cached --quiet; then
             echo "registry.json 无变化"
           else
             git commit -m "chore(registry): 自动生成（${{ github.ref_name }}）"
-            git push origin HEAD:main
+            git push origin registry-update:main
           fi
