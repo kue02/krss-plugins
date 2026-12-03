@@ -84,6 +84,22 @@ def collect(base_url: str | None, repo: str) -> dict:
         }
         if manifest.get("icon"):
             item["icon"] = manifest["icon"]
+        # 安装确认弹窗用：插件声明的能力与代抓主机（最终仍以包内 manifest 为准）。
+        if manifest.get("permissions"):
+            item["permissions"] = manifest["permissions"]
+        if manifest.get("network"):
+            item["network"] = manifest["network"]
+        if manifest.get("credentialSites"):
+            item["credentialSites"] = manifest["credentialSites"]
+        # 详情面板用：插件主页（默认指向仓库里的插件目录）+ README 原文。
+        # README 内联进 registry.json（每个几百字节），商店不必再打 GitHub raw；
+        # Krss 后端用 goldmark 转成 HTML 给前端渲染。
+        item["homepage"] = manifest.get("homepage") or (
+            f"https://github.com/{repo}/tree/main/plugins/{pid}"
+        )
+        readme_path = manifest_path.parent / "README.md"
+        if readme_path.is_file():
+            item["readme"] = readme_path.read_text(encoding="utf-8")
         plugins.append(item)
     return {
         "version": 1,

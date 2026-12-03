@@ -11,5 +11,31 @@
   "permissions": [],
   "description": "用 RSSHub 路由抓取没有原生 RSS 的站点",
   "author": "Krss",
-  "icon": "rss"
+  "icon": "rss",
+  "network": {
+    "hosts": [
+      "*"
+    ]
+  },
+  "sections": [
+    {
+      "id": "basic",
+      "title": "RSSHub 实例",
+      "fields": [
+        {
+          "key": "base_url",
+          "label": "自有实例地址",
+          "type": "text",
+          "placeholder": "https://rsshub.example.com",
+          "help": "添加订阅时自动换到该实例。"
+        },
+        {
+          "key": "access_key",
+          "label": "ACCESS_KEY（可选）",
+          "type": "secret",
+          "placeholder": "ACCESS_KEY"
+        }
+      ]
+    }
+  ]
 }

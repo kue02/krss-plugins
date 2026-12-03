@@ -10,5 +10,11 @@
   "permissions": [],
   "description": "用 GitHub 头像补全作者图标",
   "author": "Krss",
-  "icon": "at-sign"
+  "icon": "at-sign",
+  "network": {
+    "hosts": [
+      "github.com",
+      "avatars.githubusercontent.com"
+    ]
+  }
 }

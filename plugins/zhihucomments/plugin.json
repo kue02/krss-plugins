@@ -27,5 +27,28 @@
   ],
   "description": "在条目页展示知乎回答评论",
   "author": "Krss",
-  "icon": "message-circle"
+  "icon": "message-circle",
+  "network": {
+    "hosts": [
+      "zhihu.com",
+      "www.zhihu.com"
+    ]
+  },
+  "credentialSites": [
+    "zhihu"
+  ],
+  "sections": [
+    {
+      "id": "basic",
+      "title": "知乎评论",
+      "fields": [
+        {
+          "key": "zhihu_cookie",
+          "label": "Cookie",
+          "type": "secret",
+          "placeholder": "z_c0=...; d_c0=..."
+        }
+      ]
+    }
+  ]
 }

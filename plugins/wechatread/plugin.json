@@ -11,5 +11,12 @@
   "permissions": [],
   "description": "抓取公众号文章正文并提供原文渲染",
   "author": "Krss",
-  "icon": "book-open-text"
+  "icon": "book-open-text",
+  "network": {
+    "hosts": [
+      "mp.weixin.qq.com",
+      "mmbiz.qpic.cn",
+      "weixin.qq.com"
+    ]
+  }
 }

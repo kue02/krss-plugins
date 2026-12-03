@@ -12,5 +12,25 @@
   "permissions": [],
   "description": "把订阅条目推送到手机（Bark）",
   "author": "Krss",
-  "icon": "bell"
+  "icon": "bell",
+  "network": {
+    "hosts": [
+      "*"
+    ]
+  },
+  "sections": [
+    {
+      "id": "basic",
+      "title": "Bark 推送",
+      "fields": [
+        {
+          "key": "url",
+          "label": "推送地址",
+          "type": "secret",
+          "placeholder": "https://api.day.app/your-key",
+          "help": "Bark App 里的完整推送地址（含设备 key）。"
+        }
+      ]
+    }
+  ]
 }

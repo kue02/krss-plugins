@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-03T01:29:15Z",
+  "generatedAt": "2026-12-03T12:17:18Z",
   "plugins": [
     {
       "id": "bark",
@@ -9,29 +9,15 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {
-        "darwin-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bark-0.0.1-darwin_amd64.zip",
-          "sha256": "822d99b8400f34ff9029fd09b012e1151e01f2de4a5e41dfc1a7b0d8d38ce3f1",
-          "size": 3119142
-        },
-        "darwin-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bark-0.0.1-darwin_arm64.zip",
-          "sha256": "5a9a31f4e91aebb37b5fd3322fe6448805a78bce06bb41b2a3e5841d60a63124",
-          "size": 2861246
-        },
-        "linux-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bark-0.0.1-linux_amd64.zip",
-          "sha256": "4a364997997c5924f17d03e421a55c2c9dca202bcce13c86c0c25924b682c100",
-          "size": 3068329
-        },
-        "linux-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bark-0.0.1-linux_arm64.zip",
-          "sha256": "9a8671d9814e86545d6756c956025a7214781461a68a3a6d551a4e2462b30645",
-          "size": 2757285
-        }
+      "platforms": {},
+      "icon": "bell",
+      "network": {
+        "hosts": [
+          "*"
+        ]
       },
-      "icon": "bell"
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/bark",
+      "readme": "# bark\n\nBark 推送插件（官方）。把订阅条目推送到手机。\n\n- 动作 `notify`：规则命中后发送；界面右键菜单也可手动推送（三种贡献位）。\n- 设置：`url`（全局推送地址，secret）。规则里填地址优先，留空走这里。\n- 出网用默认 `http.Client`；错误信息里的目标地址会打码（只留 host、抹掉设备 key）。\n\n源码与本体内置轨同源（`extractHost` 从 `backend/pkg/network` 精简内联，去掉宿主内部依赖）。\n"
     },
     {
       "id": "bilicomments",
@@ -40,29 +26,26 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {
-        "darwin-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bilicomments-0.0.1-darwin_amd64.zip",
-          "sha256": "59f13acfc943de5d118e6a8c5d6bf1a4bc2a6d3955a51237660d8d60c23d106d",
-          "size": 2904746
-        },
-        "darwin-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bilicomments-0.0.1-darwin_arm64.zip",
-          "sha256": "261d05f0f530c662d03156f76de54e169440699cae8f8e346f23627fca38d717",
-          "size": 2665160
-        },
-        "linux-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bilicomments-0.0.1-linux_amd64.zip",
-          "sha256": "a40244ac50d51f10b8de5c8b9e93255b5f68e08ec5312b18cfe95dfcede11b0c",
-          "size": 2859843
-        },
-        "linux-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bilicomments-0.0.1-linux_arm64.zip",
-          "sha256": "b57bfdff1cc271429b163fb3fe6d04af32e5a55fba7a608c87c97b58eae98b7c",
-          "size": 2569085
-        }
+      "platforms": {},
+      "icon": "messages-square",
+      "permissions": [
+        "network",
+        "ui:custom",
+        "settings"
+      ],
+      "network": {
+        "hosts": [
+          "bilibili.com",
+          "b23.tv",
+          "api.bilibili.com",
+          "passport.bilibili.com"
+        ]
       },
-      "icon": "messages-square"
+      "credentialSites": [
+        "bilibili"
+      ],
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/bilicomments",
+      "readme": "# bilicomments\n\nB 站评论（官方外部插件）。在视频详情页显示 B 站视频评论。\n\n- 形态：一条 `entry.detail.footer` 富面板，页面用沙箱 iframe 渲染，出网走宿主 `krss.net` 代理。\n- 命中：`bilibili.com,b23.tv`。\n- 界面资源随插件 embed（`internal/bilicomments/ui/`），经宿主 `/api/plugins/bilicomments/ui/` 代理。\n- 源码与本体内置轨同源（`backend/internal/plugin/builtin/bilicomments`），迁移时仅改注册方式与 transport。\n"
     },
     {
       "id": "githubavatar",
@@ -71,29 +54,16 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {
-        "darwin-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/githubavatar-0.0.1-darwin_amd64.zip",
-          "sha256": "7c5a6fd4fd2e42d7f5067aecd3f528f0581d67901e858c607edb454d2b851117",
-          "size": 2990465
-        },
-        "darwin-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/githubavatar-0.0.1-darwin_arm64.zip",
-          "sha256": "91ac666e81097b400f99383a29f9a4403b835355c5b1a05ebf581ed87343ce80",
-          "size": 2742475
-        },
-        "linux-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/githubavatar-0.0.1-linux_amd64.zip",
-          "sha256": "4970752686b36eba4a3a3a37d71c7c5b2da32677262f78c2e9340103fb9c02a8",
-          "size": 2942208
-        },
-        "linux-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/githubavatar-0.0.1-linux_arm64.zip",
-          "sha256": "08c8e3aba7e53d83293764e4cb16139b67d3f721627097cfdef9417594702a3e",
-          "size": 2641393
-        }
+      "platforms": {},
+      "icon": "at-sign",
+      "network": {
+        "hosts": [
+          "github.com",
+          "avatars.githubusercontent.com"
+        ]
       },
-      "icon": "at-sign"
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/githubavatar",
+      "readme": "# githubavatar\n\n让 GitHub 订阅源显示账号头像（FeedIconProvider）。\n"
     },
     {
       "id": "rsshub",
@@ -102,29 +72,15 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {
-        "darwin-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/rsshub-0.0.1-darwin_amd64.zip",
-          "sha256": "3f92f5af3d5fe14f4282fc98fa7bc2738dc59f3f15cffcdc1956f7a88ea0042c",
-          "size": 2999578
-        },
-        "darwin-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/rsshub-0.0.1-darwin_arm64.zip",
-          "sha256": "6e6c815dbac12e4fcf4f960193849d63371c90689802abd93c638ee258a4be38",
-          "size": 2749954
-        },
-        "linux-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/rsshub-0.0.1-linux_amd64.zip",
-          "sha256": "aa1e2959c4dcd144261da1bd67a66aa12d1cc63c757bec6f9f78d9fef560069b",
-          "size": 2951040
-        },
-        "linux-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/rsshub-0.0.1-linux_arm64.zip",
-          "sha256": "56b2914282dca5e2c8b8491fdaf7dc115f05f6a0d998bcb203f7c859afb52ab2",
-          "size": 2649477
-        }
+      "platforms": {},
+      "icon": "rss",
+      "network": {
+        "hosts": [
+          "*"
+        ]
       },
-      "icon": "rss"
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/rsshub",
+      "readme": "# rsshub\n\nRSSHub 实例适配插件（官方）。\n\n- **抓取失败归类**：订阅指向自建 RSSHub 实例时，把实例错误页里的真实原因翻成人话\n  （`rsshub route not found:` / `rsshub upstream error:` / `rsshub unreachable:`）。\n- **实例设置**：`base_url`（自有实例地址）、`access_key`（可选，拼进地址的 key 参数）。\n\n设置经 SDK 的 `SettingsReceiver` 注入（`sdk.Serve` 自动调用 `ConfigureSettings`），\n插件代码用 `plugin.Settings` 读取；宿主对外部插件用裸键，SDK 负责抹平 `plugin.<id>.` 前缀。\n\n源码与本体内置轨同源，纯搬迁；停用本插件 = 回到「只存 HTTP xxx」的老样子。\n"
     },
     {
       "id": "wechatread",
@@ -133,29 +89,17 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {
-        "darwin-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/wechatread-0.0.1-darwin_amd64.zip",
-          "sha256": "2848ae15fa1d0e343605a04561c41941d1676cc0c8f01bf14995ec6197507d93",
-          "size": 2995868
-        },
-        "darwin-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/wechatread-0.0.1-darwin_arm64.zip",
-          "sha256": "9179d7d19f923c339e4af29f3a3a48a122320b3a8c1dc008565c0746d95e8e60",
-          "size": 2749333
-        },
-        "linux-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/wechatread-0.0.1-linux_amd64.zip",
-          "sha256": "ceca72d4c1be1d6757dbc21dac3a54064e9c427d5317c0a518aa356340ffd6f4",
-          "size": 2944878
-        },
-        "linux-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/wechatread-0.0.1-linux_arm64.zip",
-          "sha256": "864a5ff13f51cf881b0ca0d351f733e7dcfadad0e71ba848aa93df5314248720",
-          "size": 2651329
-        }
+      "platforms": {},
+      "icon": "book-open-text",
+      "network": {
+        "hosts": [
+          "mp.weixin.qq.com",
+          "mmbiz.qpic.cn",
+          "weixin.qq.com"
+        ]
       },
-      "icon": "book-open-text"
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/wechatread",
+      "readme": "# wechatread\n\n阅读模式直接从公众号网页的 js_content 抽取正文（ReadabilityExtractor + OriginalSiteRenderer）。\n"
     },
     {
       "id": "youtubecomments",
@@ -164,29 +108,23 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {
-        "darwin-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/youtubecomments-0.0.1-darwin_amd64.zip",
-          "sha256": "7eb412af651066abbf2107f094d7a5ae9ed95e9d0160228c0f5515b6f85d5d3e",
-          "size": 2904688
-        },
-        "darwin-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/youtubecomments-0.0.1-darwin_arm64.zip",
-          "sha256": "07e76af855f4c09e83673addd77dc09e7bfe82de319e0a27500964424c060fb4",
-          "size": 2662630
-        },
-        "linux-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/youtubecomments-0.0.1-linux_amd64.zip",
-          "sha256": "6423c7adfd357ad7d3fe9dea31a0445ed2e00840257b63e089c14717c93b328c",
-          "size": 2857942
-        },
-        "linux-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/youtubecomments-0.0.1-linux_arm64.zip",
-          "sha256": "2a6b4d3a51bdf758f2ddc5dd1b1e413c17a2c43e2280a2d80db16ecab9f6de7f",
-          "size": 2567425
-        }
+      "platforms": {},
+      "icon": "youtube",
+      "permissions": [
+        "network",
+        "ui:custom"
+      ],
+      "network": {
+        "hosts": [
+          "youtube.com",
+          "youtube-nocookie.com",
+          "googlevideo.com",
+          "ytimg.com",
+          "googleapis.com"
+        ]
       },
-      "icon": "youtube"
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/youtubecomments",
+      "readme": "# youtubecomments\n\nYouTube 评论（官方外部插件）。在视频详情页显示 YouTube 视频评论。\n\n- 形态：一条 `entry.detail.footer` 富面板，页面用沙箱 iframe 渲染，出网走宿主 `krss.net` 代理。\n- 命中：`youtube.com,youtu.be`。\n- 界面资源随插件 embed（`internal/youtubecomments/ui/`），经宿主 `/api/plugins/youtubecomments/ui/` 代理。\n- 源码与本体内置轨同源（`backend/internal/plugin/builtin/youtubecomments`），迁移时仅改注册方式与 transport。\n"
     },
     {
       "id": "zhihucomments",
@@ -195,29 +133,24 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {
-        "darwin-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/zhihucomments-0.0.1-darwin_amd64.zip",
-          "sha256": "cd0fbd5f46eb6438883d5458292099d9dede28802f305b784a379da8eef5fc48",
-          "size": 2907865
-        },
-        "darwin-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/zhihucomments-0.0.1-darwin_arm64.zip",
-          "sha256": "a9b520a302a12bbf53b50ef87af3c65bdd7c0716dd120e1ce9fa17c00a99c53f",
-          "size": 2666757
-        },
-        "linux-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/zhihucomments-0.0.1-linux_amd64.zip",
-          "sha256": "fffa57e0d2ae7d0ec5740dbf702886e36bab14e32301dc232f592e241954e714",
-          "size": 2860860
-        },
-        "linux-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/zhihucomments-0.0.1-linux_arm64.zip",
-          "sha256": "34fd806dadcdac25298b00db57f21225bfd11492a7e95b9b58c55efd01d102cb",
-          "size": 2571219
-        }
+      "platforms": {},
+      "icon": "message-circle",
+      "permissions": [
+        "network",
+        "ui:custom",
+        "settings"
+      ],
+      "network": {
+        "hosts": [
+          "zhihu.com",
+          "www.zhihu.com"
+        ]
       },
-      "icon": "message-circle"
+      "credentialSites": [
+        "zhihu"
+      ],
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/zhihucomments",
+      "readme": "# zhihucomments\n\n知乎评论（官方外部插件）。在文章详情页显示知乎文章 / 回答的评论（需登录）。\n\n- 形态：一条 `entry.detail.footer` 富面板，页面用沙箱 iframe 渲染，出网走宿主 `krss.net` 代理。\n- 命中：`zhihu.com`。\n- 界面资源随插件 embed（`internal/zhihucomments/ui/`），经宿主 `/api/plugins/zhihucomments/ui/` 代理。\n- 源码与本体内置轨同源（`backend/internal/plugin/builtin/zhihucomments`），迁移时仅改注册方式与 transport。\n"
     }
   ]
 }

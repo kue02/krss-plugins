@@ -26,5 +26,14 @@
   ],
   "description": "在条目页展示 YouTube 视频评论",
   "author": "Krss",
-  "icon": "youtube"
+  "icon": "youtube",
+  "network": {
+    "hosts": [
+      "youtube.com",
+      "youtube-nocookie.com",
+      "googlevideo.com",
+      "ytimg.com",
+      "googleapis.com"
+    ]
+  }
 }

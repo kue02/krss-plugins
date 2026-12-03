@@ -27,5 +27,31 @@
   ],
   "description": "在条目页展示 B 站视频评论",
   "author": "Krss",
-  "icon": "messages-square"
+  "icon": "messages-square",
+  "network": {
+    "hosts": [
+      "bilibili.com",
+      "b23.tv",
+      "api.bilibili.com",
+      "passport.bilibili.com"
+    ]
+  },
+  "credentialSites": [
+    "bilibili"
+  ],
+  "sections": [
+    {
+      "id": "basic",
+      "title": "B 站评论",
+      "fields": [
+        {
+          "key": "bili_cookie",
+          "label": "Cookie",
+          "type": "secret",
+          "placeholder": "SESSDATA=...; bili_jct=...",
+          "help": "粘贴浏览器里的 Cookie；扫码登录稍后随插件自带界面补上。"
+        }
+      ]
+    }
+  ]
 }
