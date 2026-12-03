@@ -30,7 +30,7 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          pluginID,
 		Name:        "微信公众号正文",
 		Description: "阅读模式直接从公众号网页的 js_content 抽取正文，修复微信隐藏正文导致只抓到几十个字的问题。",
-		Version:     "0.0.5",
+		Version:     "0.0.6",
 		Builtin:     false,
 		Transport:   plugin.TransportHTTP,
 	}

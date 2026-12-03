@@ -885,9 +885,10 @@
     state.cookie = v;
     state.dc0 = d;
     setFeedback(feedbackEl, "已保存，正在加载评论…", false);
-    if (krss && krss.settings) {
+    if (krss && (krss.credentials || krss.settings)) {
       try {
-        krss.settings.set("zhihu_cookie", v).catch(function () {});
+        if (krss.credentials) krss.credentials.set("zhihu", { cookie: v }).catch(function () {});
+        else krss.settings.set("zhihu_cookie", v).catch(function () {});
       } catch (e) {
         /* 旧宿主不支持也不影响本次会话 */
       }
@@ -1074,11 +1075,16 @@
   /* ------------------------------------------------------------------ */
 
   function loadSavedCookie() {
-    if (!krss || !krss.settings) return Promise.resolve();
-    return krss.settings
-      .get()
+    if (!krss || (!krss.credentials && !krss.settings)) return Promise.resolve();
+    var loading = krss.credentials
+      ? krss.credentials.get("zhihu").then(function (values) {
+          if (values && values.cookie) return values;
+          return krss.settings ? krss.settings.get() : {};
+        })
+      : krss.settings.get();
+    return loading
       .then(function (values) {
-        var v = normalizeCookie(values && values.zhihu_cookie);
+        var v = normalizeCookie(values && (values.cookie || values.zhihu_cookie));
         state.cookie = v;
         state.dc0 = v ? extractCookie(v, "d_c0") : "";
         if (cookieInput) cookieInput.value = v;
