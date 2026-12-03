@@ -4,8 +4,12 @@
   "version": "0.1.0",
   "transport": "http",
   "entrypoint": "./hello-menu",
-  "capabilities": ["action"],
-  "permissions": ["entries:read"],
+  "capabilities": [
+    "action"
+  ],
+  "permissions": [
+    "entries:read"
+  ],
   "contributions": [
     {
       "id": "hi",
@@ -15,5 +19,6 @@
       "icon": "sparkles",
       "selection": "single"
     }
-  ]
+  ],
+  "publish": false
 }

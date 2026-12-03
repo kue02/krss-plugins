@@ -24,5 +24,8 @@
       "selection": "none",
       "action": ""
     }
-  ]
+  ],
+  "description": "在条目页展示 B 站视频评论",
+  "author": "Krss",
+  "icon": "messages-square"
 }

@@ -4,6 +4,12 @@
   "version": "0.0.1",
   "transport": "http",
   "entrypoint": "./rsshub",
-  "capabilities": ["fetchClassifier", "settings"],
-  "permissions": []
+  "capabilities": [
+    "fetchClassifier",
+    "settings"
+  ],
+  "permissions": [],
+  "description": "用 RSSHub 路由抓取没有原生 RSS 的站点",
+  "author": "Krss",
+  "icon": "rss"
 }

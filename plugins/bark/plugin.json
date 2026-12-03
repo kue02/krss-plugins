@@ -4,6 +4,13 @@
   "version": "0.0.1",
   "transport": "http",
   "entrypoint": "./bark",
-  "capabilities": ["action", "contributions", "settings"],
-  "permissions": []
+  "capabilities": [
+    "action",
+    "contributions",
+    "settings"
+  ],
+  "permissions": [],
+  "description": "把订阅条目推送到手机（Bark）",
+  "author": "Krss",
+  "icon": "bell"
 }

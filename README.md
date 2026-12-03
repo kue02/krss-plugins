@@ -15,24 +15,39 @@ scripts/build.sh       跨平台编译 + 打包 dist/<id>/<version>/<os>_<arch>.
 .github/workflows/release.yml  tag 触发构建与发布
 ```
 
-## registry.json 条目
+## registry.json 由脚本自动生成
+
+`registry.json` **不要手写**。它由 `scripts/gen-registry.py` 扫描 `plugins/*/plugin.json`
+和 `dist/` 里的构建产物生成；打 tag 发版时 GitHub Actions 会自动重建并提交到 `main`。
+所以新增插件只有两步：
+
+1. 新建 `plugins/<id>/`（`plugin.json` + `main.go` + `go.mod`）；
+2. 打 tag 发版（`v<版本>`），CI 构建各平台包、上传 Release、重建 `registry.json`。
+
+Krss 插件页读的就是这份 `registry.json`，仓库里有哪些插件，商店就显示哪些，不需要手动登记。
+本机也可以随时校验/生成：
+
+```bash
+python3 scripts/gen-registry.py          # 生成
+python3 scripts/gen-registry.py --check  # 校验是否最新（CI 用）
+```
+
+生成后的结构：
 
 ```jsonc
 {
-  "id": "hello-menu",
-  "name": "打个招呼",
-  "tier": "official",              // official | community
-  "kind": "action",                // action | classifier | comment | view | ...
-  "replaces": "",                  // 可选：覆盖同名内置插件 id
-  "icon": "sparkles",
-  "summary": { "en": "...", "zh": "..." },
-  "versions": [
+  "version": 1,
+  "generatedAt": "2026-12-03T00:00:00Z",
+  "plugins": [
     {
-      "version": "0.1.0",
-      "minHostVersion": "0.0.0",
+      "id": "bark",
+      "name": "Bark 推送",
+      "description": "...",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
       "platforms": {
-        "linux/amd64": { "url": "https://.../linux_amd64.zip", "sha256": "..." },
-        "darwin/arm64": { "url": "...", "sha256": "..." }
+        "darwin-arm64": { "url": "https://github.com/.../bark-0.0.1-darwin_arm64.zip", "sha256": "...", "size": 2861261 }
       }
     }
   ]
@@ -52,6 +67,6 @@ cd plugins/hello-menu && go build ./...
 ## 打包
 
 ```bash
-./scripts/build.sh            # 全部插件，当前三平台
+./scripts/build.sh            # 全部插件，四个平台
 ./scripts/build.sh hello-menu # 指定插件
 ```

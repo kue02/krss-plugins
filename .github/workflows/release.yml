@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version: "1.25"
@@ -23,3 +25,17 @@ jobs:
         with:
           files: dist/**/*.zip
           generate_release_notes: true
+      # 商店清单由仓库内容自动生成：新增插件放进 plugins/<id>/，打 tag 发版即自动上架。
+      - name: Generate registry.json
+        run: python3 scripts/gen-registry.py
+      - name: Commit registry.json to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add registry.json
+          if git diff --cached --quiet; then
+            echo "registry.json 无变化"
+          else
+            git commit -m "chore(registry): 自动生成（${{ github.ref_name }}）"
+            git push origin HEAD:main
+          fi

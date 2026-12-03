@@ -21,11 +21,13 @@ build_one() {
     local stage; stage=$(mktemp -d)
     echo "  build $id $os/$arch"
     ( cd "$dir" && CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" \
-        go build -trimpath -ldflags "-s -w" -o "$stage/$id" . )
+        go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$stage/$id" . )
     cp "$manifest" "$stage/plugin.json"
-    ( cd "$stage" && zip -q -r "$out/${os}_${arch}.zip" "$id" plugin.json )
+    # 固定 mtime，让同样的源码产出同样的 zip（registry 里的 sha256 才能稳定）
+    touch -t 200001010000 "$stage/$id" "$stage/plugin.json"
+    ( cd "$stage" && TZ=UTC zip -q -X -r "$out/${id}-${version}-${os}_${arch}.zip" "$id" plugin.json )
     rm -rf "$stage"
-    echo "    sha256 $(shasum -a 256 "$out/${os}_${arch}.zip" | awk '{print $1}')  ${os}_${arch}.zip"
+    echo "    sha256 $(shasum -a 256 "$out/${id}-${version}-${os}_${arch}.zip" | awk '{print $1}')  ${id}-${version}-${os}_${arch}.zip"
   done
 }
 

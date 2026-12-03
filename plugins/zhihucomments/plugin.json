@@ -24,5 +24,8 @@
       "selection": "none",
       "action": ""
     }
-  ]
+  ],
+  "description": "在条目页展示知乎回答评论",
+  "author": "Krss",
+  "icon": "message-circle"
 }

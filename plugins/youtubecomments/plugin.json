@@ -23,5 +23,8 @@
       "selection": "none",
       "action": ""
     }
-  ]
+  ],
+  "description": "在条目页展示 YouTube 视频评论",
+  "author": "Krss",
+  "icon": "youtube"
 }

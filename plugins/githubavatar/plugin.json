@@ -4,6 +4,11 @@
   "version": "0.0.1",
   "transport": "http",
   "entrypoint": "./githubavatar",
-  "capabilities": ["feed-icon"],
-  "permissions": []
+  "capabilities": [
+    "feed-icon"
+  ],
+  "permissions": [],
+  "description": "用 GitHub 头像补全作者图标",
+  "author": "Krss",
+  "icon": "at-sign"
 }
