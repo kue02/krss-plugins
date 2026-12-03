@@ -1,0 +1,398 @@
+:root {
+  color-scheme: light dark;
+  --kc-bg: var(--background, #ffffff);
+  --kc-fg: var(--foreground, #18181b);
+  --kc-muted: var(--muted, #71717a);
+  --kc-border: var(--border, rgba(0, 0, 0, 0.1));
+  --kc-card: var(--card, #ffffff);
+  --kc-surface: var(--surface, rgba(0, 0, 0, 0.03));
+  --kc-primary: var(--accent, #ff0033);
+  --kc-radius: var(--radius, 10px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--kc-fg);
+  background: var(--kc-bg);
+}
+
+.kc-root {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  /* 沙箱 iframe 里 iOS/安卓的触摸滚动经常被宿主页面截走或直接不生效；
+     这里关掉浏览器默认手势，由 app.js 的 touch 处理器手动拖动 scrollTop（见 enableTouchScroll）。 */
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: none;
+  touch-action: none;
+  padding: 14px 16px 18px;
+}
+
+.kc-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kc-muted);
+  margin-bottom: 12px;
+  letter-spacing: 0.01em;
+}
+
+/* 评论计数与排序胶囊同一行 */
+.kc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.kc-toolbar .kc-status {
+  margin-bottom: 0;
+}
+
+.kc-toolbar .kc-sort {
+  margin-bottom: 0;
+}
+
+/* 排序切换：最新 / 最热 */
+.kc-sort {
+  display: flex;
+  gap: 8px;
+}
+
+.kc-sort-btn {
+  appearance: none;
+  border: 1px solid var(--kc-border, rgba(128, 128, 128, 0.28));
+  background: transparent;
+  color: var(--kc-muted, rgba(128, 128, 128, 0.95));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.kc-sort-btn:hover {
+  color: var(--kc-fg, currentColor);
+  border-color: color-mix(in oklab, var(--kc-primary, #3b82f6) 40%, transparent);
+}
+
+.kc-sort-btn-active {
+  color: var(--kc-primary, #3b82f6);
+  border-color: color-mix(in oklab, var(--kc-primary, #3b82f6) 55%, transparent);
+  background: color-mix(in oklab, var(--kc-primary, #3b82f6) 12%, transparent);
+}
+
+.kc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kc-item {
+  display: flex;
+  gap: 12px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--kc-border);
+}
+
+.kc-item:last-child {
+  border-bottom: none;
+}
+
+.kc-avatar {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--kc-surface);
+}
+
+.kc-avatar-empty {
+  background: var(--kc-surface);
+}
+
+.kc-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.kc-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.kc-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kc-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+
+.kc-meta {
+  display: inline-flex;
+  gap: 10px;
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--kc-muted);
+}
+
+.kc-content {
+  font-size: 14px;
+  color: var(--kc-fg);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.kc-footer {
+  margin-top: 14px;
+  text-align: center;
+}
+
+.kc-link {
+  color: var(--kc-primary);
+  font-size: 13px;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.kc-link:hover {
+  text-decoration: underline;
+}
+
+.kc-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 0;
+  color: var(--kc-muted);
+  font-size: 13px;
+}
+
+.kc-empty {
+  margin: 0;
+  color: var(--kc-muted);
+  font-size: 13px;
+}
+
+/* 加载骨架 */
+.kc-skeleton {
+  align-items: center;
+}
+
+.kc-sk-block {
+  animation: kc-pulse 1.4s ease-in-out infinite;
+}
+
+.kc-sk-line {
+  height: 11px;
+  border-radius: 6px;
+  background: var(--kc-surface);
+  margin: 7px 0;
+  animation: kc-pulse 1.4s ease-in-out infinite;
+}
+
+.kc-sk-40 {
+  width: 40%;
+}
+
+.kc-sk-90 {
+  width: 90%;
+}
+
+.kc-sk-70 {
+  width: 70%;
+}
+
+@keyframes kc-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kc-sk-block,
+  .kc-sk-line {
+    animation: none;
+  }
+}
+
+/* 分页：加载更多按钮 / 自动加载哨兵 / 末尾提示 */
+.kc-more {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 2px;
+}
+
+.kc-more-btn {
+  appearance: none;
+  border: 1px solid var(--kc-border, rgba(128, 128, 128, 0.28));
+  background: var(--kc-card, transparent);
+  color: var(--kc-primary, #3b82f6);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.kc-more-btn:hover {
+  background: color-mix(in oklab, var(--kc-primary, #3b82f6) 12%, transparent);
+  border-color: color-mix(in oklab, var(--kc-primary, #3b82f6) 45%, transparent);
+}
+
+.kc-more-loading,
+.kc-more-end {
+  font-size: 12px;
+  color: var(--kc-muted, rgba(128, 128, 128, 0.9));
+}
+
+.kc-sentinel {
+  width: 100%;
+  height: 1px;
+}
+
+/* 子回复（楼中楼）：查看回复开关 + 缩进的回复列表 */
+.kc-replies-section {
+  margin-top: 8px;
+}
+
+.kc-reply-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0 0 2px;
+  color: var(--kc-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kc-reply-toggle:hover {
+  text-decoration: underline;
+}
+
+.kc-replies {
+  margin-top: 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--kc-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kc-reply {
+  display: flex;
+  gap: 8px;
+}
+
+.kc-reply-avatar {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--kc-surface);
+}
+
+.kc-reply-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.kc-reply-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.kc-reply-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--kc-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+
+.kc-reply-meta {
+  display: inline-flex;
+  gap: 8px;
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--kc-muted);
+}
+
+.kc-reply-content {
+  font-size: 13px;
+  color: var(--kc-fg);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.kc-reply-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kc-reply-more-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--kc-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kc-reply-more-btn:hover {
+  text-decoration: underline;
+}
+
+.kc-reply-loading,
+.kc-reply-error {
+  font-size: 12px;
+  color: var(--kc-muted);
+}

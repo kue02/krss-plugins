@@ -14,3 +14,7 @@ plugins/**
 !plugins/**/go.mod
 !plugins/**/go.sum
 !plugins/**/README.md
+
+# 插件自带界面资源（沙箱 iframe 用，必须随包发布）
+!plugins/**/ui/**
+!plugins/**/internal/**/ui/**

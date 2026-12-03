@@ -1,0 +1,558 @@
+:root {
+  color-scheme: light dark;
+  --zh-bg: var(--background, #ffffff);
+  --zh-fg: var(--foreground, #18181b);
+  --zh-muted: var(--muted, #71717a);
+  --zh-border: var(--border, rgba(0, 0, 0, 0.1));
+  --zh-card: var(--card, #ffffff);
+  --zh-surface: var(--surface, rgba(0, 0, 0, 0.03));
+  --zh-primary: var(--accent, #00a1d6);
+  --zh-radius: var(--radius, 10px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--zh-fg);
+  background: var(--zh-bg);
+}
+
+.zh-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  /* 沙箱 iframe 里 iOS/安卓的触摸滚动有时被宿主页面截走。这里用 pan-y 保留浏览器的
+     原生纵向滚动做兜底（万一 JS 的 touch 处理器在跨域 iframe 里收不到事件，原生仍能滚）；
+     app.js 的 enableTouchScroll 在能收到可取消的 touchmove 时仍会手动接管滚动与惯性。 */
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 14px 16px 18px;
+}
+
+.zh-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--zh-muted);
+  margin-bottom: 12px;
+  letter-spacing: 0.01em;
+}
+
+/* 评论计数与排序胶囊同一行 */
+.zh-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.zh-toolbar .zh-status {
+  margin-bottom: 0;
+}
+
+.zh-toolbar .zh-sort {
+  margin-bottom: 0;
+}
+
+.zh-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.zh-item {
+  display: flex;
+  gap: 12px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--zh-border);
+}
+
+.zh-item:last-child {
+  border-bottom: none;
+}
+
+.zh-avatar {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--zh-surface);
+}
+
+.zh-avatar-empty {
+  background: var(--zh-surface);
+}
+
+.zh-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.zh-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.zh-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--zh-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+
+.zh-meta {
+  display: inline-flex;
+  gap: 10px;
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--zh-muted);
+}
+
+.zh-content {
+  font-size: 14px;
+  color: var(--zh-fg);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.zh-footer {
+  margin-top: 14px;
+  text-align: center;
+}
+
+.zh-link {
+  color: var(--zh-primary);
+  font-size: 13px;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.zh-link:hover {
+  text-decoration: underline;
+}
+
+.zh-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 0;
+  color: var(--zh-muted);
+  font-size: 13px;
+}
+
+.zh-empty {
+  margin: 0;
+  color: var(--zh-muted);
+  font-size: 13px;
+}
+
+/* 加载骨架 */
+.zh-skeleton {
+  align-items: center;
+}
+
+.zh-sk-block {
+  animation: zh-pulse 1.4s ease-in-out infinite;
+}
+
+.zh-sk-line {
+  height: 11px;
+  border-radius: 6px;
+  background: var(--zh-surface);
+  margin: 7px 0;
+  animation: zh-pulse 1.4s ease-in-out infinite;
+}
+
+.zh-sk-40 {
+  width: 40%;
+}
+
+.zh-sk-90 {
+  width: 90%;
+}
+
+.zh-sk-70 {
+  width: 70%;
+}
+
+@keyframes zh-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zh-sk-block,
+  .zh-sk-line {
+    animation: none;
+  }
+}
+
+/* 分页：加载更多按钮 / 自动加载哨兵 / 末尾提示 */
+.zh-more {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 2px;
+}
+
+.zh-more-btn {
+  appearance: none;
+  border: 1px solid var(--zh-border, rgba(128, 128, 128, 0.28));
+  background: var(--zh-card, transparent);
+  color: var(--zh-primary, #3b82f6);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.zh-more-btn:hover {
+  background: color-mix(in oklab, var(--zh-primary, #3b82f6) 12%, transparent);
+  border-color: color-mix(in oklab, var(--zh-primary, #3b82f6) 45%, transparent);
+}
+
+.zh-more-loading,
+.zh-more-end {
+  font-size: 12px;
+  color: var(--zh-muted, rgba(128, 128, 128, 0.9));
+}
+
+.zh-sentinel {
+  width: 100%;
+  height: 1px;
+}
+
+/* 排序切换：最新 / 最热 */
+.zh-sort {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.zh-sort-btn {
+  appearance: none;
+  border: 1px solid var(--zh-border, rgba(128, 128, 128, 0.28));
+  background: transparent;
+  color: var(--zh-muted, rgba(128, 128, 128, 0.95));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.zh-sort-btn:hover {
+  color: var(--zh-fg, currentColor);
+  border-color: color-mix(in oklab, var(--zh-primary, #3b82f6) 40%, transparent);
+}
+
+.zh-sort-btn-active {
+  color: var(--zh-primary, #3b82f6);
+  border-color: color-mix(in oklab, var(--zh-primary, #3b82f6) 55%, transparent);
+  background: color-mix(in oklab, var(--zh-primary, #3b82f6) 12%, transparent);
+}
+
+/* 登录 B 站（可选）：折叠设置行 */
+.zh-settings {
+  margin-bottom: 12px;
+  border: 1px solid var(--zh-border);
+  border-radius: var(--zh-radius);
+  background: var(--zh-surface);
+  padding: 8px 12px;
+}
+
+.zh-settings-summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--zh-muted);
+  list-style: none;
+}
+
+.zh-settings-summary::-webkit-details-marker {
+  display: none;
+}
+
+.zh-settings-body {
+  padding-top: 8px;
+}
+
+.zh-settings-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--zh-muted);
+}
+
+.zh-settings-input {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-size: 12px;
+  color: var(--zh-fg);
+  background: var(--zh-bg);
+  border: 1px solid var(--zh-border);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.zh-settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.zh-settings-qr,
+.zh-settings-save,
+.zh-settings-clear {
+  font: inherit;
+  font-size: 12px;
+  border-radius: 7px;
+  padding: 4px 10px;
+  cursor: pointer;
+  border: 1px solid var(--zh-border);
+  background: var(--zh-bg);
+  color: var(--zh-fg);
+}
+
+.zh-settings-save {
+  background: var(--zh-primary);
+  border-color: var(--zh-primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+.zh-settings-qr {
+  color: var(--zh-primary);
+  font-weight: 600;
+}
+
+/* 扫码登录弹层 */
+.zh-qr-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.zh-qr-modal {
+  width: 100%;
+  max-width: 280px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 12px 14px 10px;
+  color: var(--zh-fg);
+  background: var(--zh-card);
+  border: 1px solid var(--zh-border);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+  text-align: center;
+}
+
+.zh-qr-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.zh-qr-hint {
+  margin: 6px 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--zh-muted);
+}
+
+.zh-qr-img {
+  display: block;
+  width: 150px;
+  height: 150px;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.zh-qr-status {
+  min-height: 18px;
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--zh-muted);
+}
+
+.zh-qr-link {
+  color: var(--zh-primary);
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.zh-qr-close {
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 14px;
+  cursor: pointer;
+  color: var(--zh-fg);
+  background: var(--zh-surface);
+  border: 1px solid var(--zh-border);
+  border-radius: 999px;
+}
+
+.zh-settings-feedback {
+  font-size: 12px;
+  color: var(--zh-muted);
+}
+
+/* 子回复（楼中楼）：查看回复开关 + 缩进的回复列表 */
+.zh-replies-section {
+  margin-top: 8px;
+}
+
+.zh-reply-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0 0 2px;
+  color: var(--zh-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.zh-reply-toggle:hover {
+  text-decoration: underline;
+}
+
+.zh-replies {
+  margin-top: 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--zh-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.zh-reply {
+  display: flex;
+  gap: 8px;
+}
+
+.zh-reply-avatar {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--zh-surface);
+}
+
+.zh-reply-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.zh-reply-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.zh-reply-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--zh-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+
+.zh-reply-meta {
+  display: inline-flex;
+  gap: 8px;
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--zh-muted);
+}
+
+.zh-reply-time,
+.zh-reply-like {
+  font-size: 11px;
+  color: var(--zh-muted);
+}
+
+.zh-reply-content {
+  font-size: 13px;
+  color: var(--zh-fg);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.zh-reply-more,
+.zh-reply-more-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--zh-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.zh-reply-more:hover,
+.zh-reply-more-btn:hover {
+  text-decoration: underline;
+}
+
+.zh-reply-loading,
+.zh-reply-error {
+  font-size: 12px;
+  color: var(--zh-muted);
+}
