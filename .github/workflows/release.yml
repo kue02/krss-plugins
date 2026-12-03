@@ -25,17 +25,20 @@ jobs:
         with:
           files: dist/**/*.zip
           generate_release_notes: true
+      # 必须先切到最新 main 再生成清单：tag 检出是游离 HEAD，而 registry.json 的
+      # 基线要取 main（否则生成结果会被随后的 checkout 覆盖回旧版，platforms 全空）。
+      # dist/ 被 gitignore 忽略，切分支后构建产物仍在。
+      - name: Checkout main for registry
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B registry-update origin/main
       # 商店清单由仓库内容自动生成：新增插件放进 plugins/<id>/，打 tag 发版即自动上架。
       - name: Generate registry.json
         run: python3 scripts/gen-registry.py
       - name: Commit registry.json to main
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # tag 检出是游离 HEAD，直接推 HEAD:main 会被拒（或覆盖别人的提交），
-          # 因此基于最新 main 建临时分支再推；dist/ 被 gitignore 忽略，切换分支后仍在。
-          git fetch origin main
-          git checkout -B registry-update origin/main
           git add registry.json
           if git diff --cached --quiet; then
             echo "registry.json 无变化"
