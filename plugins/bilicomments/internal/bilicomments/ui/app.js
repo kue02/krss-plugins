@@ -101,12 +101,14 @@
 
     function persist(value, label) {
       var v = normalizeCookie(value);
-      if (!krss || !krss.settings) {
+      if (!krss || (!krss.credentials && !krss.settings)) {
         feedback.textContent = "当前环境不支持保存";
         return;
       }
-      krss.settings
-        .set("bili_cookie", v)
+      var saving = krss.credentials
+        ? krss.credentials.set("bilibili", { cookie: v })
+        : krss.settings.set("bili_cookie", v);
+      saving
         .then(function () {
           state.userCookie = v;
           input.value = v;
@@ -824,11 +826,16 @@
   }
 
   function loadSavedCookie() {
-    if (!krss || !krss.settings) return Promise.resolve();
-    return krss.settings
-      .get()
+    if (!krss || (!krss.credentials && !krss.settings)) return Promise.resolve();
+    var loading = krss.credentials
+      ? krss.credentials.get("bilibili").then(function (values) {
+          if (values && values.cookie) return values;
+          return krss.settings ? krss.settings.get() : {};
+        })
+      : krss.settings.get();
+    return loading
       .then(function (values) {
-        state.userCookie = normalizeCookie(values && values.bili_cookie);
+        state.userCookie = normalizeCookie(values && (values.cookie || values.bili_cookie));
         if (cookieInput) cookieInput.value = state.userCookie;
       })
       .catch(function () {});

@@ -1,7 +1,7 @@
 {
   "id": "bilicomments",
   "name": "B 站评论",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "transport": "http",
   "entrypoint": "./bilicomments",
   "capabilities": [
@@ -38,20 +38,5 @@
   },
   "credentialSites": [
     "bilibili"
-  ],
-  "sections": [
-    {
-      "id": "basic",
-      "title": "B 站评论",
-      "fields": [
-        {
-          "key": "bili_cookie",
-          "label": "Cookie",
-          "type": "secret",
-          "placeholder": "SESSDATA=...; bili_jct=...",
-          "help": "粘贴浏览器里的 Cookie；扫码登录稍后随插件自带界面补上。"
-        }
-      ]
-    }
   ]
 }
