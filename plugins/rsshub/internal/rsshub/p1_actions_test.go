@@ -1,7 +1,7 @@
 package rsshub
 
-// RSSHub 地址改写（rsshub.ts 移植）与 settings.schema 三个动作的单元测试。
-// 用可注入的假 feeds + 假 store 覆盖 preview / review / apply 的纯逻辑。
+// RSSHub 地址改写（rsshub.ts 移植）与 settings.schema 两个动作的单元测试。
+// 用可注入的假 feeds + 假 store 覆盖 rewrite / preview / apply（含冲突 review）的纯逻辑。
 
 import (
 	"context"
@@ -143,7 +143,7 @@ func TestPreviewAction_OnlyRewritesRssHubFeeds(t *testing.T) {
 	require.Contains(t, payload.Rows[0].Detail, "→ https://rsshub.example.com/twitter/user/x")
 }
 
-func TestReviewAction_DetectsConflict(t *testing.T) {
+func TestApplyAction_NoDecisionsWithConflict_ReturnsReview(t *testing.T) {
 	withInstance(t, "https://rsshub.example.com", "")
 	feeds := []model.Feed{
 		{ID: 1, Title: "待改写", URL: "https://rsshub.app/twitter/user/x"},
@@ -151,20 +151,38 @@ func TestReviewAction_DetectsConflict(t *testing.T) {
 		{ID: 3, Title: "无冲突", URL: "https://rsshub.app/twitter/user/y"},
 	}
 
-	result, err := settingsActionInvoker(t, "instance.review").Invoke(context.Background(), plugin.InvokeRequest{Feeds: feeds})
+	// 首轮点「换到该实例」不带 decisions：有冲突 ⇒ 返回 review 对话框。
+	result, err := settingsActionInvoker(t, "instance.apply").Invoke(context.Background(), plugin.InvokeRequest{Feeds: feeds})
 	require.NoError(t, err)
 	require.Equal(t, "review", result.Kind)
 
 	var payload reviewPayload
 	require.NoError(t, json.Unmarshal(result.Payload, &payload))
-	require.Equal(t, "冲突合并", payload.Title)
+	require.Equal(t, "换链接后与已有订阅重复", payload.Title)
 	require.Equal(t, "instance.apply", payload.SubmitAction)
 	require.Len(t, payload.Rows, 1, "只有冲突项进对话框")
 	require.Equal(t, "1", payload.Rows[0].ID)
-	require.Contains(t, payload.Rows[0].Detail, "已存在目标", "detail 标注冲突目标订阅标题")
+	require.Contains(t, payload.Rows[0].Detail, "已存在目标", "detail 依 merge_line 语义带源/目标标题")
 	require.Len(t, payload.Rows[0].Actions, 2)
 	require.Equal(t, "merge", payload.Rows[0].Actions[0].ID)
 	require.Equal(t, "skip", payload.Rows[0].Actions[1].ID)
+}
+
+func TestApplyAction_NoDecisionsNoConflict_DirectHostOps(t *testing.T) {
+	withInstance(t, "https://rsshub.example.com", "")
+	feeds := []model.Feed{
+		{ID: 3, Title: "无冲突", URL: "https://rsshub.app/twitter/user/y"},
+	}
+	result, err := settingsActionInvoker(t, "instance.apply").Invoke(context.Background(), plugin.InvokeRequest{Feeds: feeds})
+	require.NoError(t, err)
+	require.Equal(t, "hostOps", result.Kind)
+
+	var payload hostOpsPayload
+	require.NoError(t, json.Unmarshal(result.Payload, &payload))
+	require.Len(t, payload.Ops, 1)
+	require.Equal(t, "feed.updateUrl", payload.Ops[0].Op)
+	require.Equal(t, int64(3), payload.Ops[0].FeedID)
+	require.Equal(t, "https://rsshub.example.com/twitter/user/y", payload.Ops[0].URL)
 }
 
 func TestApplyAction_MergeAndUpdate(t *testing.T) {
@@ -222,7 +240,7 @@ func TestApplyAction_SkipConflict(t *testing.T) {
 
 func TestActions_RequireBaseURL(t *testing.T) {
 	withInstance(t, "", "")
-	for _, id := range []string{"instance.preview", "instance.review", "instance.apply"} {
+	for _, id := range []string{"instance.preview", "instance.apply"} {
 		_, err := settingsActionInvoker(t, id).Invoke(context.Background(), plugin.InvokeRequest{})
 		require.Error(t, err, "%s 没填实例地址要报错", id)
 		require.Contains(t, err.Error(), "请先填写 RSSHub 实例地址")

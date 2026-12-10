@@ -55,10 +55,10 @@ func (Plugin) Meta() plugin.Meta {
 }
 
 // Actions 设置页动作（由 plugin.json 的 settings.schema 声明、归一成 settings.section 贡献后
-// 通过 /actions/<id>/invoke 直调）：instance.preview / instance.review / instance.apply。
+// 通过 /actions/<id>/invoke 直调）：instance.preview / instance.apply。
 // 它们不联自动化，Execute 仅满足 plugin.Action 接口。
 func (Plugin) Actions() []plugin.Action {
-	return []plugin.Action{previewAction{}, reviewAction{}, applyAction{}}
+	return []plugin.Action{previewAction{}, applyAction{}}
 }
 
 func (Plugin) EntryProcessors() []plugin.EntryProcessor { return nil }

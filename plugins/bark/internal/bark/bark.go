@@ -175,7 +175,7 @@ func (a notifyAction) Test(ctx context.Context) error { return sendTest(ctx, "")
 type notifyTestAction struct{}
 
 func (notifyTestAction) ID() string    { return "notify.test" }
-func (notifyTestAction) Label() string { return "发送测试" }
+func (notifyTestAction) Label() string { return "发送测试推送" }
 
 func (notifyTestAction) Fields() []plugin.Field {
 	return []plugin.Field{{Key: "title", Label: "标题", Type: "text"}}

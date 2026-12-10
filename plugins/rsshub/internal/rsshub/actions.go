@@ -1,6 +1,7 @@
 package rsshub
 
-// settings.schema 的三个动作：instance.preview / instance.review / instance.apply。
+// settings.schema 的动作：instance.preview / instance.apply（apply 首轮无冲突时直接 hostOps，
+// 有冲突时返回 review 对话框，用户确认后再带 decisions 调一次 apply）。
 //
 // 数据流（设计 §4.3）：设置页 action 声明 feeds:read 后，宿主把全量 Feeds 注入 InvokeRequest；
 // preview / review 只读，返回结构化载荷给界面渲染；apply 声明 feeds:write，返回 hostOps
@@ -18,12 +19,10 @@ import (
 	"github.com/kue02/krss/sdk/plugin"
 )
 
-// 编译期确认三个动作都实现 Action + Invoker（宿主按 /actions/<id>/invoke 找到它们）。
+// 编译期确认动作都实现 Action + Invoker（宿主按 /actions/<id>/invoke 找到它们）。
 var (
 	_ plugin.Action  = previewAction{}
 	_ plugin.Invoker = previewAction{}
-	_ plugin.Action  = reviewAction{}
-	_ plugin.Invoker = reviewAction{}
 	_ plugin.Action  = applyAction{}
 	_ plugin.Invoker = applyAction{}
 )
@@ -118,7 +117,7 @@ func findConflict(feeds []model.Feed, sourceID int64, targetURL string) (model.F
 type previewAction struct{}
 
 func (previewAction) ID() string             { return "instance.preview" }
-func (previewAction) Label() string          { return "预览改写" }
+func (previewAction) Label() string          { return "预览可改写的订阅" }
 func (previewAction) Fields() []plugin.Field { return nil }
 
 func (previewAction) Execute(context.Context, plugin.ActionRequest) error {
@@ -146,50 +145,37 @@ func (previewAction) Invoke(ctx context.Context, req plugin.InvokeRequest) (plug
 	return plugin.InvokeResult{Kind: "preview", Payload: payload}, nil
 }
 
-// ---- instance.review ----
+// ---- 冲突对话框（无 decisions 且存在冲突时由 instance.apply 返回）----
 
-type reviewAction struct{}
-
-func (reviewAction) ID() string             { return "instance.review" }
-func (reviewAction) Label() string          { return "冲突合并" }
-func (reviewAction) Fields() []plugin.Field { return nil }
-
-func (reviewAction) Execute(context.Context, plugin.ActionRequest) error {
-	return errors.New(settingsActionHint)
+// mergeDetail 复刻 settings.rsshub_merge_line 的语义：
+// 「source（N 条 / M 星标）→ 并入 target（N 条 / M 星标）」。
+// TODO(FeedStats)：宿主 P1 补 InvokeRequest.FeedStats{Entries,Starred} 后填真数；
+// 当前 model.Feed 无条目/星标计数，先按 0 占位。
+func mergeDetail(source, target model.Feed) string {
+	return fmt.Sprintf("%s（%d 条 / %d 星标）→ 并入 %s（%d 条 / %d 星标）",
+		source.Title, 0, 0, target.Title, 0, 0)
 }
 
-// Invoke 返回冲突项（改写后的 URL 已被另一条既有订阅占用）。每行带「合并 / 跳过」两个动作，
-// 提交目标动作是 instance.apply（宿主把选中的决定拼成 params.decisions 再调用它）。
-func (reviewAction) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugin.InvokeResult, error) {
-	base, accessKey := instanceSettings(ctx)
-	if strings.TrimSpace(base) == "" {
-		return plugin.InvokeResult{}, errors.New("请先填写 RSSHub 实例地址")
-	}
+// conflictReviewRows 生成冲突提示行（每行 merge / skip 两个选项）。非冲突项不进对话框，
+// 由 apply 直接 updateUrl。
+func conflictReviewRows(feeds []model.Feed, items []pendingItem) []reviewRow {
 	rows := make([]reviewRow, 0)
-	for _, item := range pendingRewrites(req.Feeds, base, accessKey) {
-		target, ok := findConflict(req.Feeds, item.Feed.ID, item.Target)
+	for _, item := range items {
+		target, ok := findConflict(feeds, item.Feed.ID, item.Target)
 		if !ok {
-			continue // 非冲突项：由 apply 自动 updateUrl，不必在对话框里让用户选
+			continue
 		}
 		rows = append(rows, reviewRow{
 			ID:     strconv.FormatInt(item.Feed.ID, 10),
 			Label:  item.Feed.Title,
-			Detail: item.Feed.URL + " → " + item.Target + "（与「" + target.Title + "」冲突）",
+			Detail: mergeDetail(item.Feed, target),
 			Actions: []reviewRowAction{
 				{ID: "merge", Label: "合并"},
 				{ID: "skip", Label: "跳过"},
 			},
 		})
 	}
-	payload, err := json.Marshal(reviewPayload{
-		Title:        "冲突合并",
-		Rows:         rows,
-		SubmitAction: "instance.apply",
-	})
-	if err != nil {
-		return plugin.InvokeResult{}, err
-	}
-	return plugin.InvokeResult{Kind: "review", Payload: payload}, nil
+	return rows
 }
 
 // ---- instance.apply ----
@@ -197,24 +183,49 @@ func (reviewAction) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugi
 type applyAction struct{}
 
 func (applyAction) ID() string             { return "instance.apply" }
-func (applyAction) Label() string          { return "应用改写" }
+func (applyAction) Label() string          { return "换到该实例" }
 func (applyAction) Fields() []plugin.Field { return nil }
 
 func (applyAction) Execute(context.Context, plugin.ActionRequest) error {
 	return errors.New(settingsActionHint)
 }
 
-// Invoke 生成 hostOps：非冲突项 → feed.updateUrl；冲突项按 decisions[id] 决定：
-// merge → feed.merge（target 从当前 Feeds 里按改写后 URL 找到），其余（skip / 未决策）→ 跳过。
+// Invoke 兼两种入参（对齐旧 RssHubSettingsSection 的「换到该实例」按钮）：
+//   - 无 Params.decisions（首轮点按钮）：先探测冲突。有冲突 → 返回 {kind:"review", ...,
+//     submitAction:"instance.apply"} 让宿主弹「换链接后与已有订阅重复」对话框；无冲突 → 直接
+//     返回 {kind:"hostOps"}（非冲突项全部 feed.updateUrl）。
+//   - 有 Params.decisions（用户在冲突对话框确认后回传）：按决策出 hostOps——非冲突项 updateUrl，
+//     冲突项 merge → feed.merge（target 从当前 Feeds 按改写后 URL 找到），skip/未决策 → 跳过。
 func (applyAction) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugin.InvokeResult, error) {
 	base, accessKey := instanceSettings(ctx)
 	if strings.TrimSpace(base) == "" {
 		return plugin.InvokeResult{}, errors.New("请先填写 RSSHub 实例地址")
 	}
+	items := pendingRewrites(req.Feeds, base, accessKey)
 	decisions := parseDecisions(req.Params)
+
+	if len(decisions) == 0 {
+		if rows := conflictReviewRows(req.Feeds, items); len(rows) > 0 {
+			payload, err := json.Marshal(reviewPayload{
+				Title:        "换链接后与已有订阅重复",
+				Rows:         rows,
+				SubmitAction: "instance.apply",
+			})
+			if err != nil {
+				return plugin.InvokeResult{}, err
+			}
+			return plugin.InvokeResult{Kind: "review", Payload: payload}, nil
+		}
+		ops := make([]hostOp, 0, len(items))
+		for _, item := range items {
+			ops = append(ops, hostOp{Op: "feed.updateUrl", FeedID: item.Feed.ID, URL: item.Target})
+		}
+		return buildHostOpsResult(ops, 0)
+	}
+
 	ops := make([]hostOp, 0)
 	skipped := 0
-	for _, item := range pendingRewrites(req.Feeds, base, accessKey) {
+	for _, item := range items {
 		target, conflict := findConflict(req.Feeds, item.Feed.ID, item.Target)
 		if conflict {
 			switch decisions[strconv.FormatInt(item.Feed.ID, 10)] {
@@ -231,6 +242,10 @@ func (applyAction) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugin
 		}
 		ops = append(ops, hostOp{Op: "feed.updateUrl", FeedID: item.Feed.ID, URL: item.Target})
 	}
+	return buildHostOpsResult(ops, skipped)
+}
+
+func buildHostOpsResult(ops []hostOp, skipped int) (plugin.InvokeResult, error) {
 	payload, err := json.Marshal(hostOpsPayload{Ops: ops})
 	if err != nil {
 		return plugin.InvokeResult{}, err

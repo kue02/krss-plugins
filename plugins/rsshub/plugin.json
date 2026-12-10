@@ -34,21 +34,22 @@
             {
               "type": "url",
               "key": "base_url",
-              "label": "自有实例地址",
+              "label": "",
               "placeholder": "https://rsshub.example.com",
               "required": true
             },
             {
               "type": "text",
               "key": "access_key",
-              "label": "ACCESS_KEY（可选）",
-              "placeholder": "ACCESS_KEY（可选）"
+              "label": "",
+              "placeholder": "ACCESS_KEY（可选）",
+              "secret": false
             }
           ],
           "actions": [
             {
               "id": "instance.preview",
-              "label": "预览改写",
+              "label": "预览可改写的订阅",
               "style": "secondary",
               "result": "preview",
               "permissions": [
@@ -56,17 +57,8 @@
               ]
             },
             {
-              "id": "instance.review",
-              "label": "冲突合并",
-              "style": "secondary",
-              "result": "review",
-              "permissions": [
-                "feeds:read"
-              ]
-            },
-            {
               "id": "instance.apply",
-              "label": "应用改写",
+              "label": "换到该实例",
               "style": "secondary",
               "result": "hostOps",
               "permissions": [

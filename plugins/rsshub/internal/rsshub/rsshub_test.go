@@ -191,7 +191,7 @@ func TestMeta_Defaults(t *testing.T) {
 	require.False(t, meta.Builtin, "外部插件：Builtin=false")
 	require.Nil(t, meta.DefaultEnabled, "稳定能力：默认启用 ⇒ 老实例升级后行为零变化")
 	require.ElementsMatch(t, []string{"feeds:read", "feeds:write"}, meta.Permissions,
-		"动作级权限天花板：preview/review 要 feeds:read，apply 要 feeds:write")
+		"动作级权限天花板：preview 要 feeds:read，apply 要 feeds:write")
 	require.Empty(t, Plugin{}.EntryProcessors())
 	require.Len(t, Plugin{}.FetchClassifiers(), 1)
 
@@ -199,6 +199,6 @@ func TestMeta_Defaults(t *testing.T) {
 	for _, action := range (Plugin{}).Actions() {
 		ids = append(ids, action.ID())
 	}
-	require.ElementsMatch(t, []string{"instance.preview", "instance.review", "instance.apply"}, ids,
-		"settings.schema 的三个动作都要在 Actions() 里（宿主按 id 找 invoke 目标）")
+	require.ElementsMatch(t, []string{"instance.preview", "instance.apply"}, ids,
+		"settings.schema 的两个动作都要在 Actions() 里（宿主按 id 找 invoke 目标）")
 }

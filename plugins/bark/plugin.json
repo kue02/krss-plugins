@@ -24,14 +24,14 @@
       "groups": [
         {
           "id": "bark.notify",
-          "title": "Bark 推送",
+          "title": "推送到手机（Bark）",
           "description": "规则没填地址时用这个。",
           "layout": "stack",
           "fields": [
             {
               "type": "text",
               "key": "url",
-              "label": "推送地址",
+              "label": "",
               "placeholder": "https://api.day.app/your-key",
               "required": true,
               "secret": true
