@@ -24,34 +24,25 @@
       "groups": [
         {
           "id": "bark.notify",
-          "title": "Bark 通知",
-          "description": "Bark 推送地址，保存后可用下方按钮测试",
+          "title": "Bark 推送",
+          "description": "规则没填地址时用这个。",
           "layout": "stack",
           "fields": [
             {
-              "type": "password",
+              "type": "text",
               "key": "url",
-              "label": "服务地址",
-              "placeholder": "https://api.day.app/…",
+              "label": "推送地址",
+              "placeholder": "https://api.day.app/your-key",
               "required": true,
-              "secret": true,
-              "help": "值以 ••• 掩码，留空则保持原值"
+              "secret": true
             }
           ],
           "actions": [
             {
               "id": "notify.test",
-              "label": "发送测试",
-              "icon": "bell",
-              "style": "primary",
-              "result": "inline",
-              "fields": [
-                {
-                  "type": "text",
-                  "key": "title",
-                  "label": "标题"
-                }
-              ]
+              "label": "发送测试推送",
+              "style": "secondary",
+              "result": "inline"
             }
           ]
         }

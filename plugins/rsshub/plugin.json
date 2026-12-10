@@ -28,7 +28,7 @@
         {
           "id": "rsshub.instance",
           "title": "RSSHub 实例",
-          "description": "自有实例地址与 ACCESS_KEY；添加订阅时自动换到该实例",
+          "description": "填自有 RSSHub 地址（可带 ACCESS_KEY）。之后添加 RSSHub 订阅会自动换到该实例，也可以把现有订阅一键换过去。",
           "layout": "stack",
           "fields": [
             {
@@ -36,23 +36,19 @@
               "key": "base_url",
               "label": "自有实例地址",
               "placeholder": "https://rsshub.example.com",
-              "required": true,
-              "help": "添加订阅时自动换到该实例"
+              "required": true
             },
             {
-              "type": "password",
+              "type": "text",
               "key": "access_key",
               "label": "ACCESS_KEY（可选）",
-              "placeholder": "ACCESS_KEY",
-              "secret": true,
-              "help": "作为 key 参数拼进订阅地址；留空则清掉 key"
+              "placeholder": "ACCESS_KEY（可选）"
             }
           ],
           "actions": [
             {
               "id": "instance.preview",
               "label": "预览改写",
-              "icon": "eye",
               "style": "secondary",
               "result": "preview",
               "permissions": [
@@ -62,7 +58,6 @@
             {
               "id": "instance.review",
               "label": "冲突合并",
-              "icon": "git-merge",
               "style": "secondary",
               "result": "review",
               "permissions": [
@@ -72,8 +67,7 @@
             {
               "id": "instance.apply",
               "label": "应用改写",
-              "icon": "check",
-              "style": "primary",
+              "style": "secondary",
               "result": "hostOps",
               "permissions": [
                 "feeds:write"
