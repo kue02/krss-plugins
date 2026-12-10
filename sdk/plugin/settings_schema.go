@@ -1,5 +1,7 @@
 package plugin
 
+import "encoding/json"
+
 // 本文件定义 settings.schema 的「作者态」结构（契约 v2 §3.2）。
 //
 // P0 已在 contribution.go 冻结了归一所需的 SchemaGroup / SchemaAction（只用到 groups[].actions[]）；
@@ -47,6 +49,35 @@ type SchemaField struct {
 type SettingsSchema struct {
 	Version int           `json:"version,omitempty"`
 	Groups  []SchemaGroup `json:"groups"`
+}
+
+// UnmarshalJSON 兼容 settings 段的两种 JSON 形状（契约 v2 §3.1 与 Meta/HTTP 下发形）：
+//
+//	1) Meta/HTTP 扁平形： {"version":1,"groups":[...]}
+//	2) manifest 设计稿形： {"version":1,"schema":{"version":1,"groups":[...]}}
+//
+// 只能有一种 UnmarshalJSON，否则 manifest 里嵌套的 schema 层会被丢弃、groups 落空，
+// 前端就会 fallback 到 legacy。序列化仍走默认 tag（扁平），保持 Meta/HTTP 输出不变。
+func (s *SettingsSchema) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Version int             `json:"version"`
+		Schema  *SettingsSchema `json:"schema"`
+		Groups  []SchemaGroup   `json:"groups"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if raw.Schema != nil {
+		s.Groups = raw.Schema.Groups
+		s.Version = raw.Schema.Version
+		if s.Version == 0 {
+			s.Version = raw.Version
+		}
+		return nil
+	}
+	s.Version = raw.Version
+	s.Groups = raw.Groups
+	return nil
 }
 
 // SchemaSecretKeys 返回 settings.schema 里应掩码字段的完整键（plugin.<id>.<key>，与 SecretKeys 同约定）。
