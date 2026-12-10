@@ -36,5 +36,47 @@
   },
   "credentialSites": [
     "zhihu"
-  ]
+  ],
+  "settings": {
+    "version": 1,
+    "groups": [
+      {
+        "id": "zhihu",
+        "title": "知乎评论",
+        "description": "登录知乎后，评论面板使用同一份站点 Cookie。",
+        "fields": [
+          {
+            "type": "credential",
+            "key": "cookie",
+            "label": "Cookie",
+            "site": "zhihu",
+            "field": "cookie",
+            "secret": true,
+            "multiline": true,
+            "rows": 3,
+            "placeholder": "粘贴知乎 Cookie（需含 z_c0 与 d_c0）"
+          }
+        ],
+        "actions": [
+          {
+            "id": "login.start",
+            "label": "扫码登录",
+            "style": "secondary",
+            "result": "qr"
+          },
+          {
+            "id": "cookie.clear",
+            "label": "清除 Cookie",
+            "style": "danger",
+            "confirm": {
+              "title": "清除知乎 Cookie？",
+              "body": "清除后评论面板会回到未登录状态。",
+              "danger": true
+            },
+            "result": "toast"
+          }
+        ]
+      }
+    ]
+  }
 }
