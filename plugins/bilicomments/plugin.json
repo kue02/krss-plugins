@@ -64,7 +64,8 @@
             "id": "login.start",
             "label": "扫码登录",
             "style": "secondary",
-            "result": "qr"
+            "result": "qr",
+            "pollAction": "login.poll"
           },
           {
             "id": "cookie.clear",
