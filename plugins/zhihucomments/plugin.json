@@ -74,7 +74,8 @@
               "body": "清除后评论面板会回到未登录状态。",
               "danger": true
             },
-            "result": "toast"
+            "result": "toast",
+            "clearsCredential": "zhihu"
           }
         ]
       }

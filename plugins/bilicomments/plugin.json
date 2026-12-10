@@ -76,7 +76,8 @@
               "body": "清除后评论面板与播放器都会回到未登录状态。",
               "danger": true
             },
-            "result": "toast"
+            "result": "toast",
+            "clearsCredential": "bilibili"
           }
         ]
       }
