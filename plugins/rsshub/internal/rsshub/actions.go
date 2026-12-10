@@ -147,18 +147,27 @@ func (previewAction) Invoke(ctx context.Context, req plugin.InvokeRequest) (plug
 
 // ---- 冲突对话框（无 decisions 且存在冲突时由 instance.apply 返回）----
 
+// statOf 取某订阅的条目/星标统计；FeedStats 缺失或没有该 id 时返回零值，不 panic。
+func statOf(stats map[string]plugin.FeedStat, id int64) plugin.FeedStat {
+	if stats == nil {
+		return plugin.FeedStat{}
+	}
+	return stats[strconv.FormatInt(id, 10)]
+}
+
 // mergeDetail 复刻 settings.rsshub_merge_line 的语义：
 // 「source（N 条 / M 星标）→ 并入 target（N 条 / M 星标）」。
-// TODO(FeedStats)：宿主 P1 补 InvokeRequest.FeedStats{Entries,Starred} 后填真数；
-// 当前 model.Feed 无条目/星标计数，先按 0 占位。
-func mergeDetail(source, target model.Feed) string {
+// 条数/星标取自宿主注入的 InvokeRequest.FeedStats（键 = feed id 字符串），取不到按 0。
+func mergeDetail(stats map[string]plugin.FeedStat, source, target model.Feed) string {
+	s := statOf(stats, source.ID)
+	t := statOf(stats, target.ID)
 	return fmt.Sprintf("%s（%d 条 / %d 星标）→ 并入 %s（%d 条 / %d 星标）",
-		source.Title, 0, 0, target.Title, 0, 0)
+		source.Title, s.Entries, s.Starred, target.Title, t.Entries, t.Starred)
 }
 
 // conflictReviewRows 生成冲突提示行（每行 merge / skip 两个选项）。非冲突项不进对话框，
 // 由 apply 直接 updateUrl。
-func conflictReviewRows(feeds []model.Feed, items []pendingItem) []reviewRow {
+func conflictReviewRows(stats map[string]plugin.FeedStat, feeds []model.Feed, items []pendingItem) []reviewRow {
 	rows := make([]reviewRow, 0)
 	for _, item := range items {
 		target, ok := findConflict(feeds, item.Feed.ID, item.Target)
@@ -168,7 +177,7 @@ func conflictReviewRows(feeds []model.Feed, items []pendingItem) []reviewRow {
 		rows = append(rows, reviewRow{
 			ID:     strconv.FormatInt(item.Feed.ID, 10),
 			Label:  item.Feed.Title,
-			Detail: mergeDetail(item.Feed, target),
+			Detail: mergeDetail(stats, item.Feed, target),
 			Actions: []reviewRowAction{
 				{ID: "merge", Label: "合并"},
 				{ID: "skip", Label: "跳过"},
@@ -205,7 +214,7 @@ func (applyAction) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugin
 	decisions := parseDecisions(req.Params)
 
 	if len(decisions) == 0 {
-		if rows := conflictReviewRows(req.Feeds, items); len(rows) > 0 {
+		if rows := conflictReviewRows(req.FeedStats, req.Feeds, items); len(rows) > 0 {
 			payload, err := json.Marshal(reviewPayload{
 				Title:        "换链接后与已有订阅重复",
 				Rows:         rows,

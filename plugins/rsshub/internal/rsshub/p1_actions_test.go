@@ -152,7 +152,12 @@ func TestApplyAction_NoDecisionsWithConflict_ReturnsReview(t *testing.T) {
 	}
 
 	// 首轮点「换到该实例」不带 decisions：有冲突 ⇒ 返回 review 对话框。
-	result, err := settingsActionInvoker(t, "instance.apply").Invoke(context.Background(), plugin.InvokeRequest{Feeds: feeds})
+	// FeedStats 用宿主注入的条数/星标，detail 按 settings.rsshub_merge_line 展示。
+	stats := map[string]plugin.FeedStat{
+		"1": {Entries: 3, Starred: 5},
+		"2": {Entries: 7, Starred: 9},
+	}
+	result, err := settingsActionInvoker(t, "instance.apply").Invoke(context.Background(), plugin.InvokeRequest{Feeds: feeds, FeedStats: stats})
 	require.NoError(t, err)
 	require.Equal(t, "review", result.Kind)
 
@@ -162,10 +167,18 @@ func TestApplyAction_NoDecisionsWithConflict_ReturnsReview(t *testing.T) {
 	require.Equal(t, "instance.apply", payload.SubmitAction)
 	require.Len(t, payload.Rows, 1, "只有冲突项进对话框")
 	require.Equal(t, "1", payload.Rows[0].ID)
-	require.Contains(t, payload.Rows[0].Detail, "已存在目标", "detail 依 merge_line 语义带源/目标标题")
+	require.Equal(t, "待改写（3 条 / 5 星标）→ 并入 已存在目标（7 条 / 9 星标）", payload.Rows[0].Detail,
+		"detail 依 merge_line 语义带源/目标条数与星标数")
 	require.Len(t, payload.Rows[0].Actions, 2)
 	require.Equal(t, "merge", payload.Rows[0].Actions[0].ID)
 	require.Equal(t, "skip", payload.Rows[0].Actions[1].ID)
+
+	// 取不到 FeedStats 时按 0 展示，不 panic。
+	noStats, err := settingsActionInvoker(t, "instance.apply").Invoke(context.Background(), plugin.InvokeRequest{Feeds: feeds})
+	require.NoError(t, err)
+	var payloadZero reviewPayload
+	require.NoError(t, json.Unmarshal(noStats.Payload, &payloadZero))
+	require.Equal(t, "待改写（0 条 / 0 星标）→ 并入 已存在目标（0 条 / 0 星标）", payloadZero.Rows[0].Detail)
 }
 
 func TestApplyAction_NoDecisionsNoConflict_DirectHostOps(t *testing.T) {

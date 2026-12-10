@@ -35,6 +35,9 @@ type Meta struct {
 	// CredentialSites 该插件使用哪些站点的「按站点共享凭证」（如 ["bilibili"]）。
 	// 凭证存在 site.<site>.<field>，同站点跨插件共享；空 = 不读任何站点凭证。
 	CredentialSites []string `json:"credentialSites,omitempty"`
+	// Settings 插件声明的 settings.schema（v2 §3.2）。nil = 没走 schema，退回 legacy sections。
+	// 宿主把这份作者态 schema 原样下发给前端 SettingsSchemaForm 通用渲染。
+	Settings *SettingsSchema `json:"settings,omitempty"`
 }
 
 // NetworkConfig 插件 manifest 的网络策略。插件只能声明「怎么走」（模式），
@@ -60,8 +63,30 @@ const (
 // 宿主才允许该 settings 动作执行 feed 写（hostOps：feed.updateUrl / feed.merge）。
 // 与 feeds:read 并列，不隐含 reads —— 写动作要显式声明。
 const (
-	PermissionFeedsWrite = "feeds:write"
+	PermissionEntriesRead = "entries:read"
+	PermissionEntriesFull = "entries:full"
+	PermissionFeedsRead   = "feeds:read"
+	PermissionFeedsWrite  = "feeds:write"
+	PermissionFiltersRead = "filters:read"
+	PermissionExport      = "export"
 )
+
+// IsValidPermission 判断一个权限串是否在契约 v2 §3.4 的词表内。
+//
+// settings.schema 动作声明的 RequirePermissions 必须逐条通过这里（且 ⊆ 插件 Meta.Permissions），
+// 否则该动作在归一时被丢弃、在 Invoke 时被拒绝——插件不能自造权限名绕过宿主的能力模型。
+// data / network / ui:custom（以及内部的 settings）常量见 ui.go。
+func IsValidPermission(perm string) bool {
+	switch perm {
+	case PermissionEntriesRead, PermissionEntriesFull,
+		PermissionFeedsRead, PermissionFeedsWrite,
+		PermissionFiltersRead, PermissionExport,
+		PermissionData, PermissionNetwork, PermissionUICustom:
+		return true
+	default:
+		return false
+	}
+}
 
 // NormalizeNetworkConfig 把 manifest 里写的 network 段归一化；未知值按 inherit 处理。
 func NormalizeNetworkConfig(c *NetworkConfig) *NetworkConfig {

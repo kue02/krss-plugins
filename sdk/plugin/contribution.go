@@ -125,6 +125,15 @@ type InvokeRequest struct {
 	Entries []model.Entry     `json:"entries,omitempty"`
 	Feeds   []model.Feed      `json:"feeds,omitempty"`
 	Filter  *model.Filter     `json:"filter,omitempty"`
+	// FeedStats 订阅统计（键 = feed id 字符串）：settings.section 动作声明 feeds:read 时宿主按注入的
+	// 全量 feeds 逐条填条目数 / 星标数，供 RSSHub review detail 展示「源/目标各几条」（与主树合并弹框同口径）。
+	FeedStats map[string]FeedStat `json:"feedStats,omitempty"`
+}
+
+// FeedStat 一个订阅的条目数与星标数（合并 review 展示用）。
+type FeedStat struct {
+	Entries int `json:"entries"`
+	Starred int `json:"starred"`
 }
 
 // InvokeResult 界面直调的结果。Message/Level 给提示条，Refresh 让前端失效哪几块缓存，
@@ -246,10 +255,17 @@ type SchemaAction struct {
 	Permissions []string       `json:"permissions,omitempty"`
 }
 
-// SchemaGroup settings.schema.groups[] 的作者态分组（P0 归一只需 id + actions）。
+// SchemaGroup settings.schema.groups[] 的作者态分组（v2 §3.2）。
+//
+// P1 补全渲染属性：Title / Description / Layout 决定这一组怎么摆放，Fields 是组内设置字段；
+// 归一（SchemaActionsToContributions）仍只读 ID + Actions，其余字段纯透传给前端。
 type SchemaGroup struct {
-	ID      string         `json:"id"`
-	Actions []SchemaAction `json:"actions,omitempty"`
+	ID          string         `json:"id"`
+	Title       string         `json:"title,omitempty"`
+	Description string         `json:"description,omitempty"`
+	Layout      string         `json:"layout,omitempty"`
+	Fields      []SchemaField  `json:"fields,omitempty"`
+	Actions     []SchemaAction `json:"actions,omitempty"`
 }
 
 // SchemaActionsToContributions 把 settings.schema 的 groups[].actions[] 编译归一成
