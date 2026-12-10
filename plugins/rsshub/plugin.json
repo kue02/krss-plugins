@@ -6,9 +6,13 @@
   "entrypoint": "./rsshub",
   "capabilities": [
     "fetchClassifier",
+    "action",
     "settings"
   ],
-  "permissions": [],
+  "permissions": [
+    "feeds:read",
+    "feeds:write"
+  ],
   "description": "用 RSSHub 路由抓取没有原生 RSS 的站点",
   "author": "Krss",
   "icon": "rss",
@@ -17,25 +21,67 @@
       "*"
     ]
   },
-  "sections": [
-    {
-      "id": "basic",
-      "title": "RSSHub 实例",
-      "fields": [
+  "settings": {
+    "version": 1,
+    "schema": {
+      "groups": [
         {
-          "key": "base_url",
-          "label": "自有实例地址",
-          "type": "text",
-          "placeholder": "https://rsshub.example.com",
-          "help": "添加订阅时自动换到该实例。"
-        },
-        {
-          "key": "access_key",
-          "label": "ACCESS_KEY（可选）",
-          "type": "secret",
-          "placeholder": "ACCESS_KEY"
+          "id": "rsshub.instance",
+          "title": "RSSHub 实例",
+          "description": "自有实例地址与 ACCESS_KEY；添加订阅时自动换到该实例",
+          "layout": "stack",
+          "fields": [
+            {
+              "type": "url",
+              "key": "base_url",
+              "label": "自有实例地址",
+              "placeholder": "https://rsshub.example.com",
+              "required": true,
+              "help": "添加订阅时自动换到该实例"
+            },
+            {
+              "type": "password",
+              "key": "access_key",
+              "label": "ACCESS_KEY（可选）",
+              "placeholder": "ACCESS_KEY",
+              "secret": true,
+              "help": "作为 key 参数拼进订阅地址；留空则清掉 key"
+            }
+          ],
+          "actions": [
+            {
+              "id": "instance.preview",
+              "label": "预览改写",
+              "icon": "eye",
+              "style": "secondary",
+              "result": "preview",
+              "permissions": [
+                "feeds:read"
+              ]
+            },
+            {
+              "id": "instance.review",
+              "label": "冲突合并",
+              "icon": "git-merge",
+              "style": "secondary",
+              "result": "review",
+              "permissions": [
+                "feeds:read"
+              ]
+            },
+            {
+              "id": "instance.apply",
+              "label": "应用改写",
+              "icon": "check",
+              "style": "primary",
+              "result": "hostOps",
+              "permissions": [
+                "feeds:write"
+              ]
+            }
+          ]
         }
       ]
     }
-  ]
+  }
 }

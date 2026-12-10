@@ -180,20 +180,9 @@ func TestClassifier_OnlyClaimsOwnInstance(t *testing.T) {
 		0, nil, errors.New("connection refused")))
 }
 
-// 设置段契约：字段键 / 类型被前端与迁移 33 依赖，改了就炸这里。
-func TestSettingsSections_Shape(t *testing.T) {
-	sections := Plugin{}.SettingsSections()
-	require.Len(t, sections, 1)
-	require.Equal(t, "rsshub-instance", sections[0].ID)
-
-	fields := map[string]plugin.Field{}
-	for _, f := range sections[0].Fields {
-		fields[f.Key] = f
-	}
-	require.Equal(t, "text", fields["base_url"].Type)
-	// access_key 有意用 text：前端要拿明文把它拼进订阅地址（secret 会读成掩码）。
-	require.Equal(t, "text", fields["access_key"].Type)
-	require.Empty(t, plugin.SecretKeys(Plugin{}.Meta(), sections[0].Fields))
+// 设置段已迁到 plugin.json 的 settings.schema（v2）：插件不再自绘 section。
+func TestSettingsSections_MigratedToSchema(t *testing.T) {
+	require.Empty(t, Plugin{}.SettingsSections(), "settings 段改由 settings.schema 声明，SettingsSections 返回空")
 }
 
 func TestMeta_Defaults(t *testing.T) {
@@ -201,7 +190,15 @@ func TestMeta_Defaults(t *testing.T) {
 	require.Equal(t, "rsshub", meta.ID)
 	require.False(t, meta.Builtin, "外部插件：Builtin=false")
 	require.Nil(t, meta.DefaultEnabled, "稳定能力：默认启用 ⇒ 老实例升级后行为零变化")
-	require.Empty(t, Plugin{}.Actions(), "RSSHub 不联动自动化")
+	require.ElementsMatch(t, []string{"feeds:read", "feeds:write"}, meta.Permissions,
+		"动作级权限天花板：preview/review 要 feeds:read，apply 要 feeds:write")
 	require.Empty(t, Plugin{}.EntryProcessors())
 	require.Len(t, Plugin{}.FetchClassifiers(), 1)
+
+	ids := make([]string, 0)
+	for _, action := range (Plugin{}).Actions() {
+		ids = append(ids, action.ID())
+	}
+	require.ElementsMatch(t, []string{"instance.preview", "instance.review", "instance.apply"}, ids,
+		"settings.schema 的三个动作都要在 Actions() 里（宿主按 id 找 invoke 目标）")
 }

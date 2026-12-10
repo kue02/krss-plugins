@@ -18,19 +18,44 @@
       "*"
     ]
   },
-  "sections": [
-    {
-      "id": "basic",
-      "title": "Bark 推送",
-      "fields": [
+  "settings": {
+    "version": 1,
+    "schema": {
+      "groups": [
         {
-          "key": "url",
-          "label": "推送地址",
-          "type": "secret",
-          "placeholder": "https://api.day.app/your-key",
-          "help": "Bark App 里的完整推送地址（含设备 key）。"
+          "id": "bark.notify",
+          "title": "Bark 通知",
+          "description": "Bark 推送地址，保存后可用下方按钮测试",
+          "layout": "stack",
+          "fields": [
+            {
+              "type": "password",
+              "key": "url",
+              "label": "服务地址",
+              "placeholder": "https://api.day.app/…",
+              "required": true,
+              "secret": true,
+              "help": "值以 ••• 掩码，留空则保持原值"
+            }
+          ],
+          "actions": [
+            {
+              "id": "notify.test",
+              "label": "发送测试",
+              "icon": "bell",
+              "style": "primary",
+              "result": "inline",
+              "fields": [
+                {
+                  "type": "text",
+                  "key": "title",
+                  "label": "标题"
+                }
+              ]
+            }
+          ]
         }
       ]
     }
-  ]
+  }
 }
