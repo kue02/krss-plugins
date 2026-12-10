@@ -16,6 +16,7 @@ package plugin
 type ViewQuery struct {
 	FeedIDs []int64  `json:"feedIds,omitempty"`
 	Types   []string `json:"types,omitempty"`
+	Hosts   []string `json:"hosts,omitempty"` // v2 §5.1 视图级主机后缀匹配（如 bilibili.com），空=不限制
 	Unread  *bool    `json:"unread,omitempty"`
 	Starred *bool    `json:"starred,omitempty"`
 	Search  string   `json:"search,omitempty"`
@@ -33,9 +34,20 @@ type View struct {
 	Layout string     `json:"layout,omitempty"` // list|grid|timeline
 	Entry  string     `json:"entry,omitempty"`  // custom 用：iframe 入口
 	Open   string     `json:"open,omitempty"`   // ""|reader|external
+	// v2 §5.1 占位（P0 冻结、P3 渲染消费）。旧视图不填 = 空，行为不变：
+	Chrome string      `json:"chrome,omitempty"` // badge|none
+	Render *ViewRender `json:"render,omitempty"` // preferred/fallback（declarative|sandboxed）
+	Area   string      `json:"area,omitempty"`   // split|pane
 	// Permissions 宿主注入：该插件声明的权限。沙箱 bridge 靠它决定给不给 data / entries:read。
 	// 插件不用自己填（填了也会被覆盖成它 Meta 里那份）。
 	Permissions []string `json:"permissions,omitempty"`
+}
+
+// ViewRender v2 §5.1 视图渲染优先级：优先用 preferred，宿主不认识时回退 fallback，
+// 再不行一律 sandboxed（最保守，绝不把未知声明当声明式直出）。
+type ViewRender struct {
+	Preferred string `json:"preferred,omitempty"`
+	Fallback  string `json:"fallback,omitempty"`
 }
 
 // 视图形态取值（View.Kind）。

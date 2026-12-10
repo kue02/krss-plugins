@@ -28,7 +28,7 @@ type Meta struct {
 	// 稳定能力（bark/rsshub）留 nil ⇒ 老实例升级后行为零变化；样板/实验插件设 false。
 	DefaultEnabled *bool `json:"defaultEnabled,omitempty"`
 	// Permissions 是插件向宿主申请的数据能力；只对**外部插件**生效。
-	// 合法值：entries:read / entries:full / feeds:read / filters:read / data / export / network / ui:custom。
+	// 合法值：entries:read / entries:full / feeds:read / feeds:write / filters:read / data / export / network / ui:custom。
 	Permissions []string `json:"permissions,omitempty"`
 	// Network 插件出网策略（manifest 的 network 段）。nil / inherit = 跟随域名规则与全局设置。
 	Network *NetworkConfig `json:"network,omitempty"`
@@ -54,6 +54,13 @@ const (
 	NetworkProxyDirect  = "direct"
 	NetworkProxyProxy   = "proxy"
 	NetworkProxySmart   = "smart"
+)
+
+// 权限词表常量。v2 新增 feeds:write：动作在 settings.schema 里声明 RequirePermissions 后，
+// 宿主才允许该 settings 动作执行 feed 写（hostOps：feed.updateUrl / feed.merge）。
+// 与 feeds:read 并列，不隐含 reads —— 写动作要显式声明。
+const (
+	PermissionFeedsWrite = "feeds:write"
 )
 
 // NormalizeNetworkConfig 把 manifest 里写的 network 段归一化；未知值按 inherit 处理。
@@ -137,9 +144,11 @@ type Option struct {
 
 // SettingsSection 插件往设置弹窗贡献的一段（标题 + 字段）。
 type SettingsSection struct {
-	ID     string  `json:"id"`
-	Title  string  `json:"title"`
-	Fields []Field `json:"fields"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// Description v2 §3.2 group.description 兼容字段；旧结构没有它 = 空串，JSON 省略。
+	Description string  `json:"description,omitempty"`
+	Fields      []Field `json:"fields"`
 }
 
 // Plugin 一个插件。四个扩展点都可以返回空 —— 声明什么能力就拿什么启用理由。

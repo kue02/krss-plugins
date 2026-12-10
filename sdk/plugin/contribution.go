@@ -100,6 +100,10 @@ type Contribution struct {
 	// Permissions 由宿主在聚合时注入该插件声明的 Meta.Permissions（与 View.Permissions 同口径），
 	// 前端据此建沙箱 bridge（缺了 network / data 之类会 permission denied）。
 	Permissions []string `json:"permissions,omitempty"`
+	// RequirePermissions 是动作级权限要求（v2 §3.4）：由 SchemaActionsToContributions 从
+	// settings.schema.groups[].actions[].permissions 归一写入，与插件级 Permissions 区分；
+	// invoke 时按命中该贡献的 RequirePermissions 施加动作级门（feeds:write 允许 hostOps 写 feed 等）。
+	RequirePermissions []string `json:"requirePermissions,omitempty"`
 }
 
 type ContributionsProvider interface {
@@ -111,23 +115,29 @@ type Invoker interface {
 }
 
 type InvokeRequest struct {
-	Plugin    string            `json:"-"`
-	Action    string            `json:"-"`
-	Surface   Surface           `json:"surface"`
-	Selection Selection         `json:"selection"`
-	Config    map[string]string `json:"config,omitempty"`
-	Entries   []model.Entry     `json:"entries,omitempty"`
-	Feeds     []model.Feed      `json:"feeds,omitempty"`
-	Filter    *model.Filter     `json:"filter,omitempty"`
+	Plugin    string    `json:"-"`
+	Action    string    `json:"-"`
+	Surface   Surface   `json:"surface"`
+	Selection Selection `json:"selection"`
+	// Config 凭证上下文（旧动作沿用）；Params 动作参数（settings.schema 动作 fields[] 的当前值，v2 §4.1 新增）。
+	Config  map[string]string `json:"config,omitempty"`
+	Params  map[string]any    `json:"params,omitempty"`
+	Entries []model.Entry     `json:"entries,omitempty"`
+	Feeds   []model.Feed      `json:"feeds,omitempty"`
+	Filter  *model.Filter     `json:"filter,omitempty"`
 }
 
 // InvokeResult 界面直调的结果。Message/Level 给提示条，Refresh 让前端失效哪几块缓存，
 // Files 是「插件产出了一个文件」（导出场景；56-30 的 Obsidian 导出是第一个用户）。
 type InvokeResult struct {
-	Message string       `json:"message,omitempty"`
-	Level   string       `json:"level,omitempty"`
-	Refresh []string     `json:"refresh,omitempty"`
-	Files   []ExportFile `json:"files,omitempty"`
+	// Kind 结果渲染方式（toast|inline|dialog|qr|preview|review|hostOps|files）；空 = 旧动作，按 inline+Message 兜底（v2 §4.1）。
+	Kind string `json:"kind,omitempty"`
+	// Payload 对应 Kind 的结构化载荷（JSON 原样透传，结构见前端 ActionResponse 各分支）。
+	Payload json.RawMessage `json:"payload,omitempty"`
+	Message string          `json:"message,omitempty"`
+	Level   string          `json:"level,omitempty"`
+	Refresh []string        `json:"refresh,omitempty"`
+	Files   []ExportFile    `json:"files,omitempty"`
 }
 
 // ExportFile 插件导出的一份文件。内容由插件生成，宿主只负责命名与落盘/下载；
@@ -212,4 +222,96 @@ func parseID(item json.RawMessage) (int64, error) {
 		return 0, nil
 	}
 	return strconv.ParseInt(text, 10, 64)
+}
+
+// SchemaConfirm settings.schema 动作的执行前确认（AlertDialog）。P0 冻结最小组件（v2 §3.2）。
+type SchemaConfirm struct {
+	Title  string `json:"title,omitempty"`
+	Body   string `json:"body,omitempty"`
+	Danger bool   `json:"danger,omitempty"`
+}
+
+// SchemaAction settings.schema.groups[].actions[] 的作者态声明（v2 §3.1/§3.4）。
+//
+// P0 只冻结归一所需字段；Fields 复用 legacy Field（Type 是通用字符串，可承载 password / switch /
+// credential 等新枚举值），完整渲染属性由 P1 的 SettingsSchemaForm 以 schema 原文消费，不依赖这里。
+type SchemaAction struct {
+	ID          string         `json:"id"`
+	Label       string         `json:"label,omitempty"`
+	Icon        string         `json:"icon,omitempty"`
+	Style       string         `json:"style,omitempty"`
+	Result      string         `json:"result,omitempty"`
+	Confirm     *SchemaConfirm `json:"confirm,omitempty"`
+	Fields      []Field        `json:"fields,omitempty"`
+	Permissions []string       `json:"permissions,omitempty"`
+}
+
+// SchemaGroup settings.schema.groups[] 的作者态分组（P0 归一只需 id + actions）。
+type SchemaGroup struct {
+	ID      string         `json:"id"`
+	Actions []SchemaAction `json:"actions,omitempty"`
+}
+
+// SchemaActionsToContributions 把 settings.schema 的 groups[].actions[] 编译归一成
+// settings.section 的 Contribution 集合（v2 §3.4）。这是「作者态声明 → 可 invoke 的挂点」的关键一步：
+// schema 动作本身没有 surface，原样下发会找不到 Contribution（plugin_service.Invoke 报
+// ErrPluginSurfaceUndeclared），归一后才能被 findContribution 命中并施加 RequirePermissions。
+//
+// 归一规则：
+//   - Surface 固定 settings.section；
+//   - Plugin = pluginID；ID = "settings." + group.id + "." + action.id；Action = action.id；
+//   - Selection 固定 none（settings 动作没有选中态）；
+//   - RequirePermissions = action.permissions（动作级要求，不是插件级 Permissions）；
+//   - Label / Icon / Fields / Confirm 透传。
+//
+// action.id 在插件内必须全局唯一：findContribution 只按 Surface+Action 匹配、不比对 Contribution.ID，
+// 同 surface 下同名 action 会错配；因此这里对重复 action.id 只保留第一条，空 id 直接丢弃。
+func SchemaActionsToContributions(pluginID string, groups []SchemaGroup) []Contribution {
+	out := make([]Contribution, 0)
+	seen := make(map[string]bool)
+	for _, group := range groups {
+		for _, action := range group.Actions {
+			if action.ID == "" || seen[action.ID] {
+				continue
+			}
+			seen[action.ID] = true
+			contribution := Contribution{
+				Plugin:             pluginID,
+				ID:                 "settings." + group.ID + "." + action.ID,
+				Surface:            SurfaceSettingsSection,
+				Action:             action.ID,
+				Label:              action.Label,
+				Icon:               action.Icon,
+				Fields:             action.Fields,
+				Selection:          SelectionNone,
+				RequirePermissions: normalizeRequirePermissions(action.Permissions),
+			}
+			if action.Confirm != nil {
+				contribution.Confirm = action.Confirm.Title
+			}
+			out = append(out, contribution)
+		}
+	}
+	return out
+}
+
+// normalizeRequirePermissions 去空白、去重并保持声明顺序；空结果返回 nil（不写进 JSON）。
+func normalizeRequirePermissions(items []string) []string {
+	if len(items) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(items))
+	seen := make(map[string]bool, len(items))
+	for _, item := range items {
+		perm := strings.TrimSpace(item)
+		if perm == "" || seen[perm] {
+			continue
+		}
+		seen[perm] = true
+		out = append(out, perm)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
