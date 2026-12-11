@@ -25,6 +25,52 @@
       "action": ""
     }
   ],
+  "views": [
+    {
+      "id": "bili.video",
+      "label": "B站视频",
+      "icon": "video",
+      "kind": "declarative",
+      "query": {
+        "types": ["video"],
+        "hosts": ["bilibili.com", "b23.tv"]
+      },
+      "layout": "grid",
+      "chrome": "badge",
+      "render": {
+        "preferred": "declarative",
+        "fallback": "sandboxed"
+      },
+      "area": "split",
+      "list": {
+        "layout": "grid",
+        "card": {
+          "kind": "video",
+          "titleLines": 2,
+          "media": {
+            "position": "top",
+            "aspect": "16:9"
+          }
+        },
+        "groupBy": "none",
+        "sort": {
+          "field": "date",
+          "dir": "desc"
+        },
+        "filter": {
+          "types": ["video"]
+        }
+      },
+      "detail": {
+        "header": "title-meta",
+        "media": {
+          "type": "video",
+          "position": "top"
+        },
+        "actions": ["read", "star", "open"]
+      }
+    }
+  ],
   "description": "在条目页展示 B 站视频评论",
   "author": "Krss",
   "icon": "messages-square",
@@ -38,5 +84,49 @@
   },
   "credentialSites": [
     "bilibili"
-  ]
+  ],
+  "settings": {
+    "version": 1,
+    "groups": [
+      {
+        "id": "bili",
+        "title": "B 站评论",
+        "description": "登录 B 站后，评论面板与播放器共用同一份站点 Cookie。",
+        "fields": [
+          {
+            "type": "credential",
+            "key": "cookie",
+            "label": "Cookie",
+            "site": "bilibili",
+            "field": "cookie",
+            "secret": true,
+            "multiline": true,
+            "rows": 2,
+            "placeholder": "SESSDATA=...; bili_jct=..."
+          }
+        ],
+        "actions": [
+          {
+            "id": "login.start",
+            "label": "扫码登录",
+            "style": "secondary",
+            "result": "qr",
+            "pollAction": "login.poll"
+          },
+          {
+            "id": "cookie.clear",
+            "label": "清除 Cookie",
+            "style": "danger",
+            "confirm": {
+              "title": "清除 B 站 Cookie？",
+              "body": "清除后评论面板与播放器都会回到未登录状态。",
+              "danger": true
+            },
+            "result": "toast",
+            "clearsCredential": "bilibili"
+          }
+        ]
+      }
+    ]
+  }
 }
