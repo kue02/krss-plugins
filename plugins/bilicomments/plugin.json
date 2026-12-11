@@ -25,52 +25,6 @@
       "action": ""
     }
   ],
-  "views": [
-    {
-      "id": "bili.video",
-      "label": "B站视频",
-      "icon": "video",
-      "kind": "declarative",
-      "query": {
-        "types": ["video"],
-        "hosts": ["bilibili.com", "b23.tv"]
-      },
-      "layout": "grid",
-      "chrome": "badge",
-      "render": {
-        "preferred": "declarative",
-        "fallback": "sandboxed"
-      },
-      "area": "split",
-      "list": {
-        "layout": "grid",
-        "card": {
-          "kind": "video",
-          "titleLines": 2,
-          "media": {
-            "position": "top",
-            "aspect": "16:9"
-          }
-        },
-        "groupBy": "none",
-        "sort": {
-          "field": "date",
-          "dir": "desc"
-        },
-        "filter": {
-          "types": ["video"]
-        }
-      },
-      "detail": {
-        "header": "title-meta",
-        "media": {
-          "type": "video",
-          "position": "top"
-        },
-        "actions": ["read", "star", "open"]
-      }
-    }
-  ],
   "description": "在条目页展示 B 站视频评论",
   "author": "Krss",
   "icon": "messages-square",
