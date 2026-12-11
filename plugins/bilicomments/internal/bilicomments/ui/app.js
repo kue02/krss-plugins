@@ -164,8 +164,9 @@
   }
 
   // 扫码登录：二维码与轮询都由宿主代劳（插件 iframe 不能联网），插件只负责展示。
+  // 扫码登录：插件自己的 login.start/login.poll 动作负责联网（iframe 不能联网），插件只展示。
   function openQrLogin(onLoggedIn) {
-    if (!krss || !krss.biliLogin) {
+    if (!krss || !krss.actions || typeof krss.actions.invoke !== "function") {
       window.alert("当前环境不支持扫码登录");
       return;
     }
@@ -205,50 +206,63 @@
     }
     close.addEventListener("click", dismiss);
 
-    krss.biliLogin
-      .start()
-      .then(function (qr) {
+    krss.actions
+      .invoke({ actionId: "login.start" })
+      .then(function (res) {
         if (stopped) return;
-        if (!qr || !qr.image) throw new Error("empty qr");
+        var qr = (res && res.payload) || {};
+        if (!qr.image) throw new Error("empty qr");
         img.src = qr.image;
-        status.textContent = "等待扫码…";
+        status.textContent = qr.statusMap && qr.statusMap.not_scanned ? qr.statusMap.not_scanned : "等待扫码…";
+        var poll = qr.poll || {};
+        var pollAction = poll.actionId || "login.poll";
+        var pollParams = poll.params || {};
         var pollBusy = false;
         var pollFail = 0;
         timer = window.setInterval(function () {
           if (pollBusy) return;
           pollBusy = true;
-          krss.biliLogin
-            .poll(qr.qrcodeKey)
-            .then(function (res) {
+          krss.actions
+            .invoke({ actionId: pollAction, params: pollParams })
+            .then(function (pollRes) {
               pollFail = 0;
               if (stopped) return;
-              if (res.status === "scanned") {
-                status.textContent = "已扫码，请在手机上确认";
-              } else if (res.status === "expired") {
-                status.textContent = "二维码已过期，请关闭后重试";
+              var payload = (pollRes && pollRes.payload) || {};
+              var st = payload.status || "";
+              if (st === "scanned") {
+                status.textContent = (qr.statusMap && qr.statusMap.scanned) || "已扫码，请在手机上确认";
+              } else if (st === "expired") {
+                status.textContent = (qr.statusMap && qr.statusMap.expired) || "二维码已过期，请关闭后重试";
                 stop();
-              } else if (res.status === "success") {
+              } else if (st === "success") {
                 status.textContent = "登录成功，正在保存…";
                 stop();
-                onLoggedIn(res.cookie || "", "已保存登录 Cookie");
+                var cookie = "";
+                try {
+                  var creds = payload.credentials && payload.credentials.values ? payload.credentials.values : {};
+                  cookie = creds.cookie || (pollRes && pollRes.cookie) || "";
+                } catch (e) {
+                  cookie = "";
+                }
+                onLoggedIn(cookie, "已保存登录 Cookie");
                 dismiss();
+              } else if (st === "error" || st === "risk_control") {
+                status.textContent = payload.message || "登录失败，请关闭后重试";
+                if (st === "error") stop();
               }
             })
             .catch(function () {
-              // 单次查询失败不再直接判死：网络抖动很常见，连续失败若干次才提示重试。
               pollFail += 1;
               if (!stopped) {
                 status.textContent =
-                  pollFail >= 5
-                    ? "状态查询失败，请关闭后重试"
-                    : "状态获取失败，正在重试…";
+                  pollFail >= 5 ? "状态查询失败，请关闭后重试" : "状态获取失败，正在重试…";
               }
               if (pollFail >= 5) stop();
             })
             .then(function () {
               pollBusy = false;
             });
-        }, 1500);
+        }, poll.intervalMs || 1500);
       })
       .catch(function () {
         status.textContent = "二维码生成失败，请稍后重试";

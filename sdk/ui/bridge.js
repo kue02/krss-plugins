@@ -22,8 +22,6 @@
  *               plugin:net.get                    {id, url, method?, headers?, body?}
  *               plugin:credentials.get            {id, site}
  *               plugin:credentials.set            {id, site, values}（只限本插件声明过的站点）
- *               plugin:bili.login.start|poll      {id, key?}
- *               plugin:zhihu.login.start|poll     {id, key?}
  *   宿主 → 插件  host:init                         {version, pluginId, permissions, locale, theme, entry?, view?}
  *               host:theme                        {theme}（主题变化时主动推送，theme 与 host:init 的 theme 同形）
  *               host:data.result                  {id, value?, error?}
@@ -36,8 +34,6 @@
  *               host:settings.result              {id, values?, error?}
  *               host:net.result                   {id, status?, headers?, body?, error?}
  *               host:credentials.result           {id, values?, error?}
- *               host:bili.login.result            {id, result?, error?}
- *               host:zhihu.login.result           {id, result?, error?}
  *               host:export.result                {id, error?}
  *               host:event                        {…}（selection 等主动事件）
  *
@@ -144,16 +140,6 @@
       waiter.resolve(payload.values || {});
       return;
     }
-    if (type === "host:bili.login.result") {
-      // B 站扫码登录：{url, qrcodeKey, image} 或 {status, cookie?, message?}
-      waiter.resolve(payload.result || {});
-      return;
-    }
-    if (type === "host:zhihu.login.result") {
-      // 知乎扫码登录：{url, qrcodeKey, image} 或 {status, cookie?, message?}
-      waiter.resolve(payload.result || {});
-      return;
-    }
     if (type === "host:credentials.result") {
       // 站点凭证回执：{values: {field: value}}（站点未声明/出错时走上面的 payload.error）
       waiter.resolve(payload.values || {});
@@ -246,14 +232,6 @@
     return request("plugin:settings." + action, payload);
   }
 
-  function biliLoginRequest(action, payload) {
-    return request("plugin:bili.login." + action, payload || {});
-  }
-
-  function zhihuLoginRequest(action, payload) {
-    return request("plugin:zhihu.login." + action, payload || {});
-  }
-
   function credentialsRequest(action, payload) {
     return request("plugin:credentials." + action, payload);
   }
@@ -312,26 +290,6 @@
           key: requireText("key", key),
           value: typeof value === "string" ? value : JSON.stringify(value)
         });
-      }
-    },
-
-    /** B 站扫码登录：宿主代调扫码接口，插件只显示二维码与轮询状态。需 network 权限 */
-    biliLogin: {
-      start: function () {
-        return biliLoginRequest("start", {});
-      },
-      poll: function (key) {
-        return biliLoginRequest("poll", { key: requireText("key", key) });
-      }
-    },
-
-    /** 知乎扫码登录：宿主代调扫码接口，插件只显示二维码与轮询状态。需 network 权限 */
-    zhihuLogin: {
-      start: function () {
-        return zhihuLoginRequest("start", {});
-      },
-      poll: function (key) {
-        return zhihuLoginRequest("poll", { key: requireText("key", key) });
       }
     },
 
