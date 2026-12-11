@@ -1,5 +1,7 @@
 package plugin
 
+import "encoding/json"
+
 // 56-27 视图注册。
 //
 // 一个「视图」= 视图切换器里的一格。插件可以注册两类：
@@ -38,6 +40,9 @@ type View struct {
 	Chrome string      `json:"chrome,omitempty"` // badge|none
 	Render *ViewRender `json:"render,omitempty"` // preferred/fallback（declarative|sandboxed）
 	Area   string      `json:"area,omitempty"`   // split|pane
+	// v2 §5.1 列表/详情声明（P3 渲染消费）。旧视图不填 = nil，行为不变：
+	List   *ListSpec   `json:"list,omitempty"`
+	Detail *DetailSpec `json:"detail,omitempty"`
 	// Permissions 宿主注入：该插件声明的权限。沙箱 bridge 靠它决定给不给 data / entries:read。
 	// 插件不用自己填（填了也会被覆盖成它 Meta 里那份）。
 	Permissions []string `json:"permissions,omitempty"`
@@ -48,6 +53,64 @@ type View struct {
 type ViewRender struct {
 	Preferred string `json:"preferred,omitempty"`
 	Fallback  string `json:"fallback,omitempty"`
+}
+
+// ListSpec 契约 v2 §5.2 声明式列表的渲染规格。
+// 未知取值不在后端拒绝：原样透传，由宿主渲染时按 §5.5 回退（不白屏）。
+type ListSpec struct {
+	Layout  string      `json:"layout,omitempty"`  // list|grid|timeline
+	Card    *ListCard   `json:"card,omitempty"`    // 卡片规格
+	GroupBy string      `json:"groupBy,omitempty"` // date|feed|none
+	Sort    *ListSort   `json:"sort,omitempty"`
+	Filter  *ListFilter `json:"filter,omitempty"`
+	Actions []string    `json:"actions,omitempty"`
+	Density string      `json:"density,omitempty"` // comfortable|compact
+	Toolbar []string    `json:"toolbar,omitempty"`
+}
+
+// ListCard 契约 v2 §5.2 列表卡片：kind=video-grid 时复用宿主 VideoCard。
+type ListCard struct {
+	Kind       string     `json:"kind,omitempty"` // entry|video
+	Rows       []string   `json:"rows,omitempty"`
+	Media      *CardMedia `json:"media,omitempty"`
+	TitleLines int        `json:"titleLines,omitempty"`
+	Density    string     `json:"density,omitempty"`
+}
+
+// CardMedia 卡片媒体位置与比例。
+type CardMedia struct {
+	Position string `json:"position,omitempty"` // top|left
+	Aspect   string `json:"aspect,omitempty"`   // 16:9|1:1|4:3
+}
+
+// ListSort 列表排序（字段 + 方向）。
+type ListSort struct {
+	Field string `json:"field,omitempty"`
+	Dir   string `json:"dir,omitempty"` // asc|desc
+}
+
+// ListFilter 列表前端筛选。
+type ListFilter struct {
+	Types   []string `json:"types,omitempty"`
+	FeedIDs []int64  `json:"feedIds,omitempty"`
+	Keyword string   `json:"keyword,omitempty"`
+}
+
+// DetailSpec 契约 v2 §5.3 详情页渲染规格。
+// P3 不渲染 panels（P4 做），但保留 RawMessage 原样透传，避免往返丢字段。
+type DetailSpec struct {
+	Header  string          `json:"header,omitempty"` // title-meta|hero|minimal
+	Media   *DetailMedia    `json:"media,omitempty"`
+	Actions []string        `json:"actions,omitempty"`
+	Mode    string          `json:"mode,omitempty"`   // host|plugin
+	Panels  json.RawMessage `json:"panels,omitempty"` // P4：原样透传
+}
+
+// DetailMedia 详情媒体区（audio/gallery 暂不暴露，未知值宿主回退 none）。
+type DetailMedia struct {
+	Type     string `json:"type,omitempty"` // video|image|none
+	Position string `json:"position,omitempty"`
+	Aspect   string `json:"aspect,omitempty"`
 }
 
 // 视图形态取值（View.Kind）。
