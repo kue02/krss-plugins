@@ -6,9 +6,13 @@
   "entrypoint": "./rsshub",
   "capabilities": [
     "fetchClassifier",
+    "action",
     "settings"
   ],
-  "permissions": [],
+  "permissions": [
+    "feeds:read",
+    "feeds:write"
+  ],
   "description": "用 RSSHub 路由抓取没有原生 RSS 的站点",
   "author": "Krss",
   "icon": "rss",
@@ -17,25 +21,53 @@
       "*"
     ]
   },
-  "sections": [
-    {
-      "id": "basic",
-      "title": "RSSHub 实例",
-      "fields": [
+  "settings": {
+    "version": 1,
+    "schema": {
+      "groups": [
         {
-          "key": "base_url",
-          "label": "自有实例地址",
-          "type": "text",
-          "placeholder": "https://rsshub.example.com",
-          "help": "添加订阅时自动换到该实例。"
-        },
-        {
-          "key": "access_key",
-          "label": "ACCESS_KEY（可选）",
-          "type": "secret",
-          "placeholder": "ACCESS_KEY"
+          "id": "rsshub.instance",
+          "title": "RSSHub 实例",
+          "description": "填自有 RSSHub 地址（可带 ACCESS_KEY）。之后添加 RSSHub 订阅会自动换到该实例，也可以把现有订阅一键换过去。",
+          "layout": "stack",
+          "fields": [
+            {
+              "type": "url",
+              "key": "base_url",
+              "label": "",
+              "placeholder": "https://rsshub.example.com",
+              "required": true
+            },
+            {
+              "type": "text",
+              "key": "access_key",
+              "label": "",
+              "placeholder": "ACCESS_KEY（可选）",
+              "secret": false
+            }
+          ],
+          "actions": [
+            {
+              "id": "instance.preview",
+              "label": "预览可改写的订阅",
+              "style": "secondary",
+              "result": "preview",
+              "permissions": [
+                "feeds:read"
+              ]
+            },
+            {
+              "id": "instance.apply",
+              "label": "换到该实例",
+              "style": "secondary",
+              "result": "hostOps",
+              "permissions": [
+                "feeds:write"
+              ]
+            }
+          ]
         }
       ]
     }
-  ]
+  }
 }

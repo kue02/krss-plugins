@@ -6,14 +6,14 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/kue02/krss/sdk/plugin"
 	"github.com/kue02/krss-plugins/plugins/bilicomments/internal/bilicomments"
+	"github.com/kue02/krss/sdk/plugin"
 )
 
 func TestMeta(t *testing.T) {
 	m := bilicomments.New().Meta()
 	require.Equal(t, "bilicomments", m.ID)
-	require.Equal(t, "0.0.1", m.Version)
+	require.Equal(t, "0.0.6", m.Version)
 	require.False(t, m.Builtin)
 	require.Equal(t, plugin.TransportHTTP, m.Transport)
 	require.Nil(t, m.DefaultEnabled, "默认启用 = DefaultEnabled 留 nil")

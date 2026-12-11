@@ -47,46 +47,30 @@ func (Plugin) Meta() plugin.Meta {
 		Description: "换到自己的 RSSHub 实例。",
 		Version:     "0.0.6",
 		Builtin:     false,
+		// Permissions 是动作级权限的天花板（§3.4 校验 RequirePermissions ⊆ Meta.Permissions）：
+		// feeds:read 给 preview/review 注入全量 Feeds；feeds:write 给 apply 的 hostOps 写 feed 开门。
+		Permissions: []string{"feeds:read", "feeds:write"},
 		// DefaultEnabled 留 nil = 默认启用：稳定能力，老实例升级后行为零变化。
 	}
 }
 
-// Actions / EntryProcessors 空：RSSHub 不需要联动自动化，它优化的是「添加订阅时改写地址」
-// 与「失败原因说人话」。
-func (Plugin) Actions() []plugin.Action                 { return nil }
+// Actions 设置页动作（由 plugin.json 的 settings.schema 声明、归一成 settings.section 贡献后
+// 通过 /actions/<id>/invoke 直调）：instance.preview / instance.apply。
+// 它们不联自动化，Execute 仅满足 plugin.Action 接口。
+func (Plugin) Actions() []plugin.Action {
+	return []plugin.Action{previewAction{}, applyAction{}}
+}
+
 func (Plugin) EntryProcessors() []plugin.EntryProcessor { return nil }
 
 func (Plugin) FetchClassifiers() []plugin.FetchClassifier {
 	return []plugin.FetchClassifier{classifier{}}
 }
 
-// SettingsSections 设置弹窗「插件」页里的实例段（字段形状照搬原 RSSHubSettings 的表单）。
-func (Plugin) SettingsSections() []plugin.SettingsSection {
-	return []plugin.SettingsSection{{
-		ID:    "rsshub-instance",
-		Title: "RSSHub 实例",
-		Fields: []plugin.Field{
-			{
-				Key:         "base_url",
-				Label:       "自有实例地址",
-				Type:        "text",
-				Placeholder: "https://rsshub.example.com",
-				Help:        "添加订阅时自动换到该实例。",
-			},
-			{
-				Key:   "access_key",
-				Label: "ACCESS_KEY（可选）",
-				// 这里用 text 而不是 secret：ACCESS_KEY 要被**前端**拿去拼进新订阅地址
-				// （plugins/rsshub/useRssHubRewrite → key 参数），secret 字段读出来是掩码，
-				// 拼进地址会把 key=•••••••• 写进订阅 URL，密码等于被写坏。55-18 之前
-				// 通用设置也是明文返回这一项，语义不变。
-				Type:        "text",
-				Placeholder: "ACCESS_KEY",
-				Help:        "作为 key 参数拼进地址。",
-			},
-		},
-	}}
-}
+// SettingsSections 无：插件 UI 分层契约 v2 起，设置段改由 plugin.json 的 settings.schema 声明
+// （group rsshub.instance / fields base_url,access_key / actions instance.preview|review|apply），
+// 宿主通用渲染，不再自绘。
+func (Plugin) SettingsSections() []plugin.SettingsSection { return nil }
 
 // classifier 抓取失败归类扩展点。
 type classifier struct{}

@@ -374,12 +374,55 @@ func (r *Registry) PluginContributions(pluginID string) []Contribution {
 	if !ok {
 		return nil
 	}
-	provider, ok := p.(ContributionsProvider)
-	if !ok {
+	var items []Contribution
+	if provider, ok := p.(ContributionsProvider); ok {
+		items = provider.Contributions()
+	}
+	items = append(items, schemaContributions(pluginID, meta)...)
+	return sanitizeContributions(pluginID, items,
+		append([]string(nil), meta.Permissions...), DeclaresPermission(meta, PermissionUICustom))
+}
+
+// schemaContributions 把插件 Meta.Settings 的 groups[].actions[] 归一成 settings.section 的
+// Contribution，并执行 §3.4 的权限门：动作声明的 RequirePermissions 必须逐条落在词表内，
+// 且（内置插件之外）必须是该插件 Meta.Permissions 的子集；任何一条不满足就丢弃该动作并留一条 warn。
+//
+// 内置插件是随二进制分发的可信代码，视为已授予其声明的动作权限；外部插件必须显式把用到的权限
+// 写进 Meta.Permissions，否则对应动作不会出现在可调用列表里——即便被直接 invoke 也会在
+// plugin_service.Invoke 的权限门处被再拒一次（双重保险）。
+func schemaContributions(pluginID string, meta Meta) []Contribution {
+	if meta.Settings == nil || len(meta.Settings.Groups) == 0 {
 		return nil
 	}
-	return sanitizeContributions(pluginID, provider.Contributions(),
-		append([]string(nil), meta.Permissions...), DeclaresPermission(meta, PermissionUICustom))
+	granted := make(map[string]bool, len(meta.Permissions))
+	for _, perm := range meta.Permissions {
+		granted[strings.TrimSpace(perm)] = true
+	}
+	filtered := make([]SchemaGroup, 0, len(meta.Settings.Groups))
+	for _, group := range meta.Settings.Groups {
+		actions := make([]SchemaAction, 0, len(group.Actions))
+		for _, action := range group.Actions {
+			ok := true
+			for _, perm := range normalizeRequirePermissions(action.Permissions) {
+				if !IsValidPermission(perm) || (!meta.Builtin && !granted[perm]) {
+					ok = false
+					slog.Warn("plugin: drop settings action with ungranted permission",
+						"plugin", pluginID, "group", group.ID, "action", action.ID, "permission", perm)
+					break
+				}
+			}
+			if ok {
+				actions = append(actions, action)
+			}
+		}
+		if len(actions) > 0 {
+			filtered = append(filtered, SchemaGroup{ID: group.ID, Actions: actions})
+		}
+	}
+	if len(filtered) == 0 {
+		return nil
+	}
+	return SchemaActionsToContributions(pluginID, filtered)
 }
 
 // AllContributions 全部**已启用**插件贡献的界面项，按 surface 分组。
@@ -399,14 +442,15 @@ func (r *Registry) AllContributions() map[Surface][]Contribution {
 		if !r.enabled[id] {
 			continue
 		}
-		provider, ok := p.(ContributionsProvider)
-		if !ok {
-			continue
-		}
-		ids = append(ids, id)
 		meta := withTransport(p.Meta())
+		var items []Contribution
+		if provider, ok := p.(ContributionsProvider); ok {
+			items = provider.Contributions()
+		}
+		items = append(items, schemaContributions(id, meta)...)
+		ids = append(ids, id)
 		raw[id] = pluginContribs{
-			items:         provider.Contributions(),
+			items:         items,
 			permissions:   append([]string(nil), meta.Permissions...),
 			customAllowed: DeclaresPermission(meta, PermissionUICustom),
 		}

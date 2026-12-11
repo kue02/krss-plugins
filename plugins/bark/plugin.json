@@ -18,19 +18,35 @@
       "*"
     ]
   },
-  "sections": [
-    {
-      "id": "basic",
-      "title": "Bark 推送",
-      "fields": [
+  "settings": {
+    "version": 1,
+    "schema": {
+      "groups": [
         {
-          "key": "url",
-          "label": "推送地址",
-          "type": "secret",
-          "placeholder": "https://api.day.app/your-key",
-          "help": "Bark App 里的完整推送地址（含设备 key）。"
+          "id": "bark.notify",
+          "title": "推送到手机（Bark）",
+          "description": "规则没填地址时用这个。",
+          "layout": "stack",
+          "fields": [
+            {
+              "type": "text",
+              "key": "url",
+              "label": "",
+              "placeholder": "https://api.day.app/your-key",
+              "required": true,
+              "secret": true
+            }
+          ],
+          "actions": [
+            {
+              "id": "notify.test",
+              "label": "发送测试推送",
+              "style": "secondary",
+              "result": "inline"
+            }
+          ]
         }
       ]
     }
-  ]
+  }
 }

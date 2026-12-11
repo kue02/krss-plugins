@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"strconv"
@@ -96,10 +97,79 @@ type Contribution struct {
 	Page string `json:"page,omitempty"`
 	// Match 主机后缀匹配（如 bilibili.com / youtube.com）：前端按当前条目 URL 的 host 过滤，
 	// 空 = 不限制。只对带 Page 的富面板有意义。
+	//
+	// 兼容：插件 Go 代码里大量是 `Match: "bilibili.com"` 字符串字面量，类型保持不变；
+	// 需要 types/feedIds/hosts 对象谓词时写 MatchSpec（或让 JSON 的 `match` 是对象，
+	// UnmarshalJSON 会自动解析进 MatchSpec，见下）。
 	Match string `json:"match,omitempty"`
+	// MatchSpec 富面板挂点的对象匹配谓词（契约 v2 §5.4）：types/feedIds/hosts 三者同时满足才命中，
+	// 空/缺省表示该维度不限。旧字符串 match 仍走 Match（前端归一为 {hosts:[…]}）。
+	MatchSpec *MatchSpec `json:"matchSpec,omitempty"`
+	// Order 同挂点内的排序权重（小的在前，缺省 0）。前端按它稳定升序排列面板。
+	Order int `json:"order,omitempty"`
 	// Permissions 由宿主在聚合时注入该插件声明的 Meta.Permissions（与 View.Permissions 同口径），
 	// 前端据此建沙箱 bridge（缺了 network / data 之类会 permission denied）。
 	Permissions []string `json:"permissions,omitempty"`
+	// RequirePermissions 是动作级权限要求（v2 §3.4）：由 SchemaActionsToContributions 从
+	// settings.schema.groups[].actions[].permissions 归一写入，与插件级 Permissions 区分；
+	// invoke 时按命中该贡献的 RequirePermissions 施加动作级门（feeds:write 允许 hostOps 写 feed 等）。
+	RequirePermissions []string `json:"requirePermissions,omitempty"`
+}
+
+// PanelMatch 富面板挂点的匹配谓词对象形式（契约 v2 §5.4）：types/feedIds/hosts 三者
+// 同时满足才命中；空/缺省表示该维度不限。前端对应 PluginPanelMatch。
+type PanelMatch struct {
+	// Types 内容类型白名单（article/picture/notification/social/video）；空 = 不限。
+	Types []string `json:"types,omitempty"`
+	// FeedIDs 订阅源白名单；空 = 不限。
+	FeedIDs []int64 `json:"feedIds,omitempty"`
+	// Hosts 主机后缀白名单（如 bilibili.com）；空 = 不限。
+	Hosts []string `json:"hosts,omitempty"`
+}
+
+// MatchSpec 是 Contribution.MatchSpec 的类型（与 PanelMatch 同形）。
+// `match` 写成对象时由 Contribution.UnmarshalJSON 解析到这里，再原样下发前端。
+type MatchSpec = PanelMatch
+
+// UnmarshalJSON 让 `match` 同时接受旧的字符串与新的对象谓词（契约 v2 §5.4 / §5.5）：
+//   - `"match": "bilibili.com"` → Match（字符串，旧行为不变）；
+//   - `"match": {"types":…,"feedIds":…,"hosts":…}` → MatchSpec（对象谓词）；
+//   - `"match": null` / 缺省 → 两者都不动（安全空值）；
+//   - 其它标量（数字/布尔等未知形态）→ 安全忽略，不报错、不影响其它字段。
+//
+// 自定义 Unmarshal 用 alias 承载其余字段，绝不丢 label/icon/page/action 等（用测试兜底）。
+// 显式写 `"matchSpec": {...}` 的外来 JSON 也会被 alias 正常解析（此处的 Match 只接管 `match` 键，
+// 层级更浅，优先于 alias 内的同名字段）。
+func (c *Contribution) UnmarshalJSON(data []byte) error {
+	type plain Contribution
+	aux := struct {
+		*plain
+		Match json.RawMessage `json:"match"`
+	}{plain: (*plain)(c)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	raw := bytes.TrimSpace(aux.Match)
+	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
+		return nil
+	}
+	switch raw[0] {
+	case '"':
+		var host string
+		if err := json.Unmarshal(raw, &host); err != nil {
+			return err
+		}
+		c.Match = host
+	case '{':
+		var spec MatchSpec
+		if err := json.Unmarshal(raw, &spec); err != nil {
+			return err
+		}
+		c.MatchSpec = &spec
+	default:
+		// 未知标量形态（数字 / 布尔 / 数组）：安全忽略，保持 Match/MatchSpec 不变。
+	}
+	return nil
 }
 
 type ContributionsProvider interface {
@@ -111,23 +181,38 @@ type Invoker interface {
 }
 
 type InvokeRequest struct {
-	Plugin    string            `json:"-"`
-	Action    string            `json:"-"`
-	Surface   Surface           `json:"surface"`
-	Selection Selection         `json:"selection"`
-	Config    map[string]string `json:"config,omitempty"`
-	Entries   []model.Entry     `json:"entries,omitempty"`
-	Feeds     []model.Feed      `json:"feeds,omitempty"`
-	Filter    *model.Filter     `json:"filter,omitempty"`
+	Plugin    string    `json:"-"`
+	Action    string    `json:"-"`
+	Surface   Surface   `json:"surface"`
+	Selection Selection `json:"selection"`
+	// Config 凭证上下文（旧动作沿用）；Params 动作参数（settings.schema 动作 fields[] 的当前值，v2 §4.1 新增）。
+	Config  map[string]string `json:"config,omitempty"`
+	Params  map[string]any    `json:"params,omitempty"`
+	Entries []model.Entry     `json:"entries,omitempty"`
+	Feeds   []model.Feed      `json:"feeds,omitempty"`
+	Filter  *model.Filter     `json:"filter,omitempty"`
+	// FeedStats 订阅统计（键 = feed id 字符串）：settings.section 动作声明 feeds:read 时宿主按注入的
+	// 全量 feeds 逐条填条目数 / 星标数，供 RSSHub review detail 展示「源/目标各几条」（与主树合并弹框同口径）。
+	FeedStats map[string]FeedStat `json:"feedStats,omitempty"`
+}
+
+// FeedStat 一个订阅的条目数与星标数（合并 review 展示用）。
+type FeedStat struct {
+	Entries int `json:"entries"`
+	Starred int `json:"starred"`
 }
 
 // InvokeResult 界面直调的结果。Message/Level 给提示条，Refresh 让前端失效哪几块缓存，
 // Files 是「插件产出了一个文件」（导出场景；56-30 的 Obsidian 导出是第一个用户）。
 type InvokeResult struct {
-	Message string       `json:"message,omitempty"`
-	Level   string       `json:"level,omitempty"`
-	Refresh []string     `json:"refresh,omitempty"`
-	Files   []ExportFile `json:"files,omitempty"`
+	// Kind 结果渲染方式（toast|inline|dialog|qr|preview|review|hostOps|files）；空 = 旧动作，按 inline+Message 兜底（v2 §4.1）。
+	Kind string `json:"kind,omitempty"`
+	// Payload 对应 Kind 的结构化载荷（JSON 原样透传，结构见前端 ActionResponse 各分支）。
+	Payload json.RawMessage `json:"payload,omitempty"`
+	Message string          `json:"message,omitempty"`
+	Level   string          `json:"level,omitempty"`
+	Refresh []string        `json:"refresh,omitempty"`
+	Files   []ExportFile    `json:"files,omitempty"`
 }
 
 // ExportFile 插件导出的一份文件。内容由插件生成，宿主只负责命名与落盘/下载；
@@ -212,4 +297,127 @@ func parseID(item json.RawMessage) (int64, error) {
 		return 0, nil
 	}
 	return strconv.ParseInt(text, 10, 64)
+}
+
+// SchemaConfirm settings.schema 动作的执行前确认（AlertDialog）。P0 冻结最小组件（v2 §3.2）。
+type SchemaConfirm struct {
+	Title  string `json:"title,omitempty"`
+	Body   string `json:"body,omitempty"`
+	Danger bool   `json:"danger,omitempty"`
+}
+
+// SchemaAction settings.schema.groups[].actions[] 的作者态声明（v2 §3.1/§3.4）。
+//
+// P0 只冻结归一所需字段；Fields 复用 legacy Field（Type 是通用字符串，可承载 password / switch /
+// credential 等新枚举值），完整渲染属性由 P1 的 SettingsSchemaForm 以 schema 原文消费，不依赖这里。
+type SchemaAction struct {
+	ID          string         `json:"id"`
+	Label       string         `json:"label,omitempty"`
+	Icon        string         `json:"icon,omitempty"`
+	Style       string         `json:"style,omitempty"`
+	Result      string         `json:"result,omitempty"`
+	Confirm     *SchemaConfirm `json:"confirm,omitempty"`
+	Fields      []Field        `json:"fields,omitempty"`
+	Permissions []string       `json:"permissions,omitempty"`
+	// PollAction 仅当 Result=="qr" 时使用：扫码动作（如 login.start）返回 qr 后，宿主按它轮询
+	// 这个插件动作（如 login.poll）拿登录状态。它会额外编译出一条隐藏的 settings.section 贡献，
+	// 只用于 invoke 门——因为 login.poll 通常不写进 groups[].actions[]，否则 plugin_service.Invoke
+	// 的 findContribution 命中不到、报 ErrPluginSurfaceUndeclared。前端只遍历 schema.actions，不会渲染它。
+	PollAction string `json:"pollAction,omitempty"`
+	// ClearsCredential 是一个站点名（如 "bilibili"）：该动作执行成功后，宿主清空该站点的凭证——
+	// 对本 schema 里 `type:"credential" && site==该值` 的字段写入空串，后端 SiteCredentialService.Set
+	// 遇空串会 Delete。用于「清除 Cookie」这类动作，避免只弹个 toast 而凭证还在。
+	ClearsCredential string `json:"clearsCredential,omitempty"`
+}
+
+// SchemaGroup settings.schema.groups[] 的作者态分组（v2 §3.2）。
+//
+// P1 补全渲染属性：Title / Description / Layout 决定这一组怎么摆放，Fields 是组内设置字段；
+// 归一（SchemaActionsToContributions）仍只读 ID + Actions，其余字段纯透传给前端。
+type SchemaGroup struct {
+	ID          string         `json:"id"`
+	Title       string         `json:"title,omitempty"`
+	Description string         `json:"description,omitempty"`
+	Layout      string         `json:"layout,omitempty"`
+	Fields      []SchemaField  `json:"fields,omitempty"`
+	Actions     []SchemaAction `json:"actions,omitempty"`
+}
+
+// SchemaActionsToContributions 把 settings.schema 的 groups[].actions[] 编译归一成
+// settings.section 的 Contribution 集合（v2 §3.4）。这是「作者态声明 → 可 invoke 的挂点」的关键一步：
+// schema 动作本身没有 surface，原样下发会找不到 Contribution（plugin_service.Invoke 报
+// ErrPluginSurfaceUndeclared），归一后才能被 findContribution 命中并施加 RequirePermissions。
+//
+// 归一规则：
+//   - Surface 固定 settings.section；
+//   - Plugin = pluginID；ID = "settings." + group.id + "." + action.id；Action = action.id；
+//   - Selection 固定 none（settings 动作没有选中态）；
+//   - RequirePermissions = action.permissions（动作级要求，不是插件级 Permissions）；
+//   - Label / Icon / Fields / Confirm 透传。
+//
+// action.id 在插件内必须全局唯一：findContribution 只按 Surface+Action 匹配、不比对 Contribution.ID，
+// 同 surface 下同名 action 会错配；因此这里对重复 action.id 只保留第一条，空 id 直接丢弃。
+func SchemaActionsToContributions(pluginID string, groups []SchemaGroup) []Contribution {
+	out := make([]Contribution, 0)
+	seen := make(map[string]bool)
+	for _, group := range groups {
+		for _, action := range group.Actions {
+			if action.ID == "" || seen[action.ID] {
+				continue
+			}
+			seen[action.ID] = true
+			contribution := Contribution{
+				Plugin:             pluginID,
+				ID:                 "settings." + group.ID + "." + action.ID,
+				Surface:            SurfaceSettingsSection,
+				Action:             action.ID,
+				Label:              action.Label,
+				Icon:               action.Icon,
+				Fields:             action.Fields,
+				Selection:          SelectionNone,
+				RequirePermissions: normalizeRequirePermissions(action.Permissions),
+			}
+			if action.Confirm != nil {
+				contribution.Confirm = action.Confirm.Title
+			}
+			out = append(out, contribution)
+			// 扫码动作的轮询动作也要一条（隐藏的）settings.section 贡献：login.poll 一般不在
+			// groups[].actions[] 里，没有这条贡献 findContribution 就命中不到、Invoke 报
+			// ErrPluginSurfaceUndeclared。它只做 invoke 门（Label 空、前端不渲染），权限沿用父
+			// qr action 的动作级权限。action id 全局唯一，已出现过就不再重复生成。
+			if action.PollAction != "" && !seen[action.PollAction] {
+				seen[action.PollAction] = true
+				out = append(out, Contribution{
+					Plugin:             pluginID,
+					ID:                 "settings." + group.ID + "." + action.PollAction,
+					Surface:            SurfaceSettingsSection,
+					Action:             action.PollAction,
+					Selection:          SelectionNone,
+					RequirePermissions: normalizeRequirePermissions(action.Permissions),
+				})
+			}
+		}
+	}
+	return out
+}
+
+// normalizeRequirePermissions 去空白、去重并保持声明顺序；空结果返回 nil（不写进 JSON）。
+func normalizeRequirePermissions(items []string) []string {
+	if len(items) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(items))
+	seen := make(map[string]bool, len(items))
+	for _, item := range items {
+		perm := strings.TrimSpace(item)
+		if perm == "" || seen[perm] {
+			continue
+		}
+		seen[perm] = true
+		out = append(out, perm)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }

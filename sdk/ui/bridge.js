@@ -7,11 +7,15 @@
  * `frontend/src/plugins/bridge.ts`）。不引任何依赖、不给插件塞构建链：`<script src="./bridge.js">`
  * 之后直接用 `window.krss`。
  *
- * 协议（与宿主 bridge v1 一一对应）：
+ * 协议（与宿主 bridge v2 一一对应）：
  *   插件 → 宿主  plugin:ready
  *               plugin:data.get|set|list|remove   {id, collection, key?, value?, prefix?}
  *               plugin:settings.get|set           {id, key?, value?}（读写自己的插件设置）
  *               plugin:entries.get                {id, entryId}
+ *               plugin:entries.query              {id, filter?, limit?, offset?}
+ *               plugin:feeds.list                 {id}
+ *               plugin:panels.list                {id, entryId}
+ *               plugin:actions.invoke             {id, actionId, params?}
  *               plugin:ui.toast                   {message}
  *               plugin:ui.confirm                 {id, title, body}
  *               plugin:navigate                   {viewId|entryId}
@@ -21,8 +25,13 @@
  *               plugin:bili.login.start|poll      {id, key?}
  *               plugin:zhihu.login.start|poll     {id, key?}
  *   宿主 → 插件  host:init                         {version, pluginId, permissions, locale, theme, entry?, view?}
+ *               host:theme                        {theme}（主题变化时主动推送，theme 与 host:init 的 theme 同形）
  *               host:data.result                  {id, value?, error?}
  *               host:entries.result               {id, entry?, error?}
+ *               host:entries.query.result         {id, entries?, error?}
+ *               host:feeds.result                 {id, feeds?, error?}
+ *               host:panels.result                {id, panels?, error?}
+ *               host:actions.result               {id, kind?, message?, error?}
  *               host:confirm.result               {id, confirmed, error?}
  *               host:settings.result              {id, values?, error?}
  *               host:net.result                   {id, status?, headers?, body?, error?}
@@ -30,7 +39,7 @@
  *               host:bili.login.result            {id, result?, error?}
  *               host:zhihu.login.result           {id, result?, error?}
  *               host:export.result                {id, error?}
- *               host:event                        {…}（selection 等主动事件，v1 尚未发出）
+ *               host:event                        {…}（selection 等主动事件）
  *
  * 三条硬规矩：
  *   1. **只发 window.parent** —— 不往 top、不广播：插件数据只递给装它的那个窗口。
@@ -41,7 +50,7 @@
   "use strict";
 
   /** 协议版本（与宿主 BRIDGE_VERSION 对齐；插件可据此提示「SDK 太旧」） */
-  var VERSION = 1;
+  var VERSION = 2;
 
   /** 单条请求超时：与宿主侧 BRIDGE_TIMEOUT_MS 同口径，两边同时兜底。 */
   var TIMEOUT_MS = 10000;
@@ -58,6 +67,27 @@
   var initPayload = null;
   var initHandlers = [];
   var eventHandlers = [];
+  /** 最近一次收到的主题（host:init / host:theme 都会更新）；未 init 时是空对象 */
+  var themeValue = {};
+  var themeHandlers = [];
+
+  /**
+   * 把宿主给的 `{变量名: 值}` 逐项写到 `<html>` 的 style 上。
+   *
+   * 契约 v2 §6.3：只写 setProperty，不拼整段 CSS、不碰别的内联样式；非法/非字符串值直接跳过，
+   * 一个坏值不该把整套主题带崩。宿主是唯一来源，插件只负责落值。
+   */
+  function applyTheme(theme) {
+    if (!theme || typeof theme !== "object" || Array.isArray(theme)) return;
+    var root = document.documentElement;
+    if (!root || !root.style) return;
+    for (var name in theme) {
+      if (!Object.prototype.hasOwnProperty.call(theme, name)) continue;
+      var value = theme[name];
+      if (typeof value !== "string" && typeof value !== "number") continue;
+      root.style.setProperty(name, String(value));
+    }
+  }
 
   /** 往宿主发一条消息（唯一出口：所有消息都经过这里，方便审计） */
   function post(type, payload) {
@@ -129,6 +159,24 @@
       waiter.resolve(payload.values || {});
       return;
     }
+    if (type === "host:entries.query.result") {
+      // 列表查询回执：{entries: Entry[]}；后端空 slice 可能给 null，这里统一成 []
+      waiter.resolve(Array.isArray(payload.entries) ? payload.entries : []);
+      return;
+    }
+    if (type === "host:feeds.result") {
+      waiter.resolve(Array.isArray(payload.feeds) ? payload.feeds : []);
+      return;
+    }
+    if (type === "host:panels.result") {
+      waiter.resolve(Array.isArray(payload.panels) ? payload.panels : []);
+      return;
+    }
+    if (type === "host:actions.result") {
+      // 动作回执：成功 {kind, message}、失败走上面的 payload.error
+      waiter.resolve({ kind: payload.kind, message: payload.message });
+      return;
+    }
     if (type === "host:net.result") {
       // 代抓回执：{status, headers, body}（错误已在上面按 payload.error reject 掉）。
       waiter.resolve({
@@ -163,7 +211,24 @@
 
     if (data.type === "host:init") {
       initPayload = payload;
+      if (payload.theme && typeof payload.theme === "object") {
+        themeValue = payload.theme;
+        applyTheme(themeValue);
+      }
       each(initHandlers, payload);
+      // 契约 v2 §6.3：init 已经带过一份主题，这里补发一次 onTheme 回调（不重复 setProperty 之外的动作）
+      each(themeHandlers, themeValue);
+      return;
+    }
+    if (data.type === "host:theme") {
+      // 主题变化主动推送：兼容 {theme:{…}} 与直接一个 {变量名:值} 两种载荷
+      var nextTheme =
+        payload.theme && typeof payload.theme === "object" ? payload.theme : payload;
+      if (nextTheme && typeof nextTheme === "object" && !Array.isArray(nextTheme)) {
+        themeValue = nextTheme;
+        applyTheme(themeValue);
+      }
+      each(themeHandlers, themeValue);
       return;
     }
     if (data.type === "host:event") {
@@ -197,6 +262,15 @@
     var text = value === undefined || value === null ? "" : String(value);
     if (!text) throw new Error(name + " 不能为空");
     return text;
+  }
+
+  /**
+   * 站点必须是非空**字符串**：数字/对象/布尔一律本地抛错、不发宿主。
+   * （requireText 会把任何值 String() 化，凭证的 site 不能这样宽容 —— 会把 `[object Object]` 当成站点。）
+   */
+  function requireSite(value) {
+    if (typeof value !== "string") throw new Error("site 必须是字符串");
+    return requireText("site", value);
   }
 
   /**
@@ -294,6 +368,47 @@
       /** 读一条条目（正文要不要得到看插件声明的 entries:read / entries:full） */
       get: function (id) {
         return request("plugin:entries.get", { entryId: requireText("entryId", id) });
+      },
+      /**
+       * 查一批条目（契约 v2 §6.5）：filter 兼容 {types?,feedIds?,unread?,starred?,search?,sort?}，
+       * limit 1..100（宿主兜底 30），offset >= 0。返回 Promise<Entry[]>（不带正文）。
+       */
+      query: function (options) {
+        var opts = options || {};
+        var payload = {
+          filter: opts.filter && typeof opts.filter === "object" ? opts.filter : {}
+        };
+        if (opts.limit !== undefined && opts.limit !== null) payload.limit = opts.limit;
+        if (opts.offset !== undefined && opts.offset !== null) payload.offset = opts.offset;
+        return request("plugin:entries.query", payload);
+      }
+    },
+
+    /** 列订阅源（契约 v2 §6.5）：只回身份与展示字段，不含凭证 / 代理配置 */
+    feeds: {
+      list: function () {
+        return request("plugin:feeds.list", {});
+      }
+    },
+
+    /** 列某条目上命中的面板（契约 v2 §6.5） */
+    panels: {
+      list: function (options) {
+        var opts = options || {};
+        return request("plugin:panels.list", {
+          entryId: requireText("entryId", opts.entryId)
+        });
+      }
+    },
+
+    /** 调本插件自己声明的动作（契约 v2 §6.5）：只允许 manifest 里声明过的 actionId */
+    actions: {
+      invoke: function (options) {
+        var opts = options || {};
+        return request("plugin:actions.invoke", {
+          actionId: requireText("actionId", opts.actionId),
+          params: opts.params && typeof opts.params === "object" ? opts.params : {}
+        });
       }
     },
 
@@ -328,11 +443,11 @@
      */
     credentials: {
       get: function (site) {
-        return credentialsRequest("get", { site: requireText("site", site) });
+        return credentialsRequest("get", { site: requireSite(site) });
       },
       set: function (site, values) {
         return credentialsRequest("set", {
-          site: requireText("site", site),
+          site: requireSite(site),
           values: values || {}
         });
       }
@@ -360,9 +475,22 @@
       post("plugin:navigate", payload);
     },
 
-    /** host:init 拷来的主题 CSS 变量（未 init 时给空对象，调用方 `??` 兜底） */
+    /**
+     * 订阅主题变化（契约 v2 §6.3）：host:init / host:theme 到达时都会回调一次。
+     * 已经 init 过再注册也立刻拿到当前主题（页面晚挂脚本也不会错过）。
+     */
+    onTheme: function (fn) {
+      if (typeof fn !== "function") return;
+      if (initPayload) {
+        fn(themeValue);
+        return;
+      }
+      themeHandlers.push(fn);
+    },
+
+    /** 当前主题 CSS 变量（未 init 时给空对象，调用方 `??` 兜底） */
     theme: function () {
-      return (initPayload && initPayload.theme) || {};
+      return themeValue || {};
     }
   };
 })();

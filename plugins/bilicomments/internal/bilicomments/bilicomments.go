@@ -49,8 +49,10 @@ func (Plugin) Meta() plugin.Meta {
 	}
 }
 
-// Actions 无。
-func (Plugin) Actions() []plugin.Action { return nil }
+// Actions 设置页的扫码登录 / 轮询 / 清除 Cookie 三个动作。
+func (Plugin) Actions() []plugin.Action {
+	return []plugin.Action{loginStartAction{}, loginPollAction{}, cookieClearAction{}}
+}
 
 // SettingsSections 无。
 func (Plugin) SettingsSections() []plugin.SettingsSection { return nil }
