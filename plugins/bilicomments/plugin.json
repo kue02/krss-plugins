@@ -52,7 +52,7 @@
             "aspect": "16:9"
           }
         },
-        "groupBy": "date",
+        "groupBy": "none",
         "sort": {
           "field": "date",
           "dir": "desc"
