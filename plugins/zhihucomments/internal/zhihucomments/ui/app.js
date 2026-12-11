@@ -1014,12 +1014,10 @@
             statusText.textContent = "二维码已过期，请关闭后重试。";
             return;
           }
-          if (status === "risk_control" || status === "error") {
+          if (status === "risk_control") {
             statusText.textContent =
               payload.message ||
-              (status === "risk_control"
-                ? "知乎风控拦截：当前网络环境需要安全验证，请改用「粘贴 Cookie」登录。"
-                : "扫码登录失败，请重试。");
+              "知乎风控拦截：当前网络环境需要安全验证，完成验证后本二维码会继续等待扫码。";
             if (payload.redirect) {
               var secLink = document.createElement("a");
               secLink.href = String(payload.redirect);
@@ -1030,6 +1028,12 @@
               statusText.appendChild(document.createTextNode(" "));
               statusText.appendChild(secLink);
             }
+            // 风控不是终态：用户在新窗口完成安全验证后，同一个二维码继续轮询仍可登录。
+            schedule();
+            return;
+          }
+          if (status === "error") {
+            statusText.textContent = payload.message || "扫码登录失败，请重试。";
             return;
           }
           if (status === "scanned") {
