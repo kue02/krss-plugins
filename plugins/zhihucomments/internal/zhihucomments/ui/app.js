@@ -867,7 +867,7 @@
   function setFeedback(el, text, isError) {
     if (!el) return;
     el.textContent = text || "";
-    el.style.color = isError ? "#e5484d" : "";
+    el.style.color = isError ? "var(--danger, #e5484d)" : "";
   }
 
   function persistCookie(raw, feedbackEl, reload) {
@@ -1247,14 +1247,24 @@
     } catch (e) {
       /* 握手失败不影响渲染 */
     }
+    // 宿主换肤/换语言只发 host:event(type=theme)，这里只重新上色，不重跑首屏。
+    if (typeof krss.onEvent === "function") {
+      krss.onEvent(function (event) {
+        if (!event || event.type !== "theme") return;
+        state.locale = event.locale || state.locale;
+        applyTheme(event.theme);
+      });
+    }
     if (typeof krss.onInit === "function") {
       var initialized = false;
       krss.onInit(function (p) {
-        if (initialized) return; // 宿主会因 onLoad + ready 各发一次 host:init，只认第一次
-        initialized = true;
         p = p || {};
+        // 宿主会因 onLoad + ready 各发一次 host:init；主题/语言变化另走 host:event。
+        // 主题/语言每次都跟上，加载评论这类重活只做第一次。
         state.locale = p.locale || "zh-CN";
         applyTheme(p.theme);
+        if (initialized) return;
+        initialized = true;
         state.entryUrl = p.entry && p.entry.url ? String(p.entry.url) : "";
         var parsed = parseZhihuUrl(state.entryUrl);
         if (!parsed) {
