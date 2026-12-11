@@ -45,7 +45,7 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          "rsshub",
 		Name:        "RSSHub 适配",
 		Description: "换到自己的 RSSHub 实例。",
-		Version:     "0.0.6",
+		Version:     "0.01",
 		Builtin:     false,
 		// Permissions 是动作级权限的天花板（§3.4 校验 RequirePermissions ⊆ Meta.Permissions）：
 		// feeds:read 给 preview/review 注入全量 Feeds；feeds:write 给 apply 的 hostOps 写 feed 开门。

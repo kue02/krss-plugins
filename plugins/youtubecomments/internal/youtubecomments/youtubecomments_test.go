@@ -13,7 +13,7 @@ import (
 func TestMeta(t *testing.T) {
 	m := youtubecomments.New().Meta()
 	require.Equal(t, "youtubecomments", m.ID)
-	require.Equal(t, "0.0.6", m.Version)
+	require.Equal(t, "0.01", m.Version)
 	require.False(t, m.Builtin)
 	require.Equal(t, plugin.TransportHTTP, m.Transport)
 	require.Nil(t, m.DefaultEnabled, "默认启用 = DefaultEnabled 留 nil")

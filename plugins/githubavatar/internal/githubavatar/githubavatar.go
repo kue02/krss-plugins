@@ -37,7 +37,7 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          pluginID,
 		Name:        "GitHub 头像",
 		Description: "让 GitHub 订阅源显示账号头像",
-		Version:     "0.0.6",
+		Version:     "0.01",
 		Builtin:     false,
 		Transport:   plugin.TransportHTTP,
 		// DefaultEnabled 留 nil = 默认启用。

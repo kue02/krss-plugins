@@ -1,7 +1,7 @@
 {
   "id": "youtubecomments",
   "name": "YouTube 评论",
-  "version": "0.0.6",
+  "version": "0.01",
   "transport": "http",
   "entrypoint": "./youtubecomments",
   "capabilities": [
