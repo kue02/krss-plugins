@@ -658,8 +658,11 @@
       footerEl.appendChild(make("div", "kc-more kc-more-end", endText));
     }
     if (state.url) {
+      // 已经翻到底且拿到了全部评论时，再写「查看全部评论」会让人以为还有没显示的；
+      // 改成「打开原视频」，仍能回原站，但不暗示还有评论。
+      var allShown = state.end && state.loaded > 0 && (state.total === 0 || state.loaded >= state.total);
       var linkWrap = make("div", "kc-more");
-      linkWrap.appendChild(makeLink(state.url, "去 B 站查看全部评论"));
+      linkWrap.appendChild(makeLink(state.url, allShown ? "去 B 站打开原视频" : "去 B 站查看全部评论"));
       footerEl.appendChild(linkWrap);
     }
   }

@@ -50,7 +50,7 @@
             {
               "id": "instance.preview",
               "label": "预览可改写的订阅",
-              "style": "secondary",
+              "style": "ghost",
               "result": "preview",
               "permissions": [
                 "feeds:read"

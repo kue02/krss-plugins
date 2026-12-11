@@ -740,8 +740,10 @@
       footerEl.appendChild(make("div", "kc-more kc-more-end", "已显示全部 " + state.loaded + " 条评论"));
     }
     if (state.url) {
+      // token 为空表示已经拿到最后一页；此时「查看全部评论」有歧义，改成打开原视频。
       var linkWrap = make("div", "kc-more");
-      linkWrap.appendChild(makeLink(state.url, "去 YouTube 查看全部评论"));
+      var allLoaded = !state.token && state.loaded > 0;
+      linkWrap.appendChild(makeLink(state.url, allLoaded ? "去 YouTube 打开原视频" : "去 YouTube 查看全部评论"));
       footerEl.appendChild(linkWrap);
     }
   }
