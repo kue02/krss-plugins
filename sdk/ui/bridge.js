@@ -159,8 +159,9 @@
       return;
     }
     if (type === "host:actions.result") {
-      // 动作回执：成功 {kind, message}、失败走上面的 payload.error
-      waiter.resolve({ kind: payload.kind, message: payload.message });
+      // 动作回执：成功 {kind, message, payload}、失败走上面的 payload.error。
+      // payload 必须原样带回：扫码登录的二维码在 payload.image 里，丢了插件就拿不到图。
+      waiter.resolve({ kind: payload.kind, message: payload.message, payload: payload.payload });
       return;
     }
     if (type === "host:net.result") {
