@@ -7,6 +7,7 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -38,6 +39,14 @@ type Meta struct {
 	// Settings 插件声明的 settings.schema（v2 §3.2）。nil = 没走 schema，退回 legacy sections。
 	// 宿主把这份作者态 schema 原样下发给前端 SettingsSchemaForm 通用渲染。
 	Settings *SettingsSchema `json:"settings,omitempty"`
+	// I18n 插件自带的多语言字典（K0 · F1）：lang（zh / en）→ key → 文案。
+	// 界面贡献里用 {"$t":"key"} 引用；宿主把字典下发给前端，缺失键回落成 key 本身。
+	// 中英必须同步（契约测试会查两边的键集合是否一致）。
+	I18n map[string]map[string]string `json:"i18n,omitempty"`
+	// Title 插件卡片标题的可选文本引用（审查 P2-10）：`{"$t":"key"}` 或普通字符串，
+	// 前端按当前语言查 I18n 解析；缺省（nil）⇒ 回落 Name。
+	// 与界面贡献一样以磁盘上的 plugin.json 为准，不信插件进程自报的 /meta。
+	Title json.RawMessage `json:"title,omitempty"`
 }
 
 // NetworkConfig 插件 manifest 的网络策略。插件只能声明「怎么走」（模式），
@@ -76,15 +85,34 @@ const (
 // settings.schema 动作声明的 RequirePermissions 必须逐条通过这里（且 ⊆ 插件 Meta.Permissions），
 // 否则该动作在归一时被丢弃、在 Invoke 时被拒绝——插件不能自造权限名绕过宿主的能力模型。
 // data / network / ui:custom（以及内部的 settings）常量见 ui.go。
+// theme.write（K0 · F3 的第一个「按宿主设施命名」的能力词）见 capability.go。
 func IsValidPermission(perm string) bool {
 	switch perm {
 	case PermissionEntriesRead, PermissionEntriesFull,
 		PermissionFeedsRead, PermissionFeedsWrite,
 		PermissionFiltersRead, PermissionExport,
-		PermissionData, PermissionNetwork, PermissionUICustom:
+		PermissionData, PermissionNetwork, PermissionUICustom,
+		PermissionThemeWrite:
 		return true
 	default:
 		return false
+	}
+}
+
+// PermissionWords 权限词表里的全部词（排序）。插件页、契约测试、宿主授权存储都用这一份，
+// 词表只有这一个出处 —— 加词只在 IsValidPermission 里加一行。
+func PermissionWords() []string {
+	return []string{
+		PermissionData,
+		PermissionEntriesFull,
+		PermissionEntriesRead,
+		PermissionExport,
+		PermissionFeedsRead,
+		PermissionFeedsWrite,
+		PermissionFiltersRead,
+		PermissionNetwork,
+		PermissionThemeWrite,
+		PermissionUICustom,
 	}
 }
 

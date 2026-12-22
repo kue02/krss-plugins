@@ -8,8 +8,11 @@
 //	GET  /settings · PUT /settings  插件设置（存插件目录下的 settings.json）
 //	POST /actions/:actionId/execute 动作执行（ActionRequest → {} / {"error"}）
 //	POST /actions/:actionId/test    动作自测（{} → {} / {"error"}）
+//	POST /actions/:actionId/invoke  界面直调（InvokeRequest → InvokeResult）
 //	POST /entry-processors/:id      阅读期处理（{feed, entry} → {entry}）
 //	POST /fetch-classifiers/:id     失败归类（{feed, statusCode, bodyHead, error} → {message}）
+//	POST /decorate                  正文装饰区间（DecorateRequest → {decorations}）
+//	POST /capabilities/:key         能力注册表派发（CapabilityRequest → CapabilityResult）
 //	GET  /ui/<rest>                 插件自带界面资源（56-26：实现 plugin.UIAssets 即可；
 //	                                bridge.js 由 SDK 自己发，插件不必带）
 //
@@ -96,26 +99,76 @@ type server struct {
 	plugin plugin.Plugin
 	token  string
 	store  *fileSettings
+	// caps 插件进程侧的能力宿主（K0 · F3）。routes() 里按需建，测试直接构造 server 也能用。
+	caps *plugin.CapabilityHost
 }
 
 // routes 全部路由。单独拆出来是为了让 /ui/ 这类不经过 socket 的路径也能在 httptest 里整条测
 // （Serve 负责 listen/chmod/signal，没法定点打某一个 handler）。
 func (s *server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/ready", s.ok)
-	mux.HandleFunc("/meta", s.meta)
-	mux.HandleFunc("/settings", s.settings)
-	mux.HandleFunc("/actions/", s.action)
-	mux.HandleFunc("/entry-processors/", s.entryProcessor)
-	mux.HandleFunc("/fetch-classifiers/", s.fetchClassifier)
-	mux.HandleFunc("/decorate", s.decorate)
-	mux.HandleFunc("/feed-icon", s.feedIcon)
-	mux.HandleFunc("/readability/match", s.readabilityMatch)
-	mux.HandleFunc("/readability/extract", s.readabilityExtract)
-	mux.HandleFunc("/original-site/match", s.originalSiteMatch)
-	mux.HandleFunc("/original-site/render", s.originalSiteRender)
-	mux.HandleFunc("/ui/", s.uiAsset)
+	if s.caps == nil {
+		host, err := plugin.NewCapabilityHost(context.Background(), s.plugin, s.pluginID())
+		if err == nil {
+			s.caps = host
+		}
+	}
+	// 路由常量与宿主侧适配器（sdk/plugin/remote.go）共用同一份（K0 · F5「SDK 同源」）。
+	mux.HandleFunc(plugin.RouteReady, s.ok)
+	mux.HandleFunc(plugin.RouteMeta, s.meta)
+	mux.HandleFunc(plugin.RouteSettings, s.settings)
+	mux.HandleFunc(plugin.RouteActions, s.action)
+	mux.HandleFunc(plugin.RouteEntryProcessors, s.entryProcessor)
+	mux.HandleFunc(plugin.RouteFetchClassifiers, s.fetchClassifier)
+	mux.HandleFunc(plugin.RouteDecorate, s.decorate)
+	mux.HandleFunc(plugin.RouteFeedIcon, s.feedIcon)
+	mux.HandleFunc(plugin.RouteReadabilityMatch, s.readabilityMatch)
+	mux.HandleFunc(plugin.RouteReadabilityExtract, s.readabilityExtract)
+	mux.HandleFunc(plugin.RouteOriginalSiteMatch, s.originalSiteMatch)
+	mux.HandleFunc(plugin.RouteOriginalSiteRender, s.originalSiteRender)
+	mux.HandleFunc(plugin.RouteUI, s.uiAsset)
+	mux.HandleFunc(plugin.RouteCapabilities, s.capability)
 	return mux
+}
+
+// pluginID 这个进程代表的插件 id：宿主注入的 KRSS_PLUGIN_ID 优先（外部实例以 manifest 为准）。
+func (s *server) pluginID() string {
+	if override := strings.TrimSpace(os.Getenv("KRSS_PLUGIN_ID")); override != "" {
+		return override
+	}
+	return s.plugin.Meta().ID
+}
+
+// capability 能力注册表的通用派发入口：POST /capabilities/<key>（K0 · F3）。
+// 插件没登记这个 key ⇒ 404（宿主侧适配器翻成 plugin.ErrCapabilityUnknown）。
+func (s *server) capability(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	key := strings.Trim(strings.TrimPrefix(r.URL.Path, plugin.RouteCapabilities), "/")
+	if key == "" || strings.Contains(key, "/") {
+		writeError(w, http.StatusNotFound, fmt.Errorf("%v: %s", plugin.ErrCapabilityUnknown, r.URL.Path))
+		return
+	}
+	var req plugin.CapabilityRequest
+	if r.ContentLength > 0 {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+	}
+	req.Key = key
+	result, err := s.caps.Dispatch(r.Context(), req)
+	if err != nil {
+		if errors.Is(err, plugin.ErrCapabilityUnknown) {
+			writeError(w, http.StatusNotFound, err)
+			return
+		}
+		writeJSON(w, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, result)
 }
 
 func (s *server) ok(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }
@@ -132,6 +185,10 @@ type metaResponse struct {
 	EntryProcessors  []idOnly                 `json:"entryProcessors"`
 	FetchClassifiers []idOnly                 `json:"fetchClassifiers"`
 	Capabilities     []string                 `json:"capabilities"`
+	// CapabilityKeys 插件主动登记的能力 key（K0 · F3）；宿主注册表按它逐条登记转发 handler。
+	CapabilityKeys []string `json:"capabilityKeys,omitempty"`
+	// I18n 插件自带字典（K0 · F1）；manifest 里有则以 manifest 为准（宿主信任边界在磁盘）。
+	I18n map[string]map[string]string `json:"i18n,omitempty"`
 }
 
 type actionMetaJSON struct {
@@ -153,14 +210,16 @@ func (s *server) meta(w http.ResponseWriter, _ *http.Request) {
 		meta.Builtin = false
 	}
 	out := metaResponse{
-		ID:           meta.ID,
-		Name:         meta.Name,
-		Description:  meta.Description,
-		Version:      meta.Version,
-		Builtin:      meta.Builtin,
-		APIVersion:   plugin.ProtocolVersion,
-		Sections:     s.plugin.SettingsSections(),
-		Capabilities: s.capabilities(),
+		ID:             meta.ID,
+		Name:           meta.Name,
+		Description:    meta.Description,
+		Version:        meta.Version,
+		Builtin:        meta.Builtin,
+		APIVersion:     plugin.ProtocolVersion,
+		Sections:       s.plugin.SettingsSections(),
+		Capabilities:   s.capabilities(),
+		CapabilityKeys: s.caps.Keys(),
+		I18n:           meta.I18n,
 	}
 	for _, action := range s.plugin.Actions() {
 		out.Actions = append(out.Actions, actionMetaJSON{ActionID: action.ID(), Label: action.Label(), Fields: action.Fields()})

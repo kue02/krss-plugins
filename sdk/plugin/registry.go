@@ -1,6 +1,8 @@
 package plugin
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -14,6 +16,9 @@ type Registry struct {
 	plugins map[string]Plugin
 	actions map[string]Action // key = pluginID + "." + actionID
 	enabled map[string]bool
+	// caps 每个插件登记的能力（K0 · F3）。EntryProcessors() / Decorators() 也从这里派生 ——
+	// 「插件实现了什么」只有这一处出处，不再各做一次类型断言。
+	caps map[string][]capabilityEntry
 }
 
 // ActionMeta 一个动作的清单项（规则编辑器 / 设置页都用它渲染）。
@@ -45,6 +50,7 @@ func NewRegistry() *Registry {
 		plugins: make(map[string]Plugin),
 		actions: make(map[string]Action),
 		enabled: make(map[string]bool),
+		caps:    make(map[string][]capabilityEntry),
 	}
 }
 
@@ -83,7 +89,168 @@ func (r *Registry) Register(p Plugin) error {
 		}
 		r.actions[key] = action
 	}
+	if err := r.registerCapabilitiesLocked(meta.ID, p); err != nil {
+		return err
+	}
 	return nil
+}
+
+// registerCapabilitiesLocked 把一个插件实现的能力收进注册表：
+//   - 插件主动注册的（CapabilityProvider）—— 按 key 派发；
+//   - 现有可选接口 EntryProcessors() / RenderDecorator —— 包成内部能力，
+//     EntryProcessors() / Decorators() 改从注册表派生（行为与顺序不变）。
+func (r *Registry) registerCapabilitiesLocked(pluginID string, p Plugin) error {
+	registrar := newCapabilityRegistrar(pluginID)
+	if provider, ok := p.(CapabilityProvider); ok {
+		if err := provider.RegisterCapabilities(context.Background(), registrar); err != nil {
+			return fmt.Errorf("plugin %s: 注册能力失败: %w", pluginID, err)
+		}
+	}
+	// 外部插件适配器：能力实现在插件进程里，按它自报的 key 逐条登记一个转发的 handler。
+	if dispatcher, ok := p.(CapabilityDispatcher); ok && dispatcher != nil {
+		for _, key := range dispatcher.CapabilityKeys() {
+			key := key
+			if err := registrar.Register(key, func(ctx context.Context, req CapabilityRequest) (CapabilityResult, error) {
+				req.Key = key
+				return dispatcher.DispatchCapability(ctx, req)
+			}); err != nil {
+				return fmt.Errorf("plugin %s: 注册能力失败: %w", pluginID, err)
+			}
+		}
+	}
+	for _, proc := range p.EntryProcessors() {
+		if proc == nil {
+			continue
+		}
+		registrar.registerInternal(capabilityEntry{
+			key:       CapabilityKeyEntryProcess,
+			handler:   entryProcessorCapability(proc),
+			processor: proc,
+		})
+	}
+	if decorator, ok := p.(RenderDecorator); ok && decorator != nil {
+		registrar.registerInternal(capabilityEntry{
+			key:       CapabilityKeyRenderDecorate,
+			handler:   decoratorCapability(decorator),
+			decorator: decorator,
+		})
+	}
+	r.caps[pluginID] = registrar.entries
+	return nil
+}
+
+// CapabilityKeys 一个插件登记的全部能力 key（登记顺序；不管启停）。
+func (r *Registry) CapabilityKeys(pluginID string) []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	entries := r.caps[pluginID]
+	out := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		out = append(out, entry.key)
+	}
+	return out
+}
+
+// HasCapability 这个插件有没有实现某个能力（不管启停）。
+func (r *Registry) HasCapability(pluginID, key string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for _, entry := range r.caps[pluginID] {
+		if entry.key == key {
+			return true
+		}
+	}
+	return false
+}
+
+// DispatchCapability 宿主按 key 派发一次能力调用。
+// 这里只管「谁实现了什么」—— 声明（manifest.permissions）与授权（granted）由宿主 service 把关，
+// 注册表不替它们放行。插件没注册这个 key ⇒ ErrCapabilityUnknown。
+func (r *Registry) DispatchCapability(ctx context.Context, pluginID, key string, payload json.RawMessage) (CapabilityResult, error) {
+	r.mu.RLock()
+	_, known := r.plugins[pluginID]
+	entries := r.caps[pluginID]
+	r.mu.RUnlock()
+	if !known {
+		return CapabilityResult{}, fmt.Errorf("plugin: 未注册的插件 %q", pluginID)
+	}
+	for _, entry := range entries {
+		if entry.key == key {
+			return entry.handler(ctx, CapabilityRequest{PluginID: pluginID, Key: key, Payload: payload})
+		}
+	}
+	return CapabilityResult{}, fmt.Errorf("%w: %s", ErrCapabilityUnknown, key)
+}
+
+// AllAreaContributions 全部**已启用**插件的统一形状界面贡献（K0 · F1）。
+// 插件 id 排序 + 各插件内部按 area→order→id 稳定排序；没有贡献时返回空切片（不是 nil）。
+// 宿主把它下发给前端按 area 渲染；插件停用 ⇒ 一条都不在这里（零残留）。
+func (r *Registry) AllAreaContributions() []AreaContribution {
+	type pluginAreas struct {
+		items       []AreaContribution
+		permissions []string
+	}
+	r.mu.RLock()
+	ids := make([]string, 0, len(r.plugins))
+	raw := make(map[string]pluginAreas, len(r.plugins))
+	for id, p := range r.plugins {
+		if !r.enabled[id] {
+			continue
+		}
+		ids = append(ids, id)
+		entry := pluginAreas{permissions: append([]string(nil), withTransport(p.Meta()).Permissions...)}
+		if provider, ok := p.(AreaContributionsProvider); ok {
+			entry.items = provider.AreaContributions()
+		}
+		raw[id] = entry
+	}
+	r.mu.RUnlock()
+
+	sort.Strings(ids)
+	out := make([]AreaContribution, 0, len(ids))
+	for _, id := range ids {
+		entry := raw[id]
+		out = append(out, NormalizeAreaContributions(id, entry.items, entry.permissions)...)
+	}
+	return out
+}
+
+// PluginAreaContributions 单个插件声明的统一形状贡献（已清洗；**不管启停** —— 设置页要能预览停用插件会加什么）。
+func (r *Registry) PluginAreaContributions(pluginID string) []AreaContribution {
+	r.mu.RLock()
+	p, ok := r.plugins[pluginID]
+	var meta Meta
+	if ok {
+		meta = withTransport(p.Meta())
+	}
+	r.mu.RUnlock()
+	if !ok {
+		return nil
+	}
+	var items []AreaContribution
+	if provider, ok := p.(AreaContributionsProvider); ok {
+		items = provider.AreaContributions()
+	}
+	return NormalizeAreaContributions(pluginID, items, append([]string(nil), meta.Permissions...))
+}
+
+// AllI18n 全部**已启用**插件自带的字典（K0 · F1）：pluginID → lang → key → 文案。
+// 前端拿它解析贡献里的 {"$t":"key"}；缺失键回落成 key 本身。
+func (r *Registry) AllI18n() map[string]map[string]map[string]string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make(map[string]map[string]map[string]string, len(r.plugins))
+	for id, p := range r.plugins {
+		if !r.enabled[id] {
+			continue
+		}
+		dict := withTransport(p.Meta()).I18n
+		if len(dict) == 0 {
+			continue
+		}
+		out[id] = dict
+	}
+	return out
 }
 
 // LoadEnabled 用 DB 启停记录覆盖默认值（启动时调一次）。
@@ -136,6 +303,7 @@ func (r *Registry) Unregister(id string) bool {
 	}
 	delete(r.plugins, id)
 	delete(r.enabled, id)
+	delete(r.caps, id)
 	for key := range r.actions {
 		if pluginID, _, found := strings.Cut(key, "."); found && pluginID == id {
 			delete(r.actions, key)
@@ -226,11 +394,20 @@ func (r *Registry) EntryProcessors() []EntryProcessor {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	var out []EntryProcessor
-	for _, p := range r.plugins {
-		if !r.enabled[p.Meta().ID] {
+	ids := make([]string, 0, len(r.caps))
+	for id := range r.caps {
+		if !r.enabled[id] {
 			continue
 		}
-		out = append(out, p.EntryProcessors()...)
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		for _, entry := range r.caps[id] {
+			if entry.key == CapabilityKeyEntryProcess && entry.processor != nil {
+				out = append(out, entry.processor)
+			}
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].ID() < out[j].ID() })
 	return out
@@ -241,12 +418,9 @@ func (r *Registry) EntryProcessors() []EntryProcessor {
 func (r *Registry) Decorators() []NamedDecorator {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	ids := make([]string, 0, len(r.plugins))
-	for id, p := range r.plugins {
+	ids := make([]string, 0, len(r.caps))
+	for id := range r.caps {
 		if !r.enabled[id] {
-			continue
-		}
-		if _, ok := p.(RenderDecorator); !ok {
 			continue
 		}
 		ids = append(ids, id)
@@ -254,7 +428,11 @@ func (r *Registry) Decorators() []NamedDecorator {
 	sort.Strings(ids)
 	out := make([]NamedDecorator, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, NamedDecorator{PluginID: id, Decorator: r.plugins[id].(RenderDecorator)})
+		for _, entry := range r.caps[id] {
+			if entry.key == CapabilityKeyRenderDecorate && entry.decorator != nil {
+				out = append(out, NamedDecorator{PluginID: id, Decorator: entry.decorator})
+			}
+		}
 	}
 	return out
 }

@@ -191,6 +191,14 @@ type InvokeRequest struct {
 	Entries []model.Entry     `json:"entries,omitempty"`
 	Feeds   []model.Feed      `json:"feeds,omitempty"`
 	Filter  *model.Filter     `json:"filter,omitempty"`
+	// Query 数据源查询的输入框内容（K0 · F1）。普通动作留空。
+	Query string `json:"query,omitempty"`
+	// Payload 动作自带的载荷（K0 · F1 第 7 条）：数据源的行内动作会收到被点那一行的
+	// {key, props}；宿主把结果里的 data payload 回填到同一贡献的数据里。普通动作留空。
+	Payload json.RawMessage `json:"payload,omitempty"`
+	// Lang 当前界面语言（K0 · F1 插件 i18n）：宿主把 zh / en 带给插件，
+	// 插件用它给动态文案选字典（静态文案走 {"$t":"key"} 由宿主解析）。空 = 插件自己回落。
+	Lang string `json:"lang,omitempty"`
 	// FeedStats 订阅统计（键 = feed id 字符串）：settings.section 动作声明 feeds:read 时宿主按注入的
 	// 全量 feeds 逐条填条目数 / 星标数，供 RSSHub review detail 展示「源/目标各几条」（与主树合并弹框同口径）。
 	FeedStats map[string]FeedStat `json:"feedStats,omitempty"`
@@ -205,7 +213,7 @@ type FeedStat struct {
 // InvokeResult 界面直调的结果。Message/Level 给提示条，Refresh 让前端失效哪几块缓存，
 // Files 是「插件产出了一个文件」（导出场景；56-30 的 Obsidian 导出是第一个用户）。
 type InvokeResult struct {
-	// Kind 结果渲染方式（toast|inline|dialog|qr|preview|review|hostOps|files）；空 = 旧动作，按 inline+Message 兜底（v2 §4.1）。
+	// Kind 结果渲染方式（见 ResultKinds）；空 = 旧动作，按 inline+Message 兜底（v2 §4.1）。
 	Kind string `json:"kind,omitempty"`
 	// Payload 对应 Kind 的结构化载荷（JSON 原样透传，结构见前端 ActionResponse 各分支）。
 	Payload json.RawMessage `json:"payload,omitempty"`
@@ -213,6 +221,60 @@ type InvokeResult struct {
 	Level   string          `json:"level,omitempty"`
 	Refresh []string        `json:"refresh,omitempty"`
 	Files   []ExportFile    `json:"files,omitempty"`
+}
+
+// 结果渲染方式。8 个是既有的，data / modal 是 K0 · F1 新增。
+const (
+	ResultKindToast   = "toast"
+	ResultKindInline  = "inline"
+	ResultKindDialog  = "dialog"
+	ResultKindQR      = "qr"
+	ResultKindPreview = "preview"
+	ResultKindReview  = "review"
+	ResultKindHostOps = "hostOps"
+	ResultKindFiles   = "files"
+	// ResultKindData payload 是 DataPayload：宿主把它回填到发起这次调用的贡献数据里
+	// （行内动作改了一行 → 列表里那一行就地更新，不必重查）。
+	ResultKindData = "data"
+	// ResultKindModal payload 是 ModalSpec：宿主打开模态框（容器与三态都由宿主负责）。
+	ResultKindModal = "modal"
+	// ResultKindHostEffects payload 是 HostEffectsPayload：插件只**请求**宿主执行一串宿主效果
+	// （如 theme.write），真正写宿主状态的是宿主执行器 —— 插件碰不到宿主的状态。
+	ResultKindHostEffects = "hostEffects"
+)
+
+// ResultKinds 宿主认识的结果种类（排序）。
+var ResultKinds = []string{
+	ResultKindData, ResultKindDialog, ResultKindFiles, ResultKindHostEffects, ResultKindHostOps, ResultKindInline,
+	ResultKindModal, ResultKindPreview, ResultKindQR, ResultKindReview, ResultKindToast,
+}
+
+// IsResultKind 该 kind 在不在 ResultKinds 名单里。
+//
+// 目前只有测试在用：宿主运行时**不**按这张名单拒插件的结果（不认识的 kind 由前端当 unknown
+// 处理、只给提示），所以它是「名单自洽」检查，不是运行时闸门。要不要接成运行时校验留给后续
+// 拍板 —— 那会改变存量插件的行为。
+func IsResultKind(kind string) bool {
+	for _, item := range ResultKinds {
+		if item == kind {
+			return true
+		}
+	}
+	return false
+}
+
+// HostEffectsPayload 结果 kind hostEffects 的载荷：插件请求宿主执行的一串效果。
+//
+// 效果词（Effect）与入参（Input）都由宿主定义：宿主不认识的效果词不执行、只提示，
+// 插件不能靠这个口子写宿主状态，只能「请求」。
+type HostEffectsPayload struct {
+	Effects []HostEffect `json:"effects"`
+}
+
+// HostEffect 一个请求宿主执行的效果：Effect 是宿主设施词，Input 是该效果的入参（原样透传）。
+type HostEffect struct {
+	Effect string          `json:"effect"`
+	Input  json.RawMessage `json:"input,omitempty"`
 }
 
 // ExportFile 插件导出的一份文件。内容由插件生成，宿主只负责命名与落盘/下载；

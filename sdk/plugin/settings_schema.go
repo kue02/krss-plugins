@@ -53,8 +53,8 @@ type SettingsSchema struct {
 
 // UnmarshalJSON 兼容 settings 段的两种 JSON 形状（契约 v2 §3.1 与 Meta/HTTP 下发形）：
 //
-//	1) Meta/HTTP 扁平形： {"version":1,"groups":[...]}
-//	2) manifest 设计稿形： {"version":1,"schema":{"version":1,"groups":[...]}}
+//  1. Meta/HTTP 扁平形： {"version":1,"groups":[...]}
+//  2. manifest 设计稿形： {"version":1,"schema":{"version":1,"groups":[...]}}
 //
 // 只能有一种 UnmarshalJSON，否则 manifest 里嵌套的 schema 层会被丢弃、groups 落空，
 // 前端就会 fallback 到 legacy。序列化仍走默认 tag（扁平），保持 Meta/HTTP 输出不变。

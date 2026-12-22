@@ -14,6 +14,8 @@ type Feed struct {
 	// 订阅级覆盖：nil = 跟随全局设置
 	AutoTranslate *bool
 	AutoSummary   *bool
+	// QualityAutoScore 订阅级自动质量打分三态覆盖（issue #12 阶段三）：nil = 跟随全局内容类型范围；true = 强制开；false = 强制关。
+	QualityAutoScore *bool
 	// ReaderMode：正文打开方式，nil = 跟随全局设置；true = 阅读模式，false = 原文
 	ReaderMode *bool
 	// 代理覆盖（迁移 26）：nil = 跟随文件夹链 → 全局；ProxyConfig 空 = 用全局那套代理。

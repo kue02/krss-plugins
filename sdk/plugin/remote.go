@@ -42,6 +42,36 @@ var ErrActionNotTestable = errors.New("plugin: 动作不支持测试")
 // remoteRequestTimeout 单次 RPC 的超时（本地 socket，正常都在毫秒级；超时说明插件卡死了）。
 const remoteRequestTimeout = 15 * time.Second
 
+// maxPluginResponseBytes 插件一次 RPC 响应的上限：96MiB。
+//
+// 对应主题商店三道闸 16MiB / 64 条 / 64MiB（单条主题 16MiB、一次最多 64 条、总量 64MiB，
+// 见 backend/cmd/plugins/vscode-theme-store/main.go），JSON 转义与外层包装再留一半余量。
+// 原内置服务（theme_marketplace_service.go）用 c.JSON 直接回浏览器，没有这个上限；
+// 旧的 8MiB 上限相对原服务是容量回归：超过就被 io.LimitReader 静默截断，
+// JSON 解析失败后被当成「插件没有响应」，插件声明的闸门在 8MiB 以上全部失效。
+const maxPluginResponseBytes = 96 << 20
+
+// maxUIAssetBytes 插件自带界面资源的上限（HTML/JS/CSS/图片），保持 8MiB 不变。
+const maxUIAssetBytes = 8 << 20
+
+// errResponseTooLarge 响应超过上限（readLimited 读满 max+1 字节时给出）。
+var errResponseTooLarge = errors.New("plugin: 响应超过上限")
+
+// readLimited 读 r 的全部内容，最多 max 字节。
+//
+// 与 io.ReadAll(io.LimitReader(r, max)) 的区别：**超限时返回错误**，
+// 而不是把截断的半截数据当成功结果交给上层（上层会拿它去解析 JSON，失败后误判成插件没响应）。
+func readLimited(r io.Reader, max int64) ([]byte, error) {
+	raw, err := io.ReadAll(io.LimitReader(r, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(raw)) > max {
+		return nil, fmt.Errorf("%w: 超过 %d 字节", errResponseTooLarge, max)
+	}
+	return raw, nil
+}
+
 // RemoteClient 外部插件的 Unix socket 客户端（一个插件进程一个）。
 type RemoteClient struct {
 	socketPath string
@@ -104,9 +134,9 @@ func (c *RemoteClient) do(ctx context.Context, method, path string, body, out in
 		return fmt.Errorf("%w: 调用 %s: %v", ErrTransport, path, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	raw, err := readLimited(resp.Body, maxPluginResponseBytes)
 	if err != nil {
-		return fmt.Errorf("%w: 读 %s 响应: %v", ErrTransport, path, err)
+		return fmt.Errorf("%w: 读 %s 响应: %w", ErrTransport, path, err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		var failure struct {
@@ -124,7 +154,7 @@ func (c *RemoteClient) do(ctx context.Context, method, path string, body, out in
 			return ErrActionNotTestable
 		}
 		// 插件**答话了**，只是内容是错误 ⇒ 交给上层翻 4xx，别当网关故障
-		return fmt.Errorf("%w: %s", ErrPluginError, message)
+		return &rpcError{status: resp.StatusCode, message: fmt.Sprintf("%s: %s", ErrPluginError, message)}
 	}
 	if out == nil {
 		return nil
@@ -133,6 +163,26 @@ func (c *RemoteClient) do(ctx context.Context, method, path string, body, out in
 		return fmt.Errorf("%w: 解析 %s 响应: %v", ErrTransport, path, err)
 	}
 	return nil
+}
+
+// rpcError 插件答话但内容是错误（非 2xx）。携带状态码，宿主侧据此区分 404（没这个能力 / 动作）与 5xx。
+// Unwrap 到 ErrPluginError，errors.Is 的既有判断不受影响。
+type rpcError struct {
+	status  int
+	message string
+}
+
+func (e *rpcError) Error() string   { return e.message }
+func (e *rpcError) StatusCode() int { return e.status }
+func (e *rpcError) Unwrap() error   { return ErrPluginError }
+
+// statusCoder 携带 HTTP 状态码的错误。
+type statusCoder interface{ StatusCode() int }
+
+// isNotFound 判断一次 RPC 失败是不是「插件那边没有这个路由」（404）。
+func isNotFound(err error) bool {
+	var sc statusCoder
+	return errors.As(err, &sc) && sc.StatusCode() == http.StatusNotFound
 }
 
 // Ready 就绪探针（宿主 spawn 后轮询它；10s 起不来算崩溃）。
@@ -154,6 +204,10 @@ type metaResponse struct {
 	EntryProcessors  []idOnly           `json:"entryProcessors"`
 	FetchClassifiers []idOnly           `json:"fetchClassifiers"`
 	Capabilities     []string           `json:"capabilities"`
+	// CapabilityKeys 插件主动登记的能力 key（K0 · F3；/meta.capabilities 是扩展点清单，两者不是一回事）。
+	CapabilityKeys []string `json:"capabilityKeys,omitempty"`
+	// I18n 插件自报的字典（K0 · F1）；宿主 manifest 里有则以 manifest 为准。
+	I18n map[string]map[string]string `json:"i18n,omitempty"`
 }
 
 type remoteActionMeta struct {
@@ -179,7 +233,13 @@ func (c *RemoteClient) Plugin(ctx context.Context) (Plugin, error) {
 	for _, name := range meta.Capabilities {
 		caps[name] = true
 	}
-	return &remotePlugin{client: c, meta: meta, apiVersion: meta.APIVersion, caps: caps}, nil
+	return &remotePlugin{
+		client:         c,
+		meta:           meta,
+		apiVersion:     meta.APIVersion,
+		caps:           caps,
+		capabilityKeys: append([]string(nil), meta.CapabilityKeys...),
+	}, nil
 }
 
 // UIAsset 取一块插件自带的界面资源（56-24）。
@@ -187,7 +247,7 @@ func (c *RemoteClient) Plugin(ctx context.Context) (Plugin, error) {
 // 404 单独给 ErrUIAssetNotFound（宿主回 404，让浏览器/前端看到「资源没了」而不是「插件坏了」）。
 // 超时由调用方控制（service 层 5s）；这里仍受 client 的 15s 总超时兜底。
 func (c *RemoteClient) UIAsset(ctx context.Context, subpath string) (UIAssetFile, error) {
-	path := "/ui/" + subpath
+	path := UIAssetPath(subpath)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://plugin"+path, nil)
 	if err != nil {
 		return UIAssetFile{}, err
@@ -204,8 +264,9 @@ func (c *RemoteClient) UIAsset(ctx context.Context, subpath string) (UIAssetFile
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return UIAssetFile{}, fmt.Errorf("plugin: %s 返回 %d", path, resp.StatusCode)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	body, err := readLimited(resp.Body, maxUIAssetBytes)
 	if err != nil {
+		// 超限也走这里：明确报「响应超过上限」，不返回被截断的资源
 		return UIAssetFile{}, fmt.Errorf("plugin: 读 %s 响应失败: %w", path, err)
 	}
 	return UIAssetFile{Body: body, ContentType: resp.Header.Get("Content-Type")}, nil
@@ -216,7 +277,7 @@ func (c *RemoteClient) GetSettings(ctx context.Context) (map[string]string, erro
 	var out struct {
 		Values map[string]string `json:"values"`
 	}
-	if err := c.do(ctx, http.MethodGet, "/settings", nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, RouteSettings, nil, &out); err != nil {
 		return nil, err
 	}
 	if out.Values == nil {
@@ -234,7 +295,7 @@ func (c *RemoteClient) PutSettings(ctx context.Context, values map[string]string
 		Values map[string]string `json:"values"`
 	}
 	body := map[string]map[string]string{"values": values}
-	if err := c.do(ctx, http.MethodPut, "/settings", body, &out); err != nil {
+	if err := c.do(ctx, http.MethodPut, RouteSettings, body, &out); err != nil {
 		return nil, err
 	}
 	if out.Values == nil {
@@ -248,7 +309,7 @@ func (c *RemoteClient) TestAction(ctx context.Context, actionID string) error {
 	var out struct {
 		Error string `json:"error"`
 	}
-	path := "/actions/" + actionID + "/test"
+	path := ActionPath(actionID, ActionModeTest)
 	if err := c.do(ctx, http.MethodPost, path, map[string]string{}, &out); err != nil {
 		return err
 	}
@@ -263,7 +324,7 @@ func (c *RemoteClient) executeAction(ctx context.Context, actionID string, req A
 	var out struct {
 		Error string `json:"error"`
 	}
-	path := "/actions/" + actionID + "/execute"
+	path := ActionPath(actionID, ActionModeExecute)
 	if err := c.do(ctx, http.MethodPost, path, req, &out); err != nil {
 		return err
 	}
@@ -280,7 +341,7 @@ func (c *RemoteClient) processEntry(ctx context.Context, id string, feed model.F
 		Error string      `json:"error"`
 	}
 	body := map[string]interface{}{"feed": feed, "entry": entry}
-	if err := c.do(ctx, http.MethodPost, "/entry-processors/"+id, body, &out); err != nil {
+	if err := c.do(ctx, http.MethodPost, EntryProcessorPath(id), body, &out); err != nil {
 		return entry, err
 	}
 	if out.Error != "" {
@@ -302,7 +363,7 @@ func (c *RemoteClient) classify(ctx context.Context, id string, feed model.Feed,
 	if fetchErr != nil {
 		body["error"] = fetchErr.Error()
 	}
-	if err := c.do(ctx, http.MethodPost, "/fetch-classifiers/"+id, body, &out); err != nil {
+	if err := c.do(ctx, http.MethodPost, FetchClassifierPath(id), body, &out); err != nil {
 		return ""
 	}
 	return out.Message
@@ -327,6 +388,14 @@ type remotePlugin struct {
 	manifestSettings *SettingsSchema
 	// caps 是插件自报（/meta.capabilities）的可选扩展点集合，决定适配器是否发对应 RPC。
 	caps map[string]bool
+	// capabilityKeys 是插件主动登记的能力 key（/meta.capabilityKeys，K0 · F3）。
+	capabilityKeys []string
+	// manifestAreas / manifestI18n 来自宿主的 manifest（plugin.json）：统一形状的界面贡献
+	// 与插件自带字典都属于「宿主信任边界」，以磁盘上的文件为准（K0 · F1）。
+	manifestAreas []AreaContribution
+	manifestI18n  map[string]map[string]string
+	// manifestTitle 是 manifest 里可选的卡片标题文本引用（审查 P2-10），同样以磁盘为准。
+	manifestTitle json.RawMessage
 }
 
 // APIVersion 外部适配器自报的协议版本（供宿主注册时校验；不属于 plugin.Plugin 主契约）。
@@ -346,6 +415,30 @@ func (p *remotePlugin) WithManifest(contributions []Contribution, views []View, 
 	return p
 }
 
+// WithAreaManifest 把 manifest 里声明的统一形状贡献与插件字典挂到适配器上（K0 · F1）。
+func (p *remotePlugin) WithAreaManifest(areas []AreaContribution, i18n map[string]map[string]string) *remotePlugin {
+	p.manifestAreas = areas
+	p.manifestI18n = i18n
+	return p
+}
+
+// AreaContributions 实现 AreaContributionsProvider。
+func (p *remotePlugin) AreaContributions() []AreaContribution { return p.manifestAreas }
+
+// WithTitle 把 manifest 里可选的卡片标题文本引用挂到适配器上（审查 P2-10）。
+func (p *remotePlugin) WithTitle(title json.RawMessage) *remotePlugin {
+	p.manifestTitle = title
+	return p
+}
+
+// CapabilityKeys 实现 CapabilityDispatcher：插件进程登记了哪些能力 key。
+func (p *remotePlugin) CapabilityKeys() []string { return p.capabilityKeys }
+
+// DispatchCapability 实现 CapabilityDispatcher：按 key 转给插件进程的 /capabilities/<key>。
+func (p *remotePlugin) DispatchCapability(ctx context.Context, req CapabilityRequest) (CapabilityResult, error) {
+	return p.client.capability(ctx, req.Key, req)
+}
+
 func (p *remotePlugin) Contributions() []Contribution { return p.manifestContributions }
 
 func (p *remotePlugin) Views() []View { return p.manifestViews }
@@ -354,6 +447,10 @@ func (p *remotePlugin) Meta() Meta {
 	settings := p.manifestSettings
 	if settings == nil {
 		settings = p.meta.Settings
+	}
+	i18n := p.manifestI18n
+	if i18n == nil {
+		i18n = p.meta.I18n
 	}
 	return Meta{
 		ID:              p.meta.ID,
@@ -366,6 +463,8 @@ func (p *remotePlugin) Meta() Meta {
 		Network:         p.manifestNetwork,
 		CredentialSites: p.manifestCredentialSites,
 		Settings:        settings,
+		I18n:            i18n,
+		Title:           p.manifestTitle,
 	}
 }
 
@@ -480,7 +579,7 @@ func (p *remotePlugin) FeedIcon(ctx context.Context, feed model.Feed) (string, e
 		Icon  string `json:"icon"`
 		Error string `json:"error"`
 	}
-	if err := p.client.do(ctx, http.MethodPost, "/feed-icon", map[string]any{"feed": feed}, &out); err != nil {
+	if err := p.client.do(ctx, http.MethodPost, RouteFeedIcon, map[string]any{"feed": feed}, &out); err != nil {
 		return "", err
 	}
 	if out.Error != "" {
@@ -497,7 +596,7 @@ func (p *remotePlugin) MatchReadability(ctx context.Context, u *url.URL) bool {
 	var out struct {
 		Match bool `json:"match"`
 	}
-	if err := p.client.do(ctx, http.MethodPost, "/readability/match", map[string]string{"url": urlString(u)}, &out); err != nil {
+	if err := p.client.do(ctx, http.MethodPost, RouteReadabilityMatch, map[string]string{"url": urlString(u)}, &out); err != nil {
 		return false
 	}
 	return out.Match
@@ -513,7 +612,7 @@ func (p *remotePlugin) ExtractReadable(ctx context.Context, u *url.URL, body []b
 		Error string `json:"error"`
 	}
 	req := map[string]string{"url": urlString(u), "body": base64.StdEncoding.EncodeToString(body)}
-	if err := p.client.do(ctx, http.MethodPost, "/readability/extract", req, &out); err != nil {
+	if err := p.client.do(ctx, http.MethodPost, RouteReadabilityExtract, req, &out); err != nil {
 		return "", err
 	}
 	if out.Error != "" {
@@ -530,7 +629,7 @@ func (p *remotePlugin) MatchOriginalSite(ctx context.Context, u *url.URL) bool {
 	var out struct {
 		Match bool `json:"match"`
 	}
-	if err := p.client.do(ctx, http.MethodPost, "/original-site/match", map[string]string{"url": urlString(u)}, &out); err != nil {
+	if err := p.client.do(ctx, http.MethodPost, RouteOriginalSiteMatch, map[string]string{"url": urlString(u)}, &out); err != nil {
 		return false
 	}
 	return out.Match
@@ -546,7 +645,7 @@ func (p *remotePlugin) RenderOriginalSite(ctx context.Context, u *url.URL, body 
 		Error string `json:"error"`
 	}
 	req := map[string]string{"url": urlString(u), "body": base64.StdEncoding.EncodeToString(body)}
-	if err := p.client.do(ctx, http.MethodPost, "/original-site/render", req, &out); err != nil {
+	if err := p.client.do(ctx, http.MethodPost, RouteOriginalSiteRender, req, &out); err != nil {
 		return "", err
 	}
 	if out.Error != "" {
@@ -565,6 +664,24 @@ func AttachManifest(p Plugin, contributions []Contribution, views []View, permis
 	return p
 }
 
+// AttachAreaManifest 给外部插件适配器挂上 manifest 里的统一形状贡献与插件字典（K0 · F1）。
+// 非外部插件原样返回，不影响。
+func AttachAreaManifest(p Plugin, areas []AreaContribution, i18n map[string]map[string]string) Plugin {
+	if remote, ok := p.(*remotePlugin); ok {
+		return remote.WithAreaManifest(areas, i18n)
+	}
+	return p
+}
+
+// AttachTitle 给外部插件适配器挂上 manifest 里可选的卡片标题文本引用（审查 P2-10）。
+// 非外部插件原样返回，不影响。
+func AttachTitle(p Plugin, title json.RawMessage) Plugin {
+	if remote, ok := p.(*remotePlugin); ok {
+		return remote.WithTitle(title)
+	}
+	return p
+}
+
 // invokeAction 把界面直调转给插件进程（56-31）。
 // 与 executeAction 的区别：要回 InvokeResult（toast 文案 / 刷新键 / 导出文件），而不只是「成功/失败」。
 func (c *RemoteClient) invokeAction(ctx context.Context, actionID string, req InvokeRequest) (InvokeResult, error) {
@@ -572,7 +689,7 @@ func (c *RemoteClient) invokeAction(ctx context.Context, actionID string, req In
 		InvokeResult
 		Error string `json:"error"`
 	}
-	path := "/actions/" + actionID + "/invoke"
+	path := ActionPath(actionID, ActionModeInvoke)
 	if err := c.do(ctx, http.MethodPost, path, req, &out); err != nil {
 		return InvokeResult{}, err
 	}
@@ -599,11 +716,30 @@ func (c *RemoteClient) decorate(ctx context.Context, req DecorateRequest) ([]Dec
 		Decorations []Decoration `json:"decorations"`
 		Error       string       `json:"error"`
 	}
-	if err := c.do(ctx, http.MethodPost, "/decorate", req, &out); err != nil {
+	if err := c.do(ctx, http.MethodPost, RouteDecorate, req, &out); err != nil {
 		return nil, err
 	}
 	if out.Error != "" {
 		return nil, errors.New(out.Error)
 	}
 	return out.Decorations, nil
+}
+
+// capability 按 key 调一次插件进程登记的能力（K0 · F3）。
+// 插件进程没登记这个 key ⇒ 404 ⇒ ErrCapabilityUnknown（与内置轨的语义一致）。
+func (c *RemoteClient) capability(ctx context.Context, key string, req CapabilityRequest) (CapabilityResult, error) {
+	var out struct {
+		CapabilityResult
+		Error string `json:"error"`
+	}
+	if err := c.do(ctx, http.MethodPost, CapabilityPath(key), req, &out); err != nil {
+		if isNotFound(err) {
+			return CapabilityResult{}, fmt.Errorf("%w: %s", ErrCapabilityUnknown, key)
+		}
+		return CapabilityResult{}, err
+	}
+	if out.Error != "" {
+		return CapabilityResult{}, errors.New(out.Error)
+	}
+	return out.CapabilityResult, nil
 }

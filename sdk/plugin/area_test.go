@@ -1,0 +1,314 @@
+package plugin_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/kue02/krss/sdk/plugin"
+)
+
+// 统一形状贡献的契约测试（K1 扩展）。
+//
+// K0 的口径保持不变：入口必须有一个、组件树要合法、未知图标只清图标。
+// K1 只加「补通用 knob」：入口变体、模态框容器、数据源的搜索 / 页脚 / 失败保留旧结果 / 行态、
+// 状态的形状与画法、行内动作的 secondary 样式与过渡态 —— 未知取值一律**丢弃这个取值**，不丢贡献。
+
+func boolPtr(value bool) *bool { return &value }
+
+// queryOnly 一条最小合规的数据源贡献（带 body 的模态框另建）。
+func queryOnly() plugin.AreaContribution {
+	return plugin.AreaContribution{
+		ID:                 "demo",
+		Area:               plugin.AreaSettingsAppearance,
+		Title:              plugin.T("title"),
+		RequirePermissions: []string{plugin.PermissionNetwork},
+		Query: &plugin.DataSource{
+			Action: "search",
+			Item:   plugin.ItemSpec{Component: plugin.ComponentListItem},
+		},
+	}
+}
+
+func normalizedOne(t *testing.T, item plugin.AreaContribution) plugin.AreaContribution {
+	t.Helper()
+	out := plugin.NormalizeAreaContributions("demo", []plugin.AreaContribution{item}, []string{plugin.PermissionNetwork})
+	require.Len(t, out, 1, "贡献不该被丢弃：%s", plugin.AreaContributionProblem(item))
+	return out[0]
+}
+
+// TestAreaContribution_入口规则 入口必须有一个；modal 可以与 query 共存当外壳。
+func TestAreaContribution_入口规则(t *testing.T) {
+	withBody := plugin.ModalSpec{
+		Title: plugin.T("modal.title"),
+		Body:  []plugin.ComponentNode{{Type: plugin.ComponentAlert, Props: map[string]any{"tone": "info", "title": "提示"}}},
+	}
+	shell := plugin.ModalSpec{Title: plugin.T("modal.title"), Container: "radix"}
+
+	cases := []struct {
+		name   string
+		item   plugin.AreaContribution
+		kept   bool
+		reason string
+	}{
+		{name: "只有 action", item: func() plugin.AreaContribution {
+			item := queryOnly()
+			item.Query = nil
+			item.Action = "open"
+			return item
+		}(), kept: true},
+		{name: "只有 modal（有 body）", item: func() plugin.AreaContribution {
+			item := queryOnly()
+			item.Query = nil
+			item.Modal = &withBody
+			return item
+		}(), kept: true},
+		{name: "只有 query", item: queryOnly(), kept: true},
+		{name: "modal 外壳 + query", item: func() plugin.AreaContribution {
+			item := queryOnly()
+			item.Modal = &shell
+			return item
+		}(), kept: true},
+		{name: "modal（有 body）+ query", item: func() plugin.AreaContribution {
+			item := queryOnly()
+			item.Modal = &withBody
+			return item
+		}(), kept: true},
+		{name: "modal 没有 body 也没有 query", item: func() plugin.AreaContribution {
+			item := queryOnly()
+			item.Query = nil
+			item.Modal = &shell
+			return item
+		}(), reason: "modal without body"},
+		{name: "action + modal", item: func() plugin.AreaContribution {
+			item := queryOnly()
+			item.Query = nil
+			item.Action = "open"
+			item.Modal = &withBody
+			return item
+		}(), reason: "action cannot be combined"},
+		{name: "action + query", item: func() plugin.AreaContribution {
+			item := queryOnly()
+			item.Action = "open"
+			return item
+		}(), reason: "action cannot be combined"},
+		{name: "一个入口都没有", item: func() plugin.AreaContribution {
+			item := queryOnly()
+			item.Query = nil
+			return item
+		}(), reason: "needs one of action / modal / query"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			problem := plugin.AreaContributionProblem(tc.item)
+			if tc.kept {
+				require.Empty(t, problem)
+				require.Len(t, plugin.NormalizeAreaContributions("demo", []plugin.AreaContribution{tc.item}, nil), 1)
+				return
+			}
+			require.Contains(t, problem, tc.reason)
+			require.Empty(t, plugin.NormalizeAreaContributions("demo", []plugin.AreaContribution{tc.item}, nil))
+		})
+	}
+}
+
+// TestAreaContribution_变体与容器 入口变体与模态框容器：合法值原样下发，未知值清空（不丢贡献）。
+func TestAreaContribution_变体与容器(t *testing.T) {
+	item := queryOnly()
+	item.Variant = "entry"
+	item.Modal = &plugin.ModalSpec{Title: plugin.T("modal.title"), Size: "lg", Container: "radix"}
+	item.Query.Container = "heroui"
+
+	got := normalizedOne(t, item)
+	require.Equal(t, "entry", got.Variant)
+	require.Equal(t, "radix", got.Modal.Container)
+	require.Equal(t, "heroui", got.Query.Container)
+	require.Empty(t, got.Modal.Body, "modal 与 query 共存时 body 可以为空")
+
+	item.Variant = "card-thing"
+	item.Modal.Container = "bootstrap"
+	item.Query.Container = "bootstrap"
+	got = normalizedOne(t, item)
+	require.Empty(t, got.Variant, "未知变体清空")
+	require.Empty(t, got.Modal.Container, "未知容器清空")
+	require.Empty(t, got.Query.Container, "未知容器清空")
+}
+
+// TestDataSource_新增字段归一 数据源的新 knob 原样下发；状态与行内动作的未知取值只清自己。
+func TestDataSource_新增字段归一(t *testing.T) {
+	item := queryOnly()
+	item.Query.Search = &plugin.SearchSpec{Button: plugin.T("search.button"), SubmitOnEnter: boolPtr(true)}
+	item.Query.Footer = &plugin.DataFooter{Note: plugin.T("footer.note"), Close: plugin.T("footer.close")}
+	item.Query.KeepResultsOnError = boolPtr(true)
+	item.Query.RowState = &plugin.RowState{Effect: "host.effect", KeyProp: "key"}
+	item.Query.Item.Props = map[string]any{"variant": "card", "avatarText": true}
+	item.Query.Actions = []plugin.RowAction{{
+		ID:                 "run",
+		Label:              plugin.T("row.run"),
+		Icon:               "download",
+		Style:              "secondary",
+		RequirePermissions: []string{plugin.PermissionNetwork},
+		States: &plugin.RowActionStates{
+			Pending: &plugin.RowActionState{Label: plugin.T("row.pending"), Icon: "loader2"},
+			Done:    &plugin.RowActionState{Label: plugin.T("row.done"), Icon: "check", Disabled: boolPtr(true)},
+		},
+	}}
+	item.Query.States = plugin.DataStates{
+		Idle:    &plugin.StateSpec{Title: plugin.T("state.idle"), Icon: "search", Variant: "dashed"},
+		Loading: &plugin.StateSpec{Rows: 3, Shape: "row-card"},
+		Empty:   &plugin.StateSpec{Title: plugin.T("state.empty"), Icon: "store"},
+		Error:   &plugin.StateSpec{Title: plugin.T("state.error"), Icon: "triangle-alert", Variant: "inline"},
+	}
+
+	got := normalizedOne(t, item)
+	require.Equal(t, plugin.T("search.button"), got.Query.Search.Button)
+	require.True(t, *got.Query.Search.SubmitOnEnter)
+	require.Equal(t, plugin.T("footer.note"), got.Query.Footer.Note)
+	require.Equal(t, plugin.T("footer.close"), got.Query.Footer.Close)
+	require.True(t, *got.Query.KeepResultsOnError)
+	require.Equal(t, "host.effect", got.Query.RowState.Effect)
+	require.Equal(t, "key", got.Query.RowState.KeyProp)
+	require.Equal(t, "card", got.Query.Item.Props["variant"])
+	require.Equal(t, true, got.Query.Item.Props["avatarText"])
+	require.Equal(t, "secondary", got.Query.Actions[0].Style)
+	require.Equal(t, "loader2", got.Query.Actions[0].States.Pending.Icon)
+	require.Equal(t, "check", got.Query.Actions[0].States.Done.Icon)
+	require.True(t, *got.Query.Actions[0].States.Done.Disabled)
+	require.Equal(t, "dashed", got.Query.States.Idle.Variant)
+	require.Equal(t, "row-card", got.Query.States.Loading.Shape)
+	require.Equal(t, "inline", got.Query.States.Error.Variant)
+
+	// 未知取值：清掉自己，贡献仍在。
+	item.Query.States.Idle.Variant = "solid"
+	item.Query.States.Loading.Shape = "table"
+	item.Query.Actions[0].States.Pending.Icon = "not-an-icon"
+	item.Query.Item.Props["variant"] = "table"
+	item.Query.Item.Props["avatarText"] = "yes"
+	got = normalizedOne(t, item)
+	require.Empty(t, got.Query.States.Idle.Variant)
+	require.Empty(t, got.Query.States.Loading.Shape)
+	require.Empty(t, got.Query.Actions[0].States.Pending.Icon, "未知图标只清图标")
+	require.NotContains(t, got.Query.Item.Props, "variant", "结果行默认 props 的非法变体丢键")
+	require.NotContains(t, got.Query.Item.Props, "avatarText", "结果行默认 props 的非布尔 avatarText 丢键")
+	require.Equal(t, "check", got.Query.Actions[0].States.Done.Icon, "别的过渡态不受影响")
+}
+
+// TestRowAction_样式 行内动作样式：secondary 合法；未知样式仍丢弃整条贡献（K0 口径不变）。
+func TestRowAction_样式(t *testing.T) {
+	for _, style := range []string{"", "default", "primary", "danger", "secondary"} {
+		item := queryOnly()
+		item.Query.Actions = []plugin.RowAction{{ID: "run", Label: plugin.Plain("跑"), Style: style}}
+		require.Empty(t, plugin.AreaContributionProblem(item), "样式 %q 应该合法", style)
+	}
+	item := queryOnly()
+	item.Query.Actions = []plugin.RowAction{{ID: "run", Label: plugin.Plain("跑"), Style: "ghost"}}
+	require.Contains(t, plugin.AreaContributionProblem(item), "unknown row action style")
+}
+
+// TestListItem_新增props 组件树里的 list-item：description / avatarText / variant。
+func TestListItem_新增props(t *testing.T) {
+	ok := []plugin.ComponentNode{{Type: plugin.ComponentListItem, Props: map[string]any{
+		"title":       "标题",
+		"subtitle":    "副标题",
+		"description": "第三行说明",
+		"avatarText":  true,
+		"variant":     "card",
+		"badge":       "3.6M 次安装",
+	}}}
+	require.NoError(t, plugin.ValidateComponentTree(ok))
+
+	bad := []plugin.ComponentNode{{Type: plugin.ComponentListItem, Props: map[string]any{
+		"title":   "标题",
+		"variant": "table",
+	}}}
+	require.ErrorContains(t, plugin.ValidateComponentTree(bad), "list-item.variant")
+
+	bad = []plugin.ComponentNode{{Type: plugin.ComponentListItem, Props: map[string]any{
+		"title":      "标题",
+		"avatarText": "yes",
+	}}}
+	require.ErrorContains(t, plugin.ValidateComponentTree(bad), "list-item.avatarText")
+}
+
+// TestAreaContribution_manifest形状 从 manifest 的 JSON 形状解出来再归一，新字段一个都不丢。
+func TestAreaContribution_manifest形状(t *testing.T) {
+	raw := `[
+	  {
+	    "id": "demo",
+	    "area": "settings.appearance",
+	    "variant": "entry",
+	    "title": { "$t": "entry.title" },
+	    "description": { "$t": "entry.hint" },
+	    "icon": "store",
+	    "order": 900,
+	    "requirePermissions": ["network"],
+	    "modal": { "title": { "$t": "modal.title" }, "description": { "$t": "modal.desc" }, "icon": "store", "size": "lg", "container": "radix" },
+	    "query": {
+	      "action": "search",
+	      "auto": false,
+	      "search": { "button": { "$t": "search.button" }, "submitOnEnter": true },
+	      "placeholder": { "$t": "search.placeholder" },
+	      "item": { "component": "list-item", "props": { "variant": "card", "avatarText": true } },
+	      "rowState": { "effect": "host.effect", "keyProp": "key" },
+	      "actions": [
+	        { "id": "run", "label": { "$t": "row.run" }, "icon": "download", "style": "secondary",
+	          "requirePermissions": ["network"],
+	          "states": { "pending": { "label": { "$t": "row.pending" }, "icon": "loader2" },
+	                      "done": { "label": { "$t": "row.done" }, "icon": "check", "disabled": true } } }
+	      ],
+	      "states": {
+	        "idle": { "title": { "$t": "state.idle" }, "icon": "search", "variant": "dashed" },
+	        "loading": { "rows": 3, "shape": "row-card" },
+	        "empty": { "title": { "$t": "state.empty" }, "icon": "store" },
+	        "error": { "title": { "$t": "state.error" }, "icon": "triangle-alert" }
+	      },
+	      "footer": { "note": { "$t": "footer.note" }, "close": { "$t": "footer.close" } },
+	      "keepResultsOnError": true
+	    }
+	  }
+	]`
+	var items []plugin.AreaContribution
+	require.NoError(t, json.Unmarshal([]byte(raw), &items))
+	require.Len(t, items, 1)
+	require.Empty(t, plugin.AreaContributionProblem(items[0]))
+
+	out := plugin.NormalizeAreaContributions("demo", items, []string{plugin.PermissionNetwork})
+	require.Len(t, out, 1)
+	got := out[0]
+	require.Equal(t, "demo:demo", got.ID)
+	require.Equal(t, "plugin:demo", got.Source)
+	require.Equal(t, "entry", got.Variant)
+	require.Equal(t, 900, got.Order)
+	require.False(t, *got.Query.Auto, "auto: false 要保留")
+	require.Equal(t, "radix", got.Modal.Container)
+	require.Equal(t, "row-card", got.Query.States.Loading.Shape)
+	require.True(t, *got.Query.KeepResultsOnError)
+
+	// 归一后的形状再序列化，新字段都在（宿主下发靠它）。
+	encoded, err := json.Marshal(got)
+	require.NoError(t, err)
+	var back map[string]any
+	require.NoError(t, json.Unmarshal(encoded, &back))
+	query := back["query"].(map[string]any)
+	require.Contains(t, query, "search")
+	require.Contains(t, query, "footer")
+	require.Contains(t, query, "rowState")
+	require.Contains(t, query, "keepResultsOnError")
+	require.Equal(t, "secondary", query["actions"].([]any)[0].(map[string]any)["style"])
+}
+
+// TestNormalizeAreaContributions_不改插件传进来的对象 归一只读插件的输入（拷贝 props / 动作）。
+func TestNormalizeAreaContributions_不改插件传进来的对象(t *testing.T) {
+	item := queryOnly()
+	item.Query.Item.Props = map[string]any{"variant": "table"}
+	item.Query.Actions = []plugin.RowAction{{ID: "run", Label: plugin.Plain("跑"), States: &plugin.RowActionStates{
+		Pending: &plugin.RowActionState{Icon: "not-an-icon"},
+	}}}
+	out := plugin.NormalizeAreaContributions("demo", []plugin.AreaContribution{item}, nil)
+	require.Len(t, out, 1)
+	require.Equal(t, "table", item.Query.Item.Props["variant"], "插件自己的 map 不该被改")
+	require.Equal(t, "not-an-icon", item.Query.Actions[0].States.Pending.Icon, "插件自己的动作不该被改")
+	require.NotContains(t, out[0].Query.Item.Props, "variant")
+	require.Empty(t, out[0].Query.Actions[0].States.Pending.Icon)
+}

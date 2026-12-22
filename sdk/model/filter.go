@@ -34,6 +34,13 @@ const (
 	// FilterFieldAIRelevance（P3）：把「这条与我给的主题相关吗」交给已配置的 AI provider 判断。
 	// 条件里的 value 就是那句主题描述；判定结果按 (条目, 主题) 永久缓存，重复不会重复花钱。
 	FilterFieldAIRelevance = "ai_relevance"
+	// 以下四个是 issue #12 阶段二的 AI 质量打分类字段，从 entry_ai_quality 读取。
+	// 未打分（没有质量记录）的条目一律视为「不匹配」—— 打分是入库后异步产生的，
+	// 因此在打分完成前这些字段不会命中。
+	FilterFieldAIQualityScore = "ai_quality_score"
+	FilterFieldAICategory     = "ai_category"
+	FilterFieldAIIsAd         = "ai_is_ad"
+	FilterFieldAIIsClickbait  = "ai_is_clickbait"
 )
 
 // 条件可用操作符
@@ -49,6 +56,12 @@ const (
 	FilterOpIsNotEmpty = "is_not_empty"
 	// FilterOpIsRelevant 只配 ai_relevance 使用（value = 主题描述）；要「不相关」用条件的取反。
 	FilterOpIsRelevant = "is_relevant"
+	// 以下数值比较操作符只配 ai_quality_score 使用（value 为整数）。
+	FilterOpGreaterThan        = "gt"
+	FilterOpGreaterThanOrEqual = "gte"
+	FilterOpLessThan           = "lt"
+	FilterOpLessThanOrEqual    = "lte"
+	FilterOpEqual              = "eq"
 )
 
 // FilterConditionFields 与 FilterConditionOperators 是合法取值白名单。
@@ -66,6 +79,10 @@ var FilterConditionFields = []string{
 	FilterFieldIsRead,
 	FilterFieldIsStarred,
 	FilterFieldAIRelevance,
+	FilterFieldAIQualityScore,
+	FilterFieldAICategory,
+	FilterFieldAIIsAd,
+	FilterFieldAIIsClickbait,
 }
 
 var FilterConditionOperators = []string{
@@ -79,6 +96,11 @@ var FilterConditionOperators = []string{
 	FilterOpIsEmpty,
 	FilterOpIsNotEmpty,
 	FilterOpIsRelevant,
+	FilterOpGreaterThan,
+	FilterOpGreaterThanOrEqual,
+	FilterOpLessThan,
+	FilterOpLessThanOrEqual,
+	FilterOpEqual,
 }
 
 // FilterCondition 一条条件。Logic 表示与「前一条」的连接词（首个条件忽略），Negate 对该条取反。

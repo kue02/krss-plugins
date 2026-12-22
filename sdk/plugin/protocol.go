@@ -6,3 +6,66 @@ package plugin
 // 不相等（含旧 SDK 缺省 0）就拒绝加载并给出明确错误，避免「版本对不上却勉强跑」导致的
 // 诡异故障。**只有破坏性改动才 +1**（新增可选字段不算）。
 const ProtocolVersion = 1
+
+// 路由表（K0 · F5「SDK 同源」）：插件进程侧（sdk/serve.go 注册路由）与宿主侧适配器
+// （remote.go 发请求）共用这一份常量与路径构造函数 —— 两边不再各写一遍字符串，
+// 改路由时只改这里一处，服务端与客户端不可能走偏。
+const (
+	RouteReady              = "/ready"
+	RouteMeta               = "/meta"
+	RouteSettings           = "/settings"
+	RouteActions            = "/actions/"
+	RouteEntryProcessors    = "/entry-processors/"
+	RouteFetchClassifiers   = "/fetch-classifiers/"
+	RouteDecorate           = "/decorate"
+	RouteFeedIcon           = "/feed-icon"
+	RouteReadabilityMatch   = "/readability/match"
+	RouteReadabilityExtract = "/readability/extract"
+	RouteOriginalSiteMatch  = "/original-site/match"
+	RouteOriginalSiteRender = "/original-site/render"
+	RouteUI                 = "/ui/"
+	// RouteCapabilities 能力注册表的通用派发入口（K0 · F3）：POST /capabilities/<key>。
+	// 插件主动注册的能力（CapabilityProvider）都从这里走，宿主不认具体 key、只按 key 派发。
+	RouteCapabilities = "/capabilities/"
+)
+
+// 动作路由的第三段（/actions/<actionId>/<mode>）。
+const (
+	ActionModeExecute = "execute"
+	ActionModeTest    = "test"
+	ActionModeInvoke  = "invoke"
+)
+
+// ActionPath 动作路由的具体路径（服务端 s.action 与客户端 executeAction/TestAction/invokeAction 共用）。
+func ActionPath(actionID, mode string) string { return RouteActions + actionID + "/" + mode }
+
+// EntryProcessorPath 阅读期处理器路由的具体路径。
+func EntryProcessorPath(id string) string { return RouteEntryProcessors + id }
+
+// FetchClassifierPath 失败归类器路由的具体路径。
+func FetchClassifierPath(id string) string { return RouteFetchClassifiers + id }
+
+// CapabilityPath 能力派发路由的具体路径。
+func CapabilityPath(key string) string { return RouteCapabilities + key }
+
+// UIAssetPath 插件界面资源路由的具体路径。
+func UIAssetPath(subpath string) string { return RouteUI + subpath }
+
+// ProtocolRoutes 服务端注册的路由模式（逐条对应 sdk/serve.go 的 routes()）。
+// 契约测试用它核对「服务端注册的每条路由，宿主侧适配器都有对应的路径构造函数」。
+var ProtocolRoutes = []string{
+	RouteReady,
+	RouteMeta,
+	RouteSettings,
+	RouteActions,
+	RouteEntryProcessors,
+	RouteFetchClassifiers,
+	RouteDecorate,
+	RouteFeedIcon,
+	RouteReadabilityMatch,
+	RouteReadabilityExtract,
+	RouteOriginalSiteMatch,
+	RouteOriginalSiteRender,
+	RouteUI,
+	RouteCapabilities,
+}
