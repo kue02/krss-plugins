@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-26T15:22:20Z",
+  "generatedAt": "2026-12-26T15:48:22Z",
   "plugins": [
     {
       "id": "bark",
@@ -144,23 +144,23 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/rsshub-0.01-darwin_amd64.zip",
-          "sha256": "45a8892671384a499eef7d1601c410a743aecf126e8120054e1e77677646b721",
-          "size": 3041890
+          "sha256": "3932b9848a6e31eefc2dab519239dcdd3d3f01b160dc3fcb4ab38fe6dcf00527",
+          "size": 3043357
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/rsshub-0.01-darwin_arm64.zip",
-          "sha256": "26fdce291312378da582bb43ba1f653286fc7e9b9e8e3d74f028e3eb4daaee50",
-          "size": 2788895
+          "sha256": "68586d3d94b53ce275c4155acfe7ca754ecce4088332a4a7035dc55a6f446a1c",
+          "size": 2789945
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/rsshub-0.01-linux_amd64.zip",
-          "sha256": "8c3eea9c24092806c1fef4d90b44b111c87c3a16b4e18e1b78b660059455a552",
-          "size": 2992686
+          "sha256": "bc03f53d4218393956185471e90c6e4569e9ea26ae0b1279dd78fc44bb470d88",
+          "size": 2993919
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/rsshub-0.01-linux_arm64.zip",
-          "sha256": "15810c3230e8a957162c2b0a5f0c109ec7c6c782bd2348094972ff49e360d511",
-          "size": 2685708
+          "sha256": "c5eb573632a12cbf558c079519ca16f585e8dde41a4ea48ca442bced257c586a",
+          "size": 2687015
         }
       },
       "icon": "rss",
