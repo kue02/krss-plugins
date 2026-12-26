@@ -18,6 +18,13 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.25"
+      - name: Test plugins
+        run: |
+          set -euo pipefail
+          for d in plugins/*/; do
+            echo "== $d"
+            (cd "$d" && go test ./...)
+          done
       - name: Build packages
         run: ./scripts/build.sh
       - name: Upload release assets

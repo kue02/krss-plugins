@@ -20,5 +20,7 @@
       "selection": "single"
     }
   ],
-  "publish": false
+  "publish": false,
+  "sdkVersion": "0.1.0",
+  "minHostVersion": "1.4.8"
 }

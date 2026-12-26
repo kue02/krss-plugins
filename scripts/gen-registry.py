@@ -28,6 +28,10 @@ DIST_DIR = ROOT / "dist"
 REGISTRY = ROOT / "registry.json"
 DEFAULT_REPO = os.environ.get("GITHUB_REPOSITORY", "kue02/krss-plugins")
 
+# 本批插件构建所用的 SDK 版本。plugin.json 没写 sdkVersion 时回落这个默认值；
+# minHostVersion 不设默认：插件不声明就表示不限制宿主版本（缺省 = 旧口径放行）。
+DEFAULT_SDK_VERSION = "0.1.0"
+
 
 def sha256_of(path: Path) -> str:
     h = hashlib.sha256()
@@ -91,6 +95,10 @@ def collect(base_url: str | None, repo: str) -> dict:
             item["network"] = manifest["network"]
         if manifest.get("credentialSites"):
             item["credentialSites"] = manifest["credentialSites"]
+        # 兼容声明：sdkVersion 缺省回落本批默认 SDK 版本；minHostVersion 缺省不写（不限制宿主版本）。
+        item["sdkVersion"] = manifest.get("sdkVersion") or DEFAULT_SDK_VERSION
+        if manifest.get("minHostVersion"):
+            item["minHostVersion"] = manifest["minHostVersion"]
         # 详情面板用：插件主页 + README 地址。清单只放地址不放全文，
         # 点「查看详情」时由 Krss 后端按需拉取并缓存（README 几千字也不占清单）。
         item["homepage"] = manifest.get("homepage") or (
