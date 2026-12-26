@@ -32,6 +32,10 @@
     "hosts": [
       "zhihu.com",
       "www.zhihu.com"
+    ],
+    "requestHeaders": [
+      "x-zse-93",
+      "x-zse-96"
     ]
   },
   "credentialSites": [
