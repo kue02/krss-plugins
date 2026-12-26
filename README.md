@@ -59,7 +59,7 @@ python3 scripts/gen-registry.py --check  # 校验是否最新（CI 用）
 SDK 随 Krss 仓 `sdk/` 以子目录 module 发布（tag 形如 `sdk/vX.Y.Z`）。SDK 已发版后直接：
 
 ```bash
-go get github.com/kue02/krss/sdk@v0.1.0
+go get github.com/kue02/krss/sdk@v0.1.1
 ```
 
 SDK 尚未发对应 tag 时，用 workspace 指向本机 Krss 的 `sdk/` 目录（见 `go.work.example`）：

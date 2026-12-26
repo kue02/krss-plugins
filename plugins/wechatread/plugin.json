@@ -12,6 +12,9 @@
   "description": "抓取公众号文章正文并提供原文渲染",
   "author": "Krss",
   "icon": "book-open-text",
+  "replaces": [
+    "core.readability"
+  ],
   "network": {
     "hosts": [
       "mp.weixin.qq.com",
@@ -19,6 +22,6 @@
       "weixin.qq.com"
     ]
   },
-  "sdkVersion": "0.1.0",
+  "sdkVersion": "0.1.1",
   "minHostVersion": "1.4.8"
 }

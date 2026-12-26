@@ -33,6 +33,10 @@ func (Plugin) Meta() plugin.Meta {
 		Version:     "0.01",
 		Builtin:     false,
 		Transport:   plugin.TransportHTTP,
+		// 本插件取代宿主内置正文抽取链路（core.readability）：实现 ReadabilityExtractor，
+		// 未声明 Replaces 时宿主按「插件没接管」继续走内置抽取，本插件的绑定不会生效。
+		// 声明 ≠ 授权：需用户在授权面板显式同意后才接管。
+		Replaces: []string{plugin.CoreReadability},
 	}
 }
 

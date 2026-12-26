@@ -30,7 +30,7 @@ DEFAULT_REPO = os.environ.get("GITHUB_REPOSITORY", "kue02/krss-plugins")
 
 # 本批插件构建所用的 SDK 版本。plugin.json 没写 sdkVersion 时回落这个默认值；
 # minHostVersion 不设默认：插件不声明就表示不限制宿主版本（缺省 = 旧口径放行）。
-DEFAULT_SDK_VERSION = "0.1.0"
+DEFAULT_SDK_VERSION = "0.1.1"
 
 
 def sha256_of(path: Path) -> str:
