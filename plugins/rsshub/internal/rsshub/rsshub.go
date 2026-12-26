@@ -58,7 +58,7 @@ func (Plugin) Meta() plugin.Meta {
 // 通过 /actions/<id>/invoke 直调）：instance.preview / instance.apply。
 // 它们不联自动化，Execute 仅满足 plugin.Action 接口。
 func (Plugin) Actions() []plugin.Action {
-	return []plugin.Action{previewAction{}, applyAction{}}
+	return []plugin.Action{previewAction{}, applyAction{}, urlRewriteAction{}}
 }
 
 func (Plugin) EntryProcessors() []plugin.EntryProcessor { return nil }

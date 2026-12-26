@@ -64,6 +64,10 @@
               "permissions": [
                 "feeds:write"
               ]
+            },
+            {
+              "id": "url.rewrite",
+              "result": "urlRewrite"
             }
           ]
         }
