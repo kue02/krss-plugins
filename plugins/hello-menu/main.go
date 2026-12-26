@@ -12,6 +12,14 @@ import (
 
 type helloPlugin struct{}
 
+// 编译期断言：helloPlugin 实现插件核心接口与 ContributionsProvider，
+// helloAction 实现 Invoker；签名必须与 SDK 接口一致。
+var (
+	_ plugin.Plugin                = helloPlugin{}
+	_ plugin.ContributionsProvider = helloPlugin{}
+	_ plugin.Invoker               = helloAction{}
+)
+
 func (helloPlugin) Meta() plugin.Meta {
 	return plugin.Meta{
 		ID:          "hello-menu",
@@ -23,10 +31,10 @@ func (helloPlugin) Meta() plugin.Meta {
 	}
 }
 
-func (helloPlugin) Actions() []plugin.Action             { return []plugin.Action{helloAction{}} }
+func (helloPlugin) Actions() []plugin.Action                   { return []plugin.Action{helloAction{}} }
 func (helloPlugin) SettingsSections() []plugin.SettingsSection { return nil }
 func (helloPlugin) EntryProcessors() []plugin.EntryProcessor   { return nil }
-func (helloPlugin) FetchClassifiers() []plugin.FetchClassifier  { return nil }
+func (helloPlugin) FetchClassifiers() []plugin.FetchClassifier { return nil }
 
 func (helloPlugin) Contributions() []plugin.Contribution {
 	return []plugin.Contribution{{

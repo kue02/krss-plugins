@@ -31,6 +31,10 @@ var reservedPaths = map[string]struct{}{
 // Plugin githubavatar 插件。
 type Plugin struct{}
 
+// 编译期断言：Plugin 实现 FeedIconProvider 扩展点；签名必须与 SDK 接口一致，
+// 否则 sdk.Serve 的能力断言失败，feed-icon 能力不被识别。
+var _ plugin.FeedIconProvider = Plugin{}
+
 // Meta 插件元信息。
 func (Plugin) Meta() plugin.Meta {
 	return plugin.Meta{

@@ -24,6 +24,14 @@ const pluginID = "wechatread"
 // Plugin 微信公众号正文抽取插件。
 type Plugin struct{}
 
+// 编译期断言：Plugin 同时实现正文抽取与原站渲染两个可选扩展点。
+// 签名必须与 plugin.ReadabilityExtractor / plugin.OriginalSiteRenderer 完全一致，
+// 否则 sdk.Serve 的能力断言会失败，readability / original-site 两个能力不被识别。
+var (
+	_ plugin.ReadabilityExtractor = Plugin{}
+	_ plugin.OriginalSiteRenderer = Plugin{}
+)
+
 // Meta 插件元信息。默认启用：这是对现有阅读模式的修复，不是可选实验能力。
 func (Plugin) Meta() plugin.Meta {
 	return plugin.Meta{
@@ -56,7 +64,7 @@ func (Plugin) EntryProcessors() []plugin.EntryProcessor { return nil }
 func (Plugin) FetchClassifiers() []plugin.FetchClassifier { return nil }
 
 // MatchReadability 只接手微信公众号文章页。
-func (Plugin) MatchReadability(u *url.URL) bool {
+func (Plugin) MatchReadability(_ context.Context, u *url.URL) bool {
 	if u == nil {
 		return false
 	}
@@ -213,8 +221,8 @@ func cleanStyle(style string) string {
 }
 
 // MatchOriginalSite 微信公众号会拒绝被 iframe 内嵌，这里接管「查看原文网站」。
-func (Plugin) MatchOriginalSite(u *url.URL) bool {
-	return (Plugin{}).MatchReadability(u)
+func (Plugin) MatchOriginalSite(ctx context.Context, u *url.URL) bool {
+	return (Plugin{}).MatchReadability(ctx, u)
 }
 
 // RenderOriginalSite 把公众号整页转成一份可同源内嵌的完整 HTML 文档。

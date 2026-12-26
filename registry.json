@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-26T15:48:22Z",
+  "generatedAt": "2026-12-26T16:52:39Z",
   "plugins": [
     {
       "id": "bark",
@@ -188,23 +188,23 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/wechatread-0.01-darwin_amd64.zip",
-          "sha256": "a6bbf66db88cf90c6040204b6e10dfcc3e83ecbd2ea4d8f12d4b056862fbdbfb",
-          "size": 3103816
+          "sha256": "af510fde496d77c0ece07253b6358d8169590b404f9bcd58e8bde6429a63f4f6",
+          "size": 3104218
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/wechatread-0.01-darwin_arm64.zip",
-          "sha256": "42caff09b5b765609b198c8c366c65b1a2f51cf74e0939ff7bfa5e4330e324f1",
-          "size": 2848408
+          "sha256": "86fc144ea4f2739e4224e9a3db5c812b7074c991b9267ec1ba21764e4c13fd52",
+          "size": 2849214
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/wechatread-0.01-linux_amd64.zip",
-          "sha256": "8e753e9f7f9b4f87f95e4f1070168de09a91d261ef848bc73ddd0392adf573af",
-          "size": 3051760
+          "sha256": "12e23203aba951da0b45daae05678b9ab49fcd35c59fe48d3738e4f8d054d1eb",
+          "size": 3052395
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/wechatread-0.01-linux_arm64.zip",
-          "sha256": "2233b84f67973dac620ca5a74e3279ca2a42c6289a2c292afefb809e992d5b47",
-          "size": 2748715
+          "sha256": "3b58bc9369c199c2ac890b0665e199158ce1eb895099d7e466296d81a59a747c",
+          "size": 2749076
         }
       },
       "icon": "book-open-text",

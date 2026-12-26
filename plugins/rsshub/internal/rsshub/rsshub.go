@@ -75,6 +75,9 @@ func (Plugin) SettingsSections() []plugin.SettingsSection { return nil }
 // classifier 抓取失败归类扩展点。
 type classifier struct{}
 
+// 编译期断言：classifier 实现 FetchClassifier 扩展点。
+var _ plugin.FetchClassifier = classifier{}
+
 func (classifier) ID() string { return "rsshub-error-page" }
 
 // Classify 只认领「指向自己实例」的失败；别人的源返回空串（交给下一家 / 原样透传）。

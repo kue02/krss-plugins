@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/kue02/krss/sdk/plugin"
 )
 
 const minimalWeChatPage = `<!DOCTYPE html><html><head><title>标题</title></head><body>
@@ -51,7 +53,7 @@ func TestMatchReadability(t *testing.T) {
 	} {
 		u, err := url.Parse(raw)
 		require.NoError(t, err)
-		require.Equal(t, want, p.MatchReadability(u), raw)
+		require.Equal(t, want, p.MatchReadability(t.Context(), u), raw)
 	}
 }
 
@@ -74,6 +76,25 @@ func TestMatchOriginalSite(t *testing.T) {
 	p := Plugin{}
 	u, _ := url.Parse("https://mp.weixin.qq.com/s?__biz=abc")
 	other, _ := url.Parse("https://example.com/post")
-	require.True(t, p.MatchOriginalSite(u))
-	require.False(t, p.MatchOriginalSite(other))
+	require.True(t, p.MatchOriginalSite(t.Context(), u))
+	require.False(t, p.MatchOriginalSite(t.Context(), other))
+}
+
+// TestPluginSatisfiesOptionalInterfaces 运行时核对 Plugin 确实满足
+// ReadabilityExtractor 与 OriginalSiteRenderer 两个可选扩展点（编译期断言在源码里），
+// 并通过接口调用 Match 方法，确保签名对齐后 sdk.Serve 能识别 readability / original-site。
+func TestPluginSatisfiesOptionalInterfaces(t *testing.T) {
+	p := Plugin{}
+	var extractor plugin.ReadabilityExtractor = p
+	var renderer plugin.OriginalSiteRenderer = p
+
+	wx, err := url.Parse("https://mp.weixin.qq.com/s?__biz=abc")
+	require.NoError(t, err)
+	other, err := url.Parse("https://example.com/post")
+	require.NoError(t, err)
+
+	require.True(t, extractor.MatchReadability(t.Context(), wx))
+	require.False(t, extractor.MatchReadability(t.Context(), other))
+	require.True(t, renderer.MatchOriginalSite(t.Context(), wx))
+	require.False(t, renderer.MatchOriginalSite(t.Context(), other))
 }
