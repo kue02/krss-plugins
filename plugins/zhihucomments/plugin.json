@@ -63,7 +63,8 @@
             "label": "扫码登录",
             "style": "secondary",
             "result": "qr",
-            "pollAction": "login.poll"
+            "pollAction": "login.poll",
+            "loginSite": "zhihu"
           },
           {
             "id": "cookie.clear",

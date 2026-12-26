@@ -15,6 +15,13 @@ scripts/build.sh       跨平台编译 + 打包 dist/<id>/<version>/<os>_<arch>.
 .github/workflows/release.yml  tag 触发构建与发布
 ```
 
+## 清单约定（plugin.json）
+
+扫码登录动作（`settings.groups[].actions[]` 里 `result: "qr"`）必须声明 `loginSite`，
+取值与 `credentialSites` 同 key（如 `"bilibili"` / `"zhihu"`）。宿主只按这类动作在
+收藏来源弹窗挂「扫码登录」入口；`loginSite` 留空或写错站点，对应来源卡片就不会出现
+扫码登录按钮。
+
 ## registry.json 由脚本自动生成
 
 `registry.json` **不要手写**。它由 `scripts/gen-registry.py` 扫描 `plugins/*/plugin.json`
