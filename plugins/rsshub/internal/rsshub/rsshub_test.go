@@ -199,6 +199,7 @@ func TestMeta_Defaults(t *testing.T) {
 	for _, action := range (Plugin{}).Actions() {
 		ids = append(ids, action.ID())
 	}
-	require.ElementsMatch(t, []string{"instance.preview", "instance.apply"}, ids,
-		"settings.schema 的两个动作都要在 Actions() 里（宿主按 id 找 invoke 目标）")
+	require.ElementsMatch(t,
+		[]string{"instance.preview", "instance.apply", "url.rewrite"}, ids,
+		"settings.schema 的动作都要在 Actions() 里（宿主按 id 找 invoke 目标）")
 }

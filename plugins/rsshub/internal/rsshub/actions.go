@@ -25,6 +25,8 @@ var (
 	_ plugin.Invoker = previewAction{}
 	_ plugin.Action  = applyAction{}
 	_ plugin.Invoker = applyAction{}
+	_ plugin.Action  = urlRewriteAction{}
+	_ plugin.Invoker = urlRewriteAction{}
 )
 
 const settingsActionHint = "该动作仅用于设置页（settings.schema）直调，不能配进自动化规则"
@@ -72,6 +74,13 @@ type hostOp struct {
 
 type hostOpsPayload struct {
 	Ops []hostOp `json:"ops"`
+}
+
+// urlRewritePayload 地址改写 hook 的回包（kind=urlRewrite）：
+// url 为改写后的地址；未配置实例 / 不匹配 / 无效 URL / 换了等于没换时 url 为空、changed=false。
+type urlRewritePayload struct {
+	URL     string `json:"url"`
+	Changed bool   `json:"changed"`
 }
 
 // instanceSettings 读本插件设置里的实例地址与 ACCESS_KEY（裸键，存储层已加 plugin.rsshub. 前缀）。
@@ -264,6 +273,36 @@ func buildHostOpsResult(ops []hostOp, skipped int) (plugin.InvokeResult, error) 
 		result.Message = fmt.Sprintf("已跳过 %d 条冲突项", skipped)
 	}
 	return result, nil
+}
+
+// ---- url.rewrite（添加订阅等链路的地址改写 hook，宿主后台直调，不进设置页按钮）----
+
+// urlRewriteAction 把传入的订阅地址换到自有实例。与 instance.preview/apply 不同：
+// 它不读 Feeds、不要求动作级权限，只收宿主传入的 url 并读本插件设置；未配置实例 / 不匹配 /
+// 无效地址 / 换了等于没换都回 changed=false，由宿主回落原地址，不报错。
+type urlRewriteAction struct{}
+
+func (urlRewriteAction) ID() string             { return "url.rewrite" }
+func (urlRewriteAction) Label() string          { return "地址改写" }
+func (urlRewriteAction) Fields() []plugin.Field { return nil }
+
+func (urlRewriteAction) Execute(context.Context, plugin.ActionRequest) error {
+	return errors.New(settingsActionHint)
+}
+
+func (urlRewriteAction) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugin.InvokeResult, error) {
+	raw := paramString(req.Params["url"])
+	base, accessKey := instanceSettings(ctx)
+	next := rewriteRssHubURL(raw, strings.TrimSpace(base), accessKey, nil)
+	changed := next != "" && next != raw
+	if !changed {
+		next = ""
+	}
+	payload, err := json.Marshal(urlRewritePayload{URL: next, Changed: changed})
+	if err != nil {
+		return plugin.InvokeResult{}, err
+	}
+	return plugin.InvokeResult{Kind: "urlRewrite", Payload: payload}, nil
 }
 
 // parseDecisions 从 Params.decisions 解析 {id, action} 数组为 id→action 映射。

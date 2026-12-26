@@ -259,3 +259,85 @@ func TestActions_RequireBaseURL(t *testing.T) {
 		require.Contains(t, err.Error(), "请先填写 RSSHub 实例地址")
 	}
 }
+
+// ---- url.rewrite 地址改写 hook ----
+
+func invokeUrlRewrite(t *testing.T, raw string) urlRewritePayload {
+	t.Helper()
+	result, err := settingsActionInvoker(t, "url.rewrite").Invoke(context.Background(), plugin.InvokeRequest{
+		Params: map[string]any{"url": raw},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "urlRewrite", result.Kind)
+	var payload urlRewritePayload
+	require.NoError(t, json.Unmarshal(result.Payload, &payload))
+	return payload
+}
+
+func TestUrlRewriteAction_RewritesPublicInstance(t *testing.T) {
+	withInstance(t, "https://rsshub.example.com", "k1")
+
+	payload := invokeUrlRewrite(t, "https://rsshub.app/twitter/user/x")
+	require.True(t, payload.Changed)
+	require.Equal(t, "https://rsshub.example.com/twitter/user/x?key=k1", payload.URL)
+}
+
+func TestUrlRewriteAction_RewritesRsshubHost(t *testing.T) {
+	withInstance(t, "https://rsshub.example.com", "")
+
+	payload := invokeUrlRewrite(t, "https://my-rsshub.elsewhere.dev/twitter/user/x")
+	require.True(t, payload.Changed)
+	require.Equal(t, "https://rsshub.example.com/twitter/user/x", payload.URL)
+}
+
+func TestUrlRewriteAction_ClearsExistingKeyWhenNoAccessKey(t *testing.T) {
+	withInstance(t, "https://rsshub.example.com", "")
+
+	payload := invokeUrlRewrite(t, "https://rsshub.app/x?key=old&a=1")
+	require.True(t, payload.Changed)
+	require.Equal(t, "https://rsshub.example.com/x?a=1", payload.URL)
+}
+
+func TestUrlRewriteAction_NonRssHubURLKept(t *testing.T) {
+	withInstance(t, "https://rsshub.example.com", "k1")
+
+	payload := invokeUrlRewrite(t, "https://sspai.com/feed")
+	require.False(t, payload.Changed)
+	require.Empty(t, payload.URL)
+}
+
+func TestUrlRewriteAction_InvalidURLKept(t *testing.T) {
+	withInstance(t, "https://rsshub.example.com", "k1")
+
+	payload := invokeUrlRewrite(t, "not-a-url")
+	require.False(t, payload.Changed)
+	require.Empty(t, payload.URL)
+}
+
+func TestUrlRewriteAction_NoBaseURLKept(t *testing.T) {
+	withInstance(t, "", "")
+
+	payload := invokeUrlRewrite(t, "https://rsshub.app/twitter/user/x")
+	require.False(t, payload.Changed)
+	require.Empty(t, payload.URL)
+}
+
+func TestUrlRewriteAction_AlreadyTargetInstanceKept(t *testing.T) {
+	withInstance(t, "https://rsshub.example.com", "")
+
+	payload := invokeUrlRewrite(t, "https://rsshub.example.com/twitter/user/x")
+	require.False(t, payload.Changed)
+	require.Empty(t, payload.URL)
+}
+
+func TestUrlRewriteAction_MissingURLKept(t *testing.T) {
+	withInstance(t, "https://rsshub.example.com", "k1")
+
+	result, err := settingsActionInvoker(t, "url.rewrite").Invoke(context.Background(), plugin.InvokeRequest{})
+	require.NoError(t, err)
+	require.Equal(t, "urlRewrite", result.Kind)
+	var payload urlRewritePayload
+	require.NoError(t, json.Unmarshal(result.Payload, &payload))
+	require.False(t, payload.Changed)
+	require.Empty(t, payload.URL)
+}
