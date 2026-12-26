@@ -3,8 +3,13 @@ go 1.25.5
 use ./plugins/hello-menu
 use ./plugins/rsshub
 use ./plugins/bark
+use ./plugins/bilicomments
+use ./plugins/youtubecomments
+use ./plugins/zhihucomments
+use ./plugins/githubavatar
+use ./plugins/wechatread
 
-// 指向本机 Krss 仓库里的 sdk 目录（按实际路径修改）
+// 指向本机 Krss 仓库里的 sdk 目录（按实际路径修改；SDK 发 tag 后不需要这份 workspace）。
 use ../krss/sdk
 
 // SDK 尚未发布到仓库对应版本时，用 replace 指向本地 sdk，让 go test 能离线跑。
