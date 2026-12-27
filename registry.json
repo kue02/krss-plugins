@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-26T23:39:07Z",
+  "generatedAt": "2026-12-27T02:28:42Z",
   "plugins": [
     {
       "id": "bark",
@@ -278,23 +278,23 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/zhihucomments-0.01-darwin_amd64.zip",
-          "sha256": "0ef911f500d36f2412dbf42770541be7b8faa869b9bf3dd1846bfb6c0b54c1fa",
-          "size": 3438312
+          "sha256": "e37e3ab8a2d994597de3eae4e356366f61c53079871e36b9da041703107bd99d",
+          "size": 3438313
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/zhihucomments-0.01-darwin_arm64.zip",
-          "sha256": "9b384d79ac456bf254e1c62ec517b13b4b5b92a2517e67f97757b0b0b55a87ed",
-          "size": 3157537
+          "sha256": "2efd2ff4807546b224d28f9f42a7d28d72bd1905a67cb18a8d3b2473671ce0b0",
+          "size": 3157538
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/zhihucomments-0.01-linux_amd64.zip",
-          "sha256": "fbd397d3ce38490b2c8f9de8beef2fe149d3d67d15aca6907c9f06b005f50a97",
-          "size": 3382608
+          "sha256": "106f434deee4143ea4359c13be3d9c1413e3f8cc5c845f5c88db14632a80ea98",
+          "size": 3382609
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.01/zhihucomments-0.01-linux_arm64.zip",
-          "sha256": "013b8524cfaa974f5e4996dd723d820ed9ca50d0040ab246ce60899aa3305f81",
-          "size": 3039115
+          "sha256": "4b8f07b0375e6bb1297dc65c767ac7297315ce9dfd806debf73f33c943fb366d",
+          "size": 3039116
         }
       },
       "icon": "message-circle",
@@ -316,7 +316,7 @@
       "credentialSites": [
         "zhihu"
       ],
-      "sdkVersion": "0.1.1",
+      "sdkVersion": "0.1.2",
       "minHostVersion": "1.4.8",
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/zhihucomments",
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/zhihucomments/README.md"
