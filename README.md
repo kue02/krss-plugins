@@ -71,6 +71,8 @@ SDK 随 Krss 仓 `sdk/` 以子目录 module 发布（tag 形如 `sdk/vX.Y.Z`）�
 go get github.com/kue02/krss/sdk@v0.1.3
 ```
 
+当前插件统一基于 SDK `v0.1.3` 构建（Linux `RLIMIT_NPROC` 上调至 4096，避免 Go 插件建线程 `newosproc` 失败）。
+
 SDK 尚未发对应 tag 时，用 workspace 指向本机 Krss 的 `sdk/` 目录（见 `go.work.example`）：
 
 ```bash
