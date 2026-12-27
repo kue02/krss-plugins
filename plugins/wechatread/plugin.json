@@ -1,7 +1,7 @@
 {
   "id": "wechatread",
   "name": "微信公众号正文",
-  "version": "0.01",
+  "version": "0.0.1",
   "transport": "http",
   "entrypoint": "./wechatread",
   "capabilities": [
@@ -22,6 +22,6 @@
       "weixin.qq.com"
     ]
   },
-  "sdkVersion": "0.1.1",
+  "sdkVersion": "0.1.2",
   "minHostVersion": "1.4.8"
 }

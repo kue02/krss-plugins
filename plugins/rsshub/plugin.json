@@ -1,7 +1,7 @@
 {
   "id": "rsshub",
   "name": "RSSHub 适配",
-  "version": "0.01",
+  "version": "0.0.1",
   "transport": "http",
   "entrypoint": "./rsshub",
   "capabilities": [
@@ -74,6 +74,6 @@
       ]
     }
   },
-  "sdkVersion": "0.1.1",
+  "sdkVersion": "0.1.2",
   "minHostVersion": "1.4.8"
 }

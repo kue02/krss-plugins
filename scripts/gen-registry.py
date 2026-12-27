@@ -19,6 +19,8 @@ import hashlib
 import json
 import os
 import sys
+import subprocess
+import copy
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -27,10 +29,13 @@ PLUGINS_DIR = ROOT / "plugins"
 DIST_DIR = ROOT / "dist"
 REGISTRY = ROOT / "registry.json"
 DEFAULT_REPO = os.environ.get("GITHUB_REPOSITORY", "kue02/krss-plugins")
+SIGNING_KEY_ENV = "KRSS_PLUGIN_SIGNING_PRIVATE_KEY"
+SIGNING_KEY_ID_ENV = "KRSS_PLUGIN_SIGNING_KEY_ID"
+DEFAULT_SIGNING_KEY_ID = "official-2026-12"
 
 # 本批插件构建所用的 SDK 版本。plugin.json 没写 sdkVersion 时回落这个默认值；
 # minHostVersion 不设默认：插件不声明就表示不限制宿主版本（缺省 = 旧口径放行）。
-DEFAULT_SDK_VERSION = "0.1.1"
+DEFAULT_SDK_VERSION = "0.1.2"
 
 
 def sha256_of(path: Path) -> str:
@@ -51,6 +56,44 @@ def platform_of(filename: str) -> str | None:
     if not os_part or not arch:
         return None
     return f"{os_part}-{arch}"
+
+
+def signature_canonical(plugin_id: str, version: str, platform_key: str, sha256_hex: str) -> str:
+    """与宿主 plugin_signature.go 的 signatureCanonical 完全一致。"""
+    return f"krss-plugin/v1\nplugin={plugin_id}\nversion={version}\nplatform={platform_key}\nsha256={sha256_hex}\n"
+
+
+def sign_messages(messages: list[str]) -> list[str]:
+    key = os.environ.get(SIGNING_KEY_ENV, "").strip()
+    if not key:
+        raise SystemExit(f"error: --sign 需要环境变量 {SIGNING_KEY_ENV}（只从 GitHub Secrets 注入）")
+    proc = subprocess.run(
+        ["go", "run", str(ROOT / "scripts" / "sign_ed25519.go")],
+        input=__import__("json").dumps(messages),
+        text=True,
+        capture_output=True,
+        cwd=str(ROOT),
+    )
+    if proc.returncode != 0:
+        raise SystemExit("error: 签名失败: " + proc.stderr.strip()[:500])
+    return __import__("json").loads(proc.stdout)
+
+
+def append_signatures(data: dict) -> None:
+    key_id = os.environ.get(SIGNING_KEY_ID_ENV, "").strip() or DEFAULT_SIGNING_KEY_ID
+    targets = []
+    messages = []
+    for item in data["plugins"]:
+        for platform_key, platform in item.get("platforms", {}).items():
+            targets.append((platform, key_id))
+            messages.append(signature_canonical(item["id"], item["version"], platform_key, platform["sha256"]))
+    if not messages:
+        return
+    sigs = sign_messages(messages)
+    if len(sigs) != len(targets):
+        raise SystemExit("error: 签名数量与平台包数量不一致")
+    for (platform, key_id), sig in zip(targets, sigs):
+        platform["signature"] = {"alg": "ed25519", "keyId": key_id, "signature": sig}
 
 
 def collect(base_url: str | None, repo: str) -> dict:
@@ -120,24 +163,36 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default=None, help="覆盖平台包下载地址前缀")
     parser.add_argument("--repo", default=DEFAULT_REPO, help="owner/repo，用于拼 Release 地址")
-    parser.add_argument("--check", action="store_true", help="只校验 registry.json 是否最新")
+    parser.add_argument("--check", action="store_true", help="只校验 registry.json 与源码/构建产物的元数据与平台地址一致（默认忽略二进制 sha/size 与签名，跨 Go 工具链友好）")
+    parser.add_argument("--check-hashes", action="store_true", help="与 --check 同用，额外比对每个平台包的 sha256/size（要求用与发布相同的 Go 工具链重新构建）")
+    parser.add_argument("--sign", action="store_true", help="用环境变量 KRSS_PLUGIN_SIGNING_PRIVATE_KEY 为每个平台包写 Ed25519 签名（发布流水线专用）")
     args = parser.parse_args()
 
     data = collect(args.base_url, args.repo)
+    if args.sign:
+        append_signatures(data)
     text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
     if args.check:
         if not REGISTRY.exists():
             print("registry.json 不存在", file=sys.stderr)
             return 1
-        current = json.loads(REGISTRY.read_text(encoding="utf-8"))
-        current.pop("generatedAt", None)
-        fresh = json.loads(text)
-        fresh.pop("generatedAt", None)
+        def normalize(d: dict) -> dict:
+            out = copy.deepcopy(d)
+            out.pop("generatedAt", None)
+            for item in out.get("plugins", []):
+                for platform in item.get("platforms", {}).values():
+                    platform.pop("signature", None)
+                    if not args.check_hashes:
+                        platform.pop("sha256", None)
+                        platform.pop("size", None)
+            return out
+        current = normalize(json.loads(REGISTRY.read_text(encoding="utf-8")))
+        fresh = normalize(json.loads(text))
         if current != fresh:
             print("registry.json 与仓库内容不一致，请运行 scripts/gen-registry.py", file=sys.stderr)
             return 1
-        print("registry.json OK")
+        print("registry.json OK" + ("（含哈希）" if args.check_hashes else "（元数据/平台地址）"))
         return 0
 
     REGISTRY.write_text(text, encoding="utf-8")

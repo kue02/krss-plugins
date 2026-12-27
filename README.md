@@ -32,6 +32,8 @@ scripts/build.sh       跨平台编译 + 打包 dist/<id>/<version>/<os>_<arch>.
 2. 打 tag 发版（`v<版本>`），CI 构建各平台包、上传 Release、重建 `registry.json`。
 
 Krss 插件页读的就是这份 `registry.json`，仓库里有哪些插件，商店就显示哪些，不需要手动登记。
+标签发版时发布工作流会用 GitHub Actions Secret `KRSS_PLUGIN_SIGNING_PRIVATE_KEY` 给每个平台包写
+Ed25519 签名（keyId `official-2026-12`），并回写 `registry.json` 到 `main`。
 本机也可以随时校验/生成：
 
 ```bash
@@ -66,7 +68,7 @@ python3 scripts/gen-registry.py --check  # 校验是否最新（CI 用）
 SDK 随 Krss 仓 `sdk/` 以子目录 module 发布（tag 形如 `sdk/vX.Y.Z`）。SDK 已发版后直接：
 
 ```bash
-go get github.com/kue02/krss/sdk@v0.1.1
+go get github.com/kue02/krss/sdk@v0.1.2
 ```
 
 SDK 尚未发对应 tag 时，用 workspace 指向本机 Krss 的 `sdk/` 目录（见 `go.work.example`）：

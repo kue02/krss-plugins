@@ -24,7 +24,7 @@ func (helloPlugin) Meta() plugin.Meta {
 	return plugin.Meta{
 		ID:          "hello-menu",
 		Name:        "打个招呼",
-		Version:     "0.1.0",
+		Version:     "0.0.1",
 		Description: "最小外部插件示例（右键菜单一项）",
 		Transport:   "http",
 		Permissions: []string{"entries:read"},

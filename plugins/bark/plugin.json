@@ -1,7 +1,7 @@
 {
   "id": "bark",
   "name": "Bark 推送",
-  "version": "0.01",
+  "version": "0.0.1",
   "transport": "http",
   "entrypoint": "./bark",
   "capabilities": [
@@ -49,6 +49,6 @@
       ]
     }
   },
-  "sdkVersion": "0.1.1",
+  "sdkVersion": "0.1.2",
   "minHostVersion": "1.4.8"
 }
