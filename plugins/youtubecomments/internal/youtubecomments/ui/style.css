@@ -4,7 +4,7 @@
   --kc-fg: var(--foreground, #18181b);
   --kc-muted: var(--muted, #71717a);
   --kc-border: var(--border, rgba(0, 0, 0, 0.1));
-  --kc-card: var(--card, #ffffff);
+  --kc-card: var(--card, var(--surface, #ffffff));
   --kc-surface: var(--surface, rgba(0, 0, 0, 0.03));
   --kc-primary: var(--accent, #ff0033);
   --kc-radius: var(--radius, 10px);

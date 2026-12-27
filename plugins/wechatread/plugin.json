@@ -1,7 +1,7 @@
 {
   "id": "wechatread",
   "name": "微信公众号正文",
-  "version": "0.0.6",
+  "version": "0.0.1",
   "transport": "http",
   "entrypoint": "./wechatread",
   "capabilities": [
@@ -12,11 +12,16 @@
   "description": "抓取公众号文章正文并提供原文渲染",
   "author": "Krss",
   "icon": "book-open-text",
+  "replaces": [
+    "core.readability"
+  ],
   "network": {
     "hosts": [
       "mp.weixin.qq.com",
       "mmbiz.qpic.cn",
       "weixin.qq.com"
     ]
-  }
+  },
+  "sdkVersion": "0.1.2",
+  "minHostVersion": "1.4.8"
 }

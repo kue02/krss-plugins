@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/kue02/krss/sdk/plugin"
 	"github.com/kue02/krss-plugins/plugins/bilicomments/internal/bilicomments"
+	"github.com/kue02/krss/sdk/plugin"
 )
 
 func TestMeta(t *testing.T) {

@@ -41,7 +41,7 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          pluginID,
 		Name:        "B 站评论",
 		Description: "在视频详情页显示 B 站视频评论。",
-		Version:     "0.0.6",
+		Version:     "0.0.1",
 		Builtin:     false,
 		Transport:   plugin.TransportHTTP,
 		// DefaultEnabled 留 nil = 默认启用。
@@ -49,8 +49,10 @@ func (Plugin) Meta() plugin.Meta {
 	}
 }
 
-// Actions 无。
-func (Plugin) Actions() []plugin.Action { return nil }
+// Actions 设置页的扫码登录 / 轮询 / 清除 Cookie 三个动作。
+func (Plugin) Actions() []plugin.Action {
+	return []plugin.Action{loginStartAction{}, loginPollAction{}, cookieClearAction{}}
+}
 
 // SettingsSections 无。
 func (Plugin) SettingsSections() []plugin.SettingsSection { return nil }

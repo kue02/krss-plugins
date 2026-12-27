@@ -1,7 +1,7 @@
 {
   "id": "hello-menu",
   "name": "打个招呼",
-  "version": "0.0.6",
+  "version": "0.0.1",
   "transport": "http",
   "entrypoint": "./hello-menu",
   "capabilities": [
@@ -20,5 +20,7 @@
       "selection": "single"
     }
   ],
-  "publish": false
+  "publish": false,
+  "sdkVersion": "0.1.2",
+  "minHostVersion": "1.4.8"
 }

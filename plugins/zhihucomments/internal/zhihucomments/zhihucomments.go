@@ -40,7 +40,7 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          pluginID,
 		Name:        "知乎评论",
 		Description: "在文章详情页显示知乎文章 / 回答的评论（需登录）。",
-		Version:     "0.0.6",
+		Version:     "0.0.1",
 		Builtin:     false,
 		Transport:   plugin.TransportHTTP,
 		// DefaultEnabled 留 nil = 默认启用。
@@ -48,8 +48,10 @@ func (Plugin) Meta() plugin.Meta {
 	}
 }
 
-// Actions 无。
-func (Plugin) Actions() []plugin.Action { return nil }
+// Actions 设置页的扫码登录 / 轮询 / 清除 Cookie 三个动作。
+func (Plugin) Actions() []plugin.Action {
+	return []plugin.Action{loginStartAction{}, loginPollAction{}, cookieClearAction{}}
+}
 
 // SettingsSections 无。
 func (Plugin) SettingsSections() []plugin.SettingsSection { return nil }

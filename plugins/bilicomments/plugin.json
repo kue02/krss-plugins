@@ -1,7 +1,7 @@
 {
   "id": "bilicomments",
   "name": "B 站评论",
-  "version": "0.0.6",
+  "version": "0.0.1",
   "transport": "http",
   "entrypoint": "./bilicomments",
   "capabilities": [
@@ -38,5 +38,52 @@
   },
   "credentialSites": [
     "bilibili"
-  ]
+  ],
+  "settings": {
+    "version": 1,
+    "groups": [
+      {
+        "id": "bili",
+        "title": "B 站评论",
+        "description": "登录 B 站后，评论面板与播放器共用同一份站点 Cookie。",
+        "fields": [
+          {
+            "type": "credential",
+            "key": "cookie",
+            "label": "Cookie",
+            "site": "bilibili",
+            "field": "cookie",
+            "secret": true,
+            "multiline": true,
+            "rows": 2,
+            "placeholder": "SESSDATA=...; bili_jct=..."
+          }
+        ],
+        "actions": [
+          {
+            "id": "login.start",
+            "label": "扫码登录",
+            "style": "secondary",
+            "result": "qr",
+            "pollAction": "login.poll",
+            "loginSite": "bilibili"
+          },
+          {
+            "id": "cookie.clear",
+            "label": "清除 Cookie",
+            "style": "danger",
+            "confirm": {
+              "title": "清除 B 站 Cookie？",
+              "body": "清除后评论面板与播放器都会回到未登录状态。",
+              "danger": true
+            },
+            "result": "toast",
+            "clearsCredential": "bilibili"
+          }
+        ]
+      }
+    ]
+  },
+  "sdkVersion": "0.1.2",
+  "minHostVersion": "1.4.8"
 }

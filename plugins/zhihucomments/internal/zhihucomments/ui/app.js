@@ -4,7 +4,7 @@
  * 跑在 `sandbox="allow-scripts"` 的 iframe 里，只能用 window.krss 这一层能力：
  *   - krss.net.get           宿主代抓（知乎接口需要代抓，沙箱自己不能联网）
  *   - krss.settings.get/set  读写插件设置（缓存知乎 Cookie）
- *   - krss.zhihuLogin        宿主代调扫码登录接口，回二维码与轮询状态
+ *   - krss.actions.invoke    调插件自己的 login.start/login.poll 动作（二维码与轮询状态）
  *
  * 知乎评论接口（/api/v4/comment_v5/...）要求带签名头：
  *   x-zse-93 = 101_3_3.0
@@ -867,7 +867,7 @@
   function setFeedback(el, text, isError) {
     if (!el) return;
     el.textContent = text || "";
-    el.style.color = isError ? "#e5484d" : "";
+    el.style.color = isError ? "var(--danger, #e5484d)" : "";
   }
 
   function persistCookie(raw, feedbackEl, reload) {
@@ -949,8 +949,9 @@
     });
   }
 
+  // 扫码登录：插件自己的 login.start/login.poll 动作负责联网（iframe 不能联网），插件只展示。
   function openQrLogin(onSuccess) {
-    if (!krss || !krss.zhihuLogin) {
+    if (!krss || !krss.actions || typeof krss.actions.invoke !== "function") {
       if (krss && typeof krss.toast === "function") {
         krss.toast("当前环境不支持扫码登录，请手动粘贴 Cookie");
       }
@@ -976,7 +977,7 @@
     var stopped = false;
     var timer = null;
     var fails = 0;
-    var qrKey = "";
+    var pollSpec = null;
 
     function cleanup() {
       stopped = true;
@@ -988,21 +989,23 @@
     }
 
     function schedule() {
-      if (stopped) return;
-      timer = setTimeout(pollTick, POLL_INTERVAL);
+      if (stopped || !pollSpec) return;
+      timer = setTimeout(pollTick, pollSpec.intervalMs || 1500);
     }
 
     function pollTick() {
-      if (stopped || !qrKey) return;
-      krss.zhihuLogin
-        .poll(qrKey)
+      if (stopped || !pollSpec) return;
+      krss.actions
+        .invoke({ actionId: pollSpec.actionId || "login.poll", params: pollSpec.params || {} })
         .then(function (res) {
           if (stopped) return;
           fails = 0;
-          var status = res && res.status ? String(res.status) : "";
-          if (status === "success" && res.cookie) {
+          var payload = (res && res.payload) || {};
+          var status = payload.status ? String(payload.status) : "";
+          if (status === "success") {
             statusText.textContent = "登录成功，正在保存…";
-            var cookie = res.cookie;
+            var creds = payload.credentials && payload.credentials.values ? payload.credentials.values : {};
+            var cookie = creds.cookie || "";
             cleanup();
             onSuccess(cookie);
             return;
@@ -1011,15 +1014,13 @@
             statusText.textContent = "二维码已过期，请关闭后重试。";
             return;
           }
-          if (status === "risk_control" || status === "error") {
+          if (status === "risk_control") {
             statusText.textContent =
-              res.message ||
-              (status === "risk_control"
-                ? "知乎风控拦截：当前网络环境需要安全验证，请改用「粘贴 Cookie」登录。"
-                : "扫码登录失败，请重试。");
-            if (res.redirect) {
+              payload.message ||
+              "知乎风控拦截：当前网络环境需要安全验证，完成验证后本二维码会继续等待扫码。";
+            if (payload.redirect) {
               var secLink = document.createElement("a");
-              secLink.href = String(res.redirect);
+              secLink.href = String(payload.redirect);
               secLink.target = "_blank";
               secLink.rel = "noopener noreferrer";
               secLink.textContent = "打开安全验证";
@@ -1027,6 +1028,12 @@
               statusText.appendChild(document.createTextNode(" "));
               statusText.appendChild(secLink);
             }
+            // 风控不是终态：用户在新窗口完成安全验证后，同一个二维码继续轮询仍可登录。
+            schedule();
+            return;
+          }
+          if (status === "error") {
+            statusText.textContent = payload.message || "扫码登录失败，请重试。";
             return;
           }
           if (status === "scanned") {
@@ -1049,17 +1056,14 @@
 
     closeBtn.addEventListener("click", cleanup);
 
-    krss.zhihuLogin
-      .start()
-      .then(function (qr) {
+    krss.actions
+      .invoke({ actionId: "login.start" })
+      .then(function (res) {
         if (stopped) return;
-        if (!qr || !qr.image) throw new Error("二维码获取失败");
-        qrKey = qr.qrcodeKey ? String(qr.qrcodeKey) : "";
+        var qr = (res && res.payload) || {};
+        if (!qr.image) throw new Error("二维码获取失败");
+        pollSpec = qr.poll || { actionId: "login.poll", params: {}, intervalMs: 1500 };
         img.src = String(qr.image);
-        if (!qrKey) {
-          statusText.textContent = "二维码获取失败（缺少 key）";
-          return;
-        }
         statusText.textContent = "等待扫码…";
         schedule();
       })
@@ -1247,14 +1251,24 @@
     } catch (e) {
       /* 握手失败不影响渲染 */
     }
+    // 宿主换肤/换语言只发 host:event(type=theme)，这里只重新上色，不重跑首屏。
+    if (typeof krss.onEvent === "function") {
+      krss.onEvent(function (event) {
+        if (!event || event.type !== "theme") return;
+        state.locale = event.locale || state.locale;
+        applyTheme(event.theme);
+      });
+    }
     if (typeof krss.onInit === "function") {
       var initialized = false;
       krss.onInit(function (p) {
-        if (initialized) return; // 宿主会因 onLoad + ready 各发一次 host:init，只认第一次
-        initialized = true;
         p = p || {};
+        // 宿主会因 onLoad + ready 各发一次 host:init；主题/语言变化另走 host:event。
+        // 主题/语言每次都跟上，加载评论这类重活只做第一次。
         state.locale = p.locale || "zh-CN";
         applyTheme(p.theme);
+        if (initialized) return;
+        initialized = true;
         state.entryUrl = p.entry && p.entry.url ? String(p.entry.url) : "";
         var parsed = parseZhihuUrl(state.entryUrl);
         if (!parsed) {

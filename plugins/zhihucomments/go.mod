@@ -2,6 +2,10 @@ module github.com/kue02/krss-plugins/plugins/zhihucomments
 
 go 1.25.5
 
-require github.com/kue02/krss/sdk v0.1.0
+require (
+	github.com/kue02/krss/sdk v0.1.2
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
+	github.com/stretchr/testify v1.12.1
+)
 
-replace github.com/kue02/krss/sdk v0.1.0 => ../../sdk
+require go.yaml.in/yaml/v3 v3.0.5 // indirect

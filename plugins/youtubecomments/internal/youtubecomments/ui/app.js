@@ -740,8 +740,10 @@
       footerEl.appendChild(make("div", "kc-more kc-more-end", "已显示全部 " + state.loaded + " 条评论"));
     }
     if (state.url) {
+      // token 为空表示已经拿到最后一页；此时「查看全部评论」有歧义，改成打开原视频。
       var linkWrap = make("div", "kc-more");
-      linkWrap.appendChild(makeLink(state.url, "去 YouTube 查看全部评论"));
+      var allLoaded = !state.token && state.loaded > 0;
+      linkWrap.appendChild(makeLink(state.url, allLoaded ? "去 YouTube 打开原视频" : "去 YouTube 查看全部评论"));
       footerEl.appendChild(linkWrap);
     }
   }
@@ -961,14 +963,24 @@
     } catch (e) {
       /* 忽略：握手失败不影响渲染 */
     }
+    // 宿主换肤/换语言只发 host:event(type=theme)，这里只重新上色，不重跑首屏。
+    if (typeof krss.onEvent === "function") {
+      krss.onEvent(function (event) {
+        if (!event || event.type !== "theme") return;
+        locale = event.locale || locale;
+        applyTheme(event.theme);
+      });
+    }
     if (typeof krss.onInit === "function") {
       var initialized = false;
       krss.onInit(function (p) {
-        if (initialized) return; // 宿主会因 onLoad + ready 各发一次 host:init，只认第一次
-        initialized = true;
         p = p || {};
+        // 宿主会因 onLoad + ready 各发一次 host:init；主题/语言变化另走 host:event。
+        // 主题/语言每次都跟上，加载评论这类重活只做第一次。
         locale = p.locale || "zh";
         applyTheme(p.theme);
+        if (initialized) return;
+        initialized = true;
         var url = p.entry && p.entry.url ? String(p.entry.url) : "";
         load(url);
       });
