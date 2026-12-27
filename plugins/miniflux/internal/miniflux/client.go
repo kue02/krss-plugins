@@ -1,0 +1,225 @@
+// Package miniflux Miniflux 官方同步源插件：拉取订阅与条目、回写已读/未读与星标状态。
+//
+// 出网一律走宿主代抓（netClient 抽象到 *sdk.Host.Net），插件进程不直连 Miniflux；
+// 测试时注入 fake doer（httptest fake Miniflux）。API Token 只放进请求头，不进日志、不进错误串。
+package miniflux
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/kue02/krss/sdk/plugin"
+)
+
+// netClient 出网抽象：生产实现是 *sdk.Host（宿主代抓），测试注入可控的 fake。
+type netClient interface {
+	Net(ctx context.Context, req plugin.NetRequest) (plugin.NetResponse, error)
+}
+
+// Client 一个 Miniflux 实例的 API 客户端。
+type Client struct {
+	baseURL string
+	token   string
+	doer    netClient
+}
+
+// NewClient 造客户端。baseURL 去尾斜杠；token 为空由调用方在配置校验阶段拦下。
+func NewClient(doer netClient, baseURL, token string) *Client {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	return &Client{baseURL: baseURL, token: strings.TrimSpace(token), doer: doer}
+}
+
+// APIError 上游 Miniflux 返回的非 2xx 错误。Status 是 HTTP 码，Message 取 error_message。
+type APIError struct {
+	Status       int
+	Message      string
+	TokenInvalid bool
+}
+
+func (e *APIError) Error() string {
+	reason := e.Message
+	if reason == "" {
+		reason = "无响应正文"
+	}
+	return fmt.Sprintf("Miniflux HTTP %d: %s", e.Status, reason)
+}
+
+// parseAPIError 解析 Miniflux 错误体 {"error_message": "..."}；正文为空时回落成纯文本。
+func parseAPIError(status int, body string) error {
+	var parsed struct {
+		ErrorMessage string `json:"error_message"`
+	}
+	_ = json.Unmarshal([]byte(body), &parsed)
+	msg := strings.TrimSpace(parsed.ErrorMessage)
+	if msg == "" {
+		msg = strings.TrimSpace(body)
+	}
+	return &APIError{
+		Status:       status,
+		Message:      msg,
+		TokenInvalid: status == http.StatusUnauthorized,
+	}
+}
+
+// do 发一次请求。body 为 nil 时不带 Content-Type。返回解析前的响应体与状态码。
+func (c *Client) do(ctx context.Context, method, path string, q url.Values, body any) ([]byte, int, error) {
+	target := c.baseURL + path
+	if len(q) > 0 {
+		target += "?" + q.Encode()
+	}
+	headers := map[string]string{
+		"Accept":       "application/json",
+		"X-Auth-Token": c.token,
+	}
+	var raw []byte
+	if body != nil {
+		raw, _ = json.Marshal(body)
+		headers["Content-Type"] = "application/json"
+	}
+	resp, err := c.doer.Net(ctx, plugin.NetRequest{
+		URL:     target,
+		Method:  method,
+		Headers: headers,
+		Body:    string(raw),
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	if resp.Status < 200 || resp.Status >= 300 {
+		return nil, resp.Status, parseAPIError(resp.Status, resp.Body)
+	}
+	return []byte(resp.Body), resp.Status, nil
+}
+
+// ---- 上游对象（只保留插件用到的字段）----
+
+type meUser struct {
+	Username string `json:"username"`
+	IsAdmin  bool   `json:"is_admin"`
+	Language string `json:"language"`
+}
+
+type category struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+}
+
+type feed struct {
+	ID       int64      `json:"id"`
+	FeedURL  string     `json:"feed_url"`
+	SiteURL  string     `json:"site_url"`
+	Title    string     `json:"title"`
+	Category *category `json:"category"`
+}
+
+type enclosure struct {
+	URL      string `json:"url"`
+	MimeType string `json:"mime_type"`
+}
+
+type entry struct {
+	ID          int64       `json:"id"`
+	FeedID      int64       `json:"feed_id"`
+	Status      string      `json:"status"`
+	Title       string      `json:"title"`
+	URL         string      `json:"url"`
+	Author      string      `json:"author"`
+	Content     string      `json:"content"`
+	PublishedAt string      `json:"published_at"`
+	Starred     bool        `json:"starred"`
+	Enclosures  []enclosure `json:"enclosures"`
+}
+
+type entriesResponse struct {
+	Total   int     `json:"total"`
+	Entries []entry `json:"entries"`
+}
+
+// Me GET /v1/me：测试连接用。
+func (c *Client) Me(ctx context.Context) (*meUser, error) {
+	raw, _, err := c.do(ctx, http.MethodGet, "/v1/me", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var me meUser
+	if err := json.Unmarshal(raw, &me); err != nil {
+		return nil, fmt.Errorf("解析 Miniflux 用户信息失败: %w", err)
+	}
+	return &me, nil
+}
+
+// Categories GET /v1/categories。
+func (c *Client) Categories(ctx context.Context) ([]category, error) {
+	raw, _, err := c.do(ctx, http.MethodGet, "/v1/categories", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []category
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("解析 Miniflux 分类失败: %w", err)
+	}
+	return out, nil
+}
+
+// Feeds GET /v1/feeds。
+func (c *Client) Feeds(ctx context.Context) ([]feed, error) {
+	raw, _, err := c.do(ctx, http.MethodGet, "/v1/feeds", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []feed
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("解析 Miniflux 订阅列表失败: %w", err)
+	}
+	return out, nil
+}
+
+// Entries GET /v1/entries，查询条件由 q 给定。
+func (c *Client) Entries(ctx context.Context, q url.Values) (*entriesResponse, error) {
+	raw, _, err := c.do(ctx, http.MethodGet, "/v1/entries", q, nil)
+	if err != nil {
+		return nil, err
+	}
+	var out entriesResponse
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("解析 Miniflux 条目失败: %w", err)
+	}
+	return &out, nil
+}
+
+// UpdateEntriesStatus 批量改已读/未读：PUT /v1/entries {entry_ids, status}。
+func (c *Client) UpdateEntriesStatus(ctx context.Context, ids []int64, status string) error {
+	payload := map[string]any{"entry_ids": ids, "status": status}
+	_, _, err := c.do(ctx, http.MethodPut, "/v1/entries", nil, payload)
+	return err
+}
+
+// UpdateEntriesStarred 批量改星标：PUT /v1/entries {entry_ids, starred}。
+func (c *Client) UpdateEntriesStarred(ctx context.Context, ids []int64, starred bool) error {
+	payload := map[string]any{"entry_ids": ids, "starred": starred}
+	_, _, err := c.do(ctx, http.MethodPut, "/v1/entries", nil, payload)
+	return err
+}
+
+// Entry GET /v1/entries/<id>；404 由调用方按「远端已删除」归类。
+func (c *Client) Entry(ctx context.Context, id int64) (*entry, error) {
+	raw, _, err := c.do(ctx, http.MethodGet, fmt.Sprintf("/v1/entries/%d", id), nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var out entry
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("解析 Miniflux 条目失败: %w", err)
+	}
+	return &out, nil
+}
+
+// Bookmark PUT /v1/entries/<id>/bookmark：切换星标（toggle）。
+func (c *Client) Bookmark(ctx context.Context, id int64) error {
+	_, _, err := c.do(ctx, http.MethodPut, fmt.Sprintf("/v1/entries/%d/bookmark", id), nil, nil)
+	return err
+}

@@ -1,0 +1,239 @@
+package miniflux
+
+import (
+	"context"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/kue02/krss/sdk/plugin"
+)
+
+// 单页条数：单次 RPC 只发有限次上游请求（建议一页一次上游请求）。
+const pageLimit = 200
+
+// 时钟可在测试中替换。
+var now = time.Now
+
+// Pull 一次 pull 调用（一页）。cursor 为空 = 首轮全量；带 since = 增量。
+func (p *Plugin) Pull(ctx context.Context, cursor string) (*plugin.SyncPullResult, error) {
+	cur, err := decodeCursor(cursor)
+	if err != nil {
+		return nil, err
+	}
+	if cur.Since > 0 {
+		return p.pullIncremental(ctx, cur)
+	}
+	return p.pullFirstRound(ctx, cur)
+}
+
+// pullFirstRound 首轮：先分类+订阅（ReplaceFeeds 整刷），再分页未读、星标。
+func (p *Plugin) pullFirstRound(ctx context.Context, cur pullCursor) (*plugin.SyncPullResult, error) {
+	client, err := p.client(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	switch cur.Stage {
+	case "", stageInit:
+		cats, err := client.Categories(ctx)
+		if err != nil {
+			return nil, err
+		}
+		feeds, err := client.Feeds(ctx)
+		if err != nil {
+			return nil, err
+		}
+		catMap := make(map[int64]string, len(cats))
+		for _, cat := range cats {
+			catMap[cat.ID] = cat.Title
+		}
+		resp, err := client.Entries(ctx, unreadQuery(0))
+		if err != nil {
+			return nil, err
+		}
+		next := pullCursor{V: 1, Stage: stageUnread, Offset: pageLimit}
+		if len(resp.Entries) < pageLimit {
+			next.Stage = stageStar
+			next.Offset = 0
+		}
+		return &plugin.SyncPullResult{
+			NextCursor:   encodeCursor(next),
+			Done:         false,
+			ReplaceFeeds: true,
+			Feeds:        mapFeeds(feeds, catMap),
+			Entries:      mapEntries(resp.Entries),
+		}, nil
+
+	case stageUnread:
+		resp, err := client.Entries(ctx, unreadQuery(cur.Offset))
+		if err != nil {
+			return nil, err
+		}
+		next := pullCursor{V: 1, Stage: stageStar, Offset: 0}
+		if len(resp.Entries) >= pageLimit {
+			next.Stage = stageUnread
+			next.Offset = cur.Offset + pageLimit
+		}
+		return &plugin.SyncPullResult{
+			NextCursor: encodeCursor(next),
+			Done:       false,
+			Entries:    mapEntries(resp.Entries),
+		}, nil
+
+	case stageStar:
+		resp, err := client.Entries(ctx, starredQuery(cur.Offset))
+		if err != nil {
+			return nil, err
+		}
+		done := len(resp.Entries) < pageLimit
+		next := pullCursor{V: 1}
+		if done {
+			next.Since = sinceWindow(now())
+		} else {
+			next.Stage = stageStar
+			next.Offset = cur.Offset + pageLimit
+		}
+		return &plugin.SyncPullResult{
+			NextCursor: encodeCursor(next),
+			Done:       done,
+			Entries:    mapEntries(resp.Entries),
+		}, nil
+	}
+
+	return nil, nil
+}
+
+// pullIncremental 增量：changed_after 变更分页 → after 补齐新发布条目；重叠 24h 防漏。
+func (p *Plugin) pullIncremental(ctx context.Context, cur pullCursor) (*plugin.SyncPullResult, error) {
+	client, err := p.client(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	switch cur.Stage {
+	case stageChange:
+		resp, err := client.Entries(ctx, changedQuery(cur.Since, cur.Offset))
+		if err != nil {
+			return nil, err
+		}
+		next := pullCursor{V: 1, Since: cur.Since, Stage: stageAfter, Offset: 0}
+		if len(resp.Entries) >= pageLimit {
+			next.Stage = stageChange
+			next.Offset = cur.Offset + pageLimit
+		}
+		return &plugin.SyncPullResult{
+			NextCursor: encodeCursor(next),
+			Done:       false,
+			Entries:    mapEntries(resp.Entries),
+		}, nil
+
+	case stageAfter:
+		resp, err := client.Entries(ctx, afterQuery(cur.Since, cur.Offset))
+		if err != nil {
+			return nil, err
+		}
+		done := len(resp.Entries) < pageLimit
+		next := pullCursor{V: 1}
+		if done {
+			next.Since = sinceWindow(now())
+		} else {
+			next.Stage = stageAfter
+			next.Offset = cur.Offset + pageLimit
+		}
+		return &plugin.SyncPullResult{
+			NextCursor: encodeCursor(next),
+			Done:       done,
+			Entries:    mapEntries(resp.Entries),
+		}, nil
+	}
+
+	return nil, nil
+}
+
+// ---- 查询与映射 ----
+
+func unreadQuery(offset int) url.Values {
+	q := url.Values{}
+	q.Set("status", "unread")
+	q.Set("limit", strconv.Itoa(pageLimit))
+	q.Set("offset", strconv.Itoa(offset))
+	q.Set("order", "published_at")
+	q.Set("direction", "desc")
+	return q
+}
+
+func starredQuery(offset int) url.Values {
+	q := url.Values{}
+	q.Set("starred", "true")
+	q.Set("limit", strconv.Itoa(pageLimit))
+	q.Set("offset", strconv.Itoa(offset))
+	return q
+}
+
+func changedQuery(since int64, offset int) url.Values {
+	q := url.Values{}
+	q.Set("changed_after", strconv.FormatInt(since, 10))
+	q.Set("limit", strconv.Itoa(pageLimit))
+	q.Set("offset", strconv.Itoa(offset))
+	q.Set("order", "changed_at")
+	q.Set("direction", "asc")
+	return q
+}
+
+func afterQuery(since int64, offset int) url.Values {
+	q := url.Values{}
+	q.Set("after", strconv.FormatInt(since, 10))
+	q.Set("limit", strconv.Itoa(pageLimit))
+	q.Set("offset", strconv.Itoa(offset))
+	return q
+}
+
+func mapFeeds(feeds []feed, cats map[int64]string) []plugin.SyncFeed {
+	out := make([]plugin.SyncFeed, 0, len(feeds))
+	for _, f := range feeds {
+		folder := ""
+		if f.Category != nil {
+			folder = f.Category.Title
+			if title, ok := cats[f.Category.ID]; ok && strings.TrimSpace(title) != "" {
+				folder = title
+			}
+		}
+		out = append(out, plugin.SyncFeed{
+			Key:      strconv.FormatInt(f.ID, 10),
+			URL:      f.FeedURL,
+			SiteURL:  f.SiteURL,
+			Title:    f.Title,
+			Folder:   folder,
+			IconURL:  "",
+		})
+	}
+	return out
+}
+
+func mapEntries(list []entry) []plugin.SyncEntry {
+	out := make([]plugin.SyncEntry, 0, len(list))
+	for _, e := range list {
+		if strings.TrimSpace(e.URL) == "" {
+			continue // 无 url 的条目跳过
+		}
+		se := plugin.SyncEntry{
+			Key:         strconv.FormatInt(e.ID, 10),
+			FeedKey:     strconv.FormatInt(e.FeedID, 10),
+			URL:         e.URL,
+			Title:       e.Title,
+			Author:      e.Author,
+			Content:     e.Content,
+			PublishedAt: e.PublishedAt,
+			Read:        e.Status == "read",
+			Starred:     e.Starred,
+		}
+		if len(e.Enclosures) > 0 {
+			se.EnclosureURL = e.Enclosures[0].URL
+			se.EnclosureType = e.Enclosures[0].MimeType
+		}
+		out = append(out, se)
+	}
+	return out
+}

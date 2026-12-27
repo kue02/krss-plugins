@@ -1,0 +1,76 @@
+{
+  "id": "miniflux",
+  "name": "Miniflux 同步",
+  "title": {
+    "$t": "title"
+  },
+  "version": "0.1.0",
+  "transport": "http",
+  "entrypoint": "./miniflux",
+  "capabilities": [
+    "settings",
+    "sync.source"
+  ],
+  "permissions": [
+    "network",
+    "sync.source"
+  ],
+  "description": "把 Miniflux 实例的订阅与条目只读同步到 Krss，并回写已读/未读与星标状态。",
+  "author": "Krss",
+  "icon": "rss",
+  "network": {
+    "hosts": [
+      "*"
+    ],
+    "requestHeaders": [
+      "x-auth-token"
+    ]
+  },
+  "settings": {
+    "version": 1,
+    "schema": {
+      "groups": [
+        {
+          "id": "miniflux.connection",
+          "title": "Miniflux 实例",
+          "description": "填写自托管 Miniflux 地址与 API Key。订阅与条目只读同步；已读/未读、星标状态会回写到该实例。",
+          "layout": "stack",
+          "fields": [
+            {
+              "type": "text",
+              "key": "serverUrl",
+              "label": "服务器地址",
+              "placeholder": "https://reader.example.org",
+              "required": true
+            },
+            {
+              "type": "text",
+              "key": "apiToken",
+              "label": "API Token",
+              "placeholder": "Settings → API Keys 生成的 Key",
+              "required": true,
+              "secret": true
+            }
+          ],
+          "actions": [
+            {
+              "id": "testConnection",
+              "label": "测试连接",
+              "style": "secondary",
+              "result": "inline"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "i18n": {
+    "zh": {
+      "title": "Miniflux 同步"
+    },
+    "en": {
+      "title": "Miniflux Sync"
+    }
+  },
+  "sdkVersion": "0.1.4"
+}

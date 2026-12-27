@@ -1,0 +1,204 @@
+package miniflux_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"testing"
+
+	"github.com/kue02/krss-plugins/plugins/miniflux/internal/miniflux"
+	"github.com/kue02/krss/sdk/plugin"
+
+	"github.com/stretchr/testify/require"
+)
+
+func decodeBody(t *testing.T, body string) map[string]any {
+	t.Helper()
+	var m map[string]any
+	require.NoError(t, json.Unmarshal([]byte(body), &m))
+	return m
+}
+
+func idsOf(t *testing.T, body string) []string {
+	t.Helper()
+	m := decodeBody(t, body)
+	raw, _ := m["entry_ids"].([]any)
+	out := make([]string, 0, len(raw))
+	for _, v := range raw {
+		out = append(out, itoa(int64(v.(float64))))
+	}
+	return out
+}
+
+// TestPush_BatchStatusAndStarred 2.3.2+：status 与 starred 各自批量，分块 ≤200。
+func TestPush_BatchStatusAndStarred(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}
+	p, calls := newHarness(t, handler)
+	changes := []plugin.SyncChange{
+		{EntryKey: "1", Action: plugin.SyncActionRead},
+		{EntryKey: "2", Action: plugin.SyncActionRead},
+		{EntryKey: "3", Action: plugin.SyncActionUnread},
+		{EntryKey: "4", Action: plugin.SyncActionStar},
+		{EntryKey: "5", Action: plugin.SyncActionUnstar},
+	}
+	res, err := p.Push(context.Background(), changes)
+	require.NoError(t, err)
+	require.Len(t, res.Accepted, 5)
+	require.Empty(t, res.Failed)
+
+	var statusCalls, starredCalls []fakeCall
+	for _, c := range *calls {
+		body := decodeBody(t, c.body)
+		if _, ok := body["status"]; ok {
+			statusCalls = append(statusCalls, c)
+		} else {
+			starredCalls = append(starredCalls, c)
+		}
+	}
+	require.Len(t, statusCalls, 2, "read/unread 各一批")
+	require.Len(t, starredCalls, 2, "star/unstar 各一批")
+
+	for _, c := range statusCalls {
+		body := decodeBody(t, c.body)
+		require.Contains(t, []string{"read", "unread"}, body["status"])
+	}
+	require.ElementsMatch(t, []string{"1", "2"}, idsOf(t, statusCalls[0].body))
+	require.Equal(t, "read", decodeBody(t, statusCalls[0].body)["status"])
+	require.Equal(t, "unread", decodeBody(t, statusCalls[1].body)["status"])
+	starBodies := map[string]string{}
+	for _, c := range starredCalls {
+		body := decodeBody(t, c.body)
+		starBodies[idsOf(t, c.body)[0]] = boolStr(body["starred"].(bool))
+	}
+	require.Equal(t, "true", starBodies["4"])
+	require.Equal(t, "false", starBodies["5"])
+}
+
+// TestPush_LegacyStarredFallback 旧版批量 starred 400 → 逐条 GET + bookmark toggle；已对齐则幂等成功。
+func TestPush_LegacyStarredFallback(t *testing.T) {
+	bookmarked := map[int64]bool{}
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/entries":
+			// 旧版不识别 starred 字段 → 400，触发逐条回退
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error_message":"unsupported field starred"}`))
+		case "/v1/entries/4": // 远端 false，目标 star → 不一致，toggle
+			w.Write([]byte(entryJSON(4, 1, "unread", "x", "https://example.org/4", "", "", "2026-12-01T10:00:00Z", false, "[]")))
+		case "/v1/entries/5": // 远端 true，目标 unstar → 不一致，toggle
+			w.Write([]byte(entryJSON(5, 1, "read", "y", "https://example.org/5", "", "", "2026-12-01T10:00:00Z", true, "[]")))
+		case "/v1/entries/6": // 远端 false，目标 unstar → 已对齐，幂等成功不 toggle
+			w.Write([]byte(entryJSON(6, 1, "unread", "z", "https://example.org/6", "", "", "2026-12-01T10:00:00Z", false, "[]")))
+		case "/v1/entries/4/bookmark":
+			bookmarked[4] = true
+			w.WriteHeader(http.StatusNoContent)
+		case "/v1/entries/5/bookmark":
+			bookmarked[5] = true
+			w.WriteHeader(http.StatusNoContent)
+		case "/v1/entries/6/bookmark":
+			t.Error("entry6 已是目标星标态，不该 toggle")
+		}
+	}
+	p, calls := newHarness(t, handler)
+	changes := []plugin.SyncChange{
+		{EntryKey: "4", Action: plugin.SyncActionStar},
+		{EntryKey: "5", Action: plugin.SyncActionUnstar},
+		{EntryKey: "6", Action: plugin.SyncActionUnstar},
+	}
+	res, err := p.Push(context.Background(), changes)
+	require.NoError(t, err)
+	require.Len(t, res.Accepted, 3)
+	require.Empty(t, res.Failed)
+	require.True(t, bookmarked[4], "entry4 远端 false、目标 star，应 toggle 一次")
+	require.True(t, bookmarked[5], "entry5 远端 true、目标 unstar，应 toggle 一次")
+	require.False(t, bookmarked[6], "entry6 已对齐，不该 toggle")
+	// 批量 starred 只试了一次（400 后记住旧版，不再重试批量）
+	batchStarred := 0
+	for _, c := range *calls {
+		if c.path == "/v1/entries" {
+			batchStarred++
+		}
+	}
+	require.Equal(t, 1, batchStarred, "旧版只试一次批量 starred")
+}
+
+// TestPush_RetryClassification 失败分类：401/403 不可重试；5xx/429 可重试；404 已删除不可重试。
+func TestPush_RetryClassification(t *testing.T) {
+	cases := []struct {
+		name       string
+		status     int
+		retryable  bool
+		wantMsg    string
+		fallback44 bool
+	}{
+		{name: "401 token 无效", status: 401, retryable: false, wantMsg: "Token 无效"},
+		{name: "403 无权", status: 403, retryable: false, wantMsg: "无权"},
+		{name: "500 可重试", status: 500, retryable: true},
+		{name: "429 可重试", status: 429, retryable: true},
+		{name: "404 已删除", status: 404, retryable: false, wantMsg: "已被远端删除", fallback44: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := func(w http.ResponseWriter, r *http.Request) {
+				if tc.fallback44 {
+					// 批量 starred 400 触发回退；逐条 GET 404 = 远端已删除
+					if r.URL.Path == "/v1/entries" {
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				w.WriteHeader(tc.status)
+			}
+			p, _ := newHarness(t, handler)
+			res, err := p.Push(context.Background(), []plugin.SyncChange{
+				{EntryKey: "4", Action: plugin.SyncActionStar},
+			})
+			require.NoError(t, err)
+			require.Len(t, res.Failed, 1)
+			require.Empty(t, res.Accepted)
+			require.Equal(t, tc.retryable, res.Failed[0].Retryable)
+			if tc.wantMsg != "" {
+				require.Contains(t, res.Failed[0].Error, tc.wantMsg)
+			}
+		})
+	}
+}
+
+// TestPush_TransportErrorRetryable 网络层错误整批可重试。
+func TestPush_TransportErrorRetryable(t *testing.T) {
+	p := miniflux.New(errDoer{}, &fakeStore{values: map[string]string{
+		"plugin.miniflux.serverUrl": "https://reader.example.org",
+		"plugin.miniflux.apiToken":  "token",
+	}})
+	res, err := p.Push(context.Background(), []plugin.SyncChange{
+		{EntryKey: "1", Action: plugin.SyncActionRead},
+	})
+	require.NoError(t, err)
+	require.Len(t, res.Failed, 1)
+	require.True(t, res.Failed[0].Retryable)
+}
+
+// TestPush_InvalidEntryKey 非法 ID / 未知动作不可重试。
+func TestPush_InvalidEntryKey(t *testing.T) {
+	p, _ := newHarness(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	res, err := p.Push(context.Background(), []plugin.SyncChange{
+		{EntryKey: "not-a-number", Action: plugin.SyncActionRead},
+		{EntryKey: "7", Action: "explode"},
+	})
+	require.NoError(t, err)
+	require.Len(t, res.Failed, 2)
+	for _, f := range res.Failed {
+		require.False(t, f.Retryable)
+	}
+}
+
+type errDoer struct{}
+
+func (errDoer) Net(context.Context, plugin.NetRequest) (plugin.NetResponse, error) {
+	return plugin.NetResponse{}, errors.New("network down")
+}

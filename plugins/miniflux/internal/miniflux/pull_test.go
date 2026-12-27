@@ -1,0 +1,212 @@
+package miniflux_test
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func entriesResponse(list ...string) string {
+	return `{"total":` + strconv.Itoa(len(list)) + `,"entries":[` + strings.Join(list, ",") + `]}`
+}
+
+func unreadEntry(id int64) string {
+	return entryJSON(id, 1, "unread", "post "+itoa(id), "https://example.org/"+itoa(id),
+		"Alice", "<p>body</p>", "2026-12-01T10:00:00Z", false, "[]")
+}
+
+// feedHandler 首轮假 Miniflux：分类 + 订阅 + 未读/星标分页。
+// starred=true 时返回空（星标阶段收尾）；未读按 offset 分页，每页 200。
+func feedHandler(w http.ResponseWriter, r *http.Request) {
+	switch r.URL.Path {
+	case "/v1/categories":
+		w.Write([]byte(`[{"id":2,"title":"News"}]`))
+	case "/v1/feeds":
+		w.Write([]byte(`[{"id":1,"feed_url":"https://example.org/feed.xml","site_url":"https://example.org/","title":"Example","category":{"id":2,"title":"News"}}]`))
+	case "/v1/entries":
+		q := r.URL.Query()
+		if q.Get("starred") == "true" {
+			w.Write([]byte(entriesResponse()))
+			return
+		}
+		offset, _ := strconv.Atoi(q.Get("offset"))
+		if offset >= 200 {
+			w.Write([]byte(entriesResponse()))
+			return
+		}
+		list := make([]string, 200)
+		for i := range list {
+			list[i] = unreadEntry(int64(i + 1))
+		}
+		w.Write([]byte(entriesResponse(list...)))
+	}
+}
+
+// TestPull_FirstRoundPagination 首轮：分类+订阅整刷（ReplaceFeeds）→ 未读分页 → 星标分页 → Done。
+func TestPull_FirstRoundPagination(t *testing.T) {
+	p, calls := newHarness(t, feedHandler)
+	ctx := context.Background()
+
+	// 第一页：ReplaceFeeds=true + 完整 Feeds + 未读第一页
+	res, err := p.Pull(ctx, "")
+	require.NoError(t, err)
+	require.True(t, res.ReplaceFeeds, "首轮第一页必须携带完整 Feeds")
+	require.Len(t, res.Feeds, 1)
+	require.Equal(t, "1", res.Feeds[0].Key)
+	require.Equal(t, "https://example.org/feed.xml", res.Feeds[0].URL)
+	require.Equal(t, "News", res.Feeds[0].Folder)
+	require.Len(t, res.Entries, 200)
+	require.False(t, res.Done)
+	require.NotEmpty(t, res.NextCursor)
+
+	// 第二页：未读第二页为空 → 切到星标阶段（不再带 Feeds）
+	res2, err := p.Pull(ctx, res.NextCursor)
+	require.NoError(t, err)
+	require.False(t, res2.ReplaceFeeds)
+	require.False(t, res2.Done)
+	require.NotEmpty(t, res2.NextCursor)
+
+	// 第三页：星标为空 → Done=true，游标落盘
+	res3, err := p.Pull(ctx, res2.NextCursor)
+	require.NoError(t, err)
+	require.True(t, res3.Done)
+	require.NotEmpty(t, res3.NextCursor)
+
+	require.Equal(t, "test-token-123", (*calls)[0].token)
+	require.Equal(t, "application/json", (*calls)[0].accept)
+}
+
+// TestPull_FirstRoundFeedsFail 订阅拉取失败必须整轮报错，绝不返回空清单。
+func TestPull_FirstRoundFeedsFail(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/feeds" {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"error_message":"boom"}`))
+			return
+		}
+		w.Write([]byte(`[]`))
+	}
+	p, _ := newHarness(t, handler)
+	_, err := p.Pull(context.Background(), "")
+	require.Error(t, err)
+}
+
+// TestPull_IncrementalChangedThenAfter 增量：changed_after 变更分页 → after 补齐新发布条目。
+func TestPull_IncrementalChangedThenAfter(t *testing.T) {
+	var changedCalls, afterCalls []fakeCall
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch r.URL.Path {
+		case "/v1/entries":
+			if q.Get("changed_after") != "" {
+				changedCalls = append(changedCalls, fakeCall{query: r.URL.RawQuery})
+				offset, _ := strconv.Atoi(q.Get("offset"))
+				if offset >= 200 {
+					w.Write([]byte(entriesResponse()))
+					return
+				}
+				list := make([]string, 200)
+				for i := range list {
+					list[i] = unreadEntry(int64(i + 1))
+				}
+				w.Write([]byte(entriesResponse(list...)))
+			} else {
+				afterCalls = append(afterCalls, fakeCall{query: r.URL.RawQuery})
+				w.Write([]byte(entriesResponse(entryJSON(99, 1, "unread", "new", "https://example.org/99", "", "", "2026-12-03T10:00:00Z", false, "[]"))))
+			}
+		}
+	}
+	p, _ := newHarness(t, handler)
+	ctx := context.Background()
+
+	raw, _ := json.Marshal(map[string]any{"v": 1, "since": 1700000000, "stage": "changed", "offset": 0})
+	cursor := base64.StdEncoding.EncodeToString(raw)
+
+	res1, err := p.Pull(ctx, cursor)
+	require.NoError(t, err)
+	require.False(t, res1.Done)
+	require.Contains(t, changedCalls[0].query, "changed_after=1700000000")
+	require.Contains(t, changedCalls[0].query, "order=changed_at")
+	require.Contains(t, changedCalls[0].query, "direction=asc")
+
+	// changed 第二页为空 → 切到 after 阶段
+	res2, err := p.Pull(ctx, res1.NextCursor)
+	require.NoError(t, err)
+	require.False(t, res2.Done)
+	require.Empty(t, afterCalls, "changed 未翻完前不走 after 补齐")
+
+	res3, err := p.Pull(ctx, res2.NextCursor)
+	require.NoError(t, err)
+	require.True(t, res3.Done)
+	require.Len(t, afterCalls, 1, "changed 分页结束后才走 after 补齐")
+	require.Contains(t, afterCalls[0].query, "after=1700000000")
+}
+
+// TestPull_EntryMapping 条目字段映射：已读/星标/ enclosure；无 URL 跳过。
+func TestPull_EntryMapping(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/categories", "/v1/feeds":
+			w.Write([]byte(`[]`))
+		default:
+			w.Write([]byte(entriesResponse(
+				entryJSON(10, 1, "read", "Read post", "https://example.org/10", "Bob", "<p>x</p>",
+					"2026-12-01T10:00:00Z", true, `[{"url":"https://example.org/a.mp3","mime_type":"audio/mpeg"}]`),
+				entryJSON(11, 1, "unread", "No URL", "", "Carol", "<p>y</p>", "2026-12-02T10:00:00Z", false, "[]"),
+			)))
+		}
+	}
+	p, _ := newHarness(t, handler)
+	res, err := p.Pull(context.Background(), "")
+	require.NoError(t, err)
+	require.Len(t, res.Entries, 1, "无 url 的条目必须跳过")
+	e := res.Entries[0]
+	require.Equal(t, "10", e.Key)
+	require.Equal(t, "1", e.FeedKey)
+	require.True(t, e.Read)
+	require.True(t, e.Starred)
+	require.Equal(t, "https://example.org/a.mp3", e.EnclosureURL)
+	require.Equal(t, "audio/mpeg", e.EnclosureType)
+	require.Equal(t, "2026-12-01T10:00:00Z", e.PublishedAt)
+}
+
+// TestPull_InvalidCursor 损坏游标报错，宿主不推进、下轮重跑。
+func TestPull_InvalidCursor(t *testing.T) {
+	p, _ := newHarness(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`[]`)) })
+	_, err := p.Pull(context.Background(), "!!!not-base64!!!")
+	require.Error(t, err)
+}
+
+// TestPull_CursorSinceWindow 完成轮 NextCursor 的 since ≈ 当前时间 - 24h。
+func TestPull_CursorSinceWindow(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/entries" {
+			w.Write([]byte(entriesResponse()))
+			return
+		}
+		w.Write([]byte(`[]`))
+	}
+	p, _ := newHarness(t, handler)
+	ctx := context.Background()
+
+	res, err := p.Pull(ctx, "")
+	require.NoError(t, err)
+	require.False(t, res.Done)
+	res2, err := p.Pull(ctx, res.NextCursor)
+	require.NoError(t, err)
+	require.True(t, res2.Done)
+
+	var cur struct {
+		Since int64 `json:"since"`
+	}
+	raw, err := base64.StdEncoding.DecodeString(res2.NextCursor)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &cur))
+	require.Greater(t, cur.Since, int64(0))
+}
