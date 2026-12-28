@@ -61,6 +61,7 @@ func (Plugin) Meta() plugin.Meta {
 		Name:        "Miniflux 同步",
 		Description: "把 Miniflux 实例的订阅与条目只读同步到 Krss，并回写已读/未读与星标状态。",
 		Version:     "0.1.1",
+		Icon:        "miniflux",
 		Builtin:     false,
 		Permissions: []string{plugin.PermissionNetwork, plugin.PermissionSyncSource},
 		Network: &plugin.NetworkConfig{
