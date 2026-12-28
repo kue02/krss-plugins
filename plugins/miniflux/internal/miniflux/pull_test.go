@@ -97,12 +97,16 @@ func TestPull_FirstRoundFeedsFail(t *testing.T) {
 	require.Error(t, err)
 }
 
-// TestPull_IncrementalChangedThenAfter 增量：changed_after 变更分页 → after 补齐新发布条目。
+// TestPull_IncrementalChangedThenAfter 增量：第一页整刷订阅对账，changed_after 变更分页 → after 补齐新发布条目。
 func TestPull_IncrementalChangedThenAfter(t *testing.T) {
 	var changedCalls, afterCalls []fakeCall
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		switch r.URL.Path {
+		case "/v1/categories":
+			w.Write([]byte(`[{"id":2,"title":"News"}]`))
+		case "/v1/feeds":
+			w.Write([]byte(`[{"id":1,"feed_url":"https://example.org/feed.xml","site_url":"https://example.org/","title":"Example","category":{"id":2,"title":"News"}}]`))
 		case "/v1/entries":
 			if q.Get("changed_after") != "" {
 				changedCalls = append(changedCalls, fakeCall{query: r.URL.RawQuery})
@@ -128,24 +132,49 @@ func TestPull_IncrementalChangedThenAfter(t *testing.T) {
 	raw, _ := json.Marshal(map[string]any{"v": 1, "since": 1700000000, "stage": "changed", "offset": 0})
 	cursor := base64.StdEncoding.EncodeToString(raw)
 
+	// 增量第一页：整刷订阅 + 第一页变更条目
 	res1, err := p.Pull(ctx, cursor)
 	require.NoError(t, err)
 	require.False(t, res1.Done)
+	require.True(t, res1.ReplaceFeeds, "增量第一页必须整刷订阅对账")
+	require.Len(t, res1.Feeds, 1)
+	require.Equal(t, "1", res1.Feeds[0].Key)
+	require.Len(t, res1.Entries, 200)
 	require.Contains(t, changedCalls[0].query, "changed_after=1700000000")
 	require.Contains(t, changedCalls[0].query, "order=changed_at")
 	require.Contains(t, changedCalls[0].query, "direction=asc")
 
-	// changed 第二页为空 → 切到 after 阶段
+	// changed 第二页为空 → 切到 after 阶段；后续分页不再带清单
 	res2, err := p.Pull(ctx, res1.NextCursor)
 	require.NoError(t, err)
 	require.False(t, res2.Done)
+	require.False(t, res2.ReplaceFeeds, "后续分页不重复带订阅清单")
+	require.Empty(t, res2.Feeds)
 	require.Empty(t, afterCalls, "changed 未翻完前不走 after 补齐")
 
 	res3, err := p.Pull(ctx, res2.NextCursor)
 	require.NoError(t, err)
 	require.True(t, res3.Done)
+	require.False(t, res3.ReplaceFeeds)
 	require.Len(t, afterCalls, 1, "changed 分页结束后才走 after 补齐")
 	require.Contains(t, afterCalls[0].query, "after=1700000000")
+}
+
+// TestPull_IncrementalFeedsFail 增量第一页订阅拉取失败必须整轮报错，绝不返回空清单。
+func TestPull_IncrementalFeedsFail(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/feeds" {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"error_message":"boom"}`))
+			return
+		}
+		w.Write([]byte(`[]`))
+	}
+	p, _ := newHarness(t, handler)
+	raw, _ := json.Marshal(map[string]any{"v": 1, "since": 1700000000, "stage": "changed", "offset": 0})
+	cursor := base64.StdEncoding.EncodeToString(raw)
+	_, err := p.Pull(context.Background(), cursor)
+	require.Error(t, err)
 }
 
 // TestPull_EntryMapping 条目字段映射：已读/星标/ enclosure；无 URL 跳过。
@@ -209,4 +238,52 @@ func TestPull_CursorSinceWindow(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(raw, &cur))
 	require.Greater(t, cur.Since, int64(0))
+}
+
+// TestPull_FirstRoundMultiPage 未读续翻多页后星标空收尾：游标逐页推进，末页 Done。
+func TestPull_FirstRoundMultiPage(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/categories":
+			w.Write([]byte(`[{"id":2,"title":"News"}]`))
+		case "/v1/feeds":
+			w.Write([]byte(`[{"id":1,"feed_url":"https://example.org/feed.xml","site_url":"https://example.org/","title":"Example","category":{"id":2,"title":"News"}}]`))
+		case "/v1/entries":
+			q := r.URL.Query()
+			if q.Get("starred") == "true" {
+				w.Write([]byte(entriesResponse()))
+				return
+			}
+			offset, _ := strconv.Atoi(q.Get("offset"))
+			if offset >= 600 {
+				w.Write([]byte(entriesResponse()))
+				return
+			}
+			list := make([]string, 200)
+			for i := range list {
+				list[i] = unreadEntry(int64(offset + i + 1))
+			}
+			w.Write([]byte(entriesResponse(list...)))
+		}
+	}
+	p, _ := newHarness(t, handler)
+	ctx := context.Background()
+
+	cursor := ""
+	nonEmpty := 0
+	calls := 0
+	for {
+		res, err := p.Pull(ctx, cursor)
+		require.NoError(t, err)
+		calls++
+		if len(res.Entries) > 0 {
+			nonEmpty++
+		}
+		if res.Done {
+			break
+		}
+		cursor = res.NextCursor
+		require.Less(t, calls, 10, "游标不应无限推进")
+	}
+	require.GreaterOrEqual(t, nonEmpty, 3, "至少三页非空续翻")
 }

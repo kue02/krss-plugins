@@ -109,10 +109,10 @@ type category struct {
 }
 
 type feed struct {
-	ID       int64      `json:"id"`
-	FeedURL  string     `json:"feed_url"`
-	SiteURL  string     `json:"site_url"`
-	Title    string     `json:"title"`
+	ID       int64     `json:"id"`
+	FeedURL  string    `json:"feed_url"`
+	SiteURL  string    `json:"site_url"`
+	Title    string    `json:"title"`
 	Category *category `json:"category"`
 }
 
@@ -137,6 +137,23 @@ type entry struct {
 type entriesResponse struct {
 	Total   int     `json:"total"`
 	Entries []entry `json:"entries"`
+}
+
+type versionInfo struct {
+	Version string `json:"version"`
+}
+
+// Version GET /v1/version：实例版本；端点不可用时返回 error，由调用方决定是否容忍。
+func (c *Client) Version(ctx context.Context) (*versionInfo, error) {
+	raw, _, err := c.do(ctx, http.MethodGet, "/v1/version", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var v versionInfo
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, fmt.Errorf("解析 Miniflux 版本信息失败: %w", err)
+	}
+	return &v, nil
 }
 
 // Me GET /v1/me：测试连接用。

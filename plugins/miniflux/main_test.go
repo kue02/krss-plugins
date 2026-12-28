@@ -26,9 +26,9 @@ func TestPluginConformance(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &m))
 
 	report := conformance.Run(context.Background(), miniflux.New(nil, nil), conformance.Options{
-		Areas:  m.Areas,
-		I18n:   m.I18n,
-		Hosts:  manifestHosts(m.Network),
+		Areas: m.Areas,
+		I18n:  m.I18n,
+		Hosts: manifestHosts(m.Network),
 	})
 	require.True(t, report.OK(), "%s", report.Error())
 }

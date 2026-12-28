@@ -87,10 +87,15 @@ func testAction(t *testing.T, p *miniflux.Plugin) plugin.Action {
 	return nil
 }
 
-// TestTestConnection_Success GET /v1/me 成功，返回账号信息。
+// TestTestConnection_Success GET /v1/me 成功，返回账号与版本信息。
 func TestTestConnection_Success(t *testing.T) {
-	handler := func(w http.ResponseWriter, _ *http.Request) {
-		w.Write([]byte(`{"username":"admin","is_admin":true,"language":"zh_CN"}`))
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/me":
+			w.Write([]byte(`{"username":"admin","is_admin":true,"language":"zh_CN"}`))
+		case "/v1/version":
+			w.Write([]byte(`{"version":"2.3.2"}`))
+		}
 	}
 	p, _ := newHarness(t, handler)
 	action := testAction(t, p)
@@ -101,6 +106,23 @@ func TestTestConnection_Success(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, plugin.ResultKindInline, res.Kind)
 	require.Contains(t, res.Message, "admin")
+	require.Contains(t, res.Message, "2.3.2")
+}
+
+// TestTestConnection_VersionOptional 版本端点不可用时不阻断连通性判定，只回账号名。
+func TestTestConnection_VersionOptional(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/me" {
+			w.Write([]byte(`{"username":"admin"}`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}
+	p, _ := newHarness(t, handler)
+	res, err := testAction(t, p).(plugin.Invoker).Invoke(context.Background(), plugin.InvokeRequest{})
+	require.NoError(t, err)
+	require.Contains(t, res.Message, "admin")
+	require.NotContains(t, res.Message, "版本")
 }
 
 // TestTestConnection_Unauthorized 401 报「API Token 无效」。
@@ -114,6 +136,19 @@ func TestTestConnection_Unauthorized(t *testing.T) {
 	_, err := action.(plugin.Invoker).Invoke(context.Background(), plugin.InvokeRequest{})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "API Token 无效")
+}
+
+// TestTestConnection_Forbidden 403 同样明确报错（不冒充 token 无效）。
+func TestTestConnection_Forbidden(t *testing.T) {
+	handler := func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"error_message":"access forbidden"}`))
+	}
+	p, _ := newHarness(t, handler)
+	action := testAction(t, p)
+	_, err := action.(plugin.Invoker).Invoke(context.Background(), plugin.InvokeRequest{})
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "API Token 无效")
 }
 
 // TestTestConnection_MissingSettings 缺配置明确报错，不发请求。

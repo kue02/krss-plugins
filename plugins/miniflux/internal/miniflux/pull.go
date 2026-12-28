@@ -37,17 +37,9 @@ func (p *Plugin) pullFirstRound(ctx context.Context, cur pullCursor) (*plugin.Sy
 
 	switch cur.Stage {
 	case "", stageInit:
-		cats, err := client.Categories(ctx)
+		feedList, err := fetchFeedList(ctx, client)
 		if err != nil {
 			return nil, err
-		}
-		feeds, err := client.Feeds(ctx)
-		if err != nil {
-			return nil, err
-		}
-		catMap := make(map[int64]string, len(cats))
-		for _, cat := range cats {
-			catMap[cat.ID] = cat.Title
 		}
 		resp, err := client.Entries(ctx, unreadQuery(0))
 		if err != nil {
@@ -62,7 +54,7 @@ func (p *Plugin) pullFirstRound(ctx context.Context, cur pullCursor) (*plugin.Sy
 			NextCursor:   encodeCursor(next),
 			Done:         false,
 			ReplaceFeeds: true,
-			Feeds:        mapFeeds(feeds, catMap),
+			Feeds:        feedList,
 			Entries:      mapEntries(resp.Entries),
 		}, nil
 
@@ -114,6 +106,15 @@ func (p *Plugin) pullIncremental(ctx context.Context, cur pullCursor) (*plugin.S
 
 	switch cur.Stage {
 	case stageChange:
+		// 增量轮第一页（offset=0）同样整刷订阅+分类，与远端对账改名/删除/换分组；
+		// 后续分页与 after 阶段不再重复带清单。
+		var feedList []plugin.SyncFeed
+		if cur.Offset == 0 {
+			feedList, err = fetchFeedList(ctx, client)
+			if err != nil {
+				return nil, err
+			}
+		}
 		resp, err := client.Entries(ctx, changedQuery(cur.Since, cur.Offset))
 		if err != nil {
 			return nil, err
@@ -123,11 +124,16 @@ func (p *Plugin) pullIncremental(ctx context.Context, cur pullCursor) (*plugin.S
 			next.Stage = stageChange
 			next.Offset = cur.Offset + pageLimit
 		}
-		return &plugin.SyncPullResult{
+		res := &plugin.SyncPullResult{
 			NextCursor: encodeCursor(next),
 			Done:       false,
 			Entries:    mapEntries(resp.Entries),
-		}, nil
+		}
+		if cur.Offset == 0 {
+			res.ReplaceFeeds = true
+			res.Feeds = feedList
+		}
+		return res, nil
 
 	case stageAfter:
 		resp, err := client.Entries(ctx, afterQuery(cur.Since, cur.Offset))
@@ -150,6 +156,23 @@ func (p *Plugin) pullIncremental(ctx context.Context, cur pullCursor) (*plugin.S
 	}
 
 	return nil, nil
+}
+
+// fetchFeedList 拉分类+订阅并映射成完整清单；任一步失败即报错，绝不返回空清单让宿主误删远端订阅。
+func fetchFeedList(ctx context.Context, client *Client) ([]plugin.SyncFeed, error) {
+	cats, err := client.Categories(ctx)
+	if err != nil {
+		return nil, err
+	}
+	feeds, err := client.Feeds(ctx)
+	if err != nil {
+		return nil, err
+	}
+	catMap := make(map[int64]string, len(cats))
+	for _, cat := range cats {
+		catMap[cat.ID] = cat.Title
+	}
+	return mapFeeds(feeds, catMap), nil
 }
 
 // ---- 查询与映射 ----
@@ -201,12 +224,12 @@ func mapFeeds(feeds []feed, cats map[int64]string) []plugin.SyncFeed {
 			}
 		}
 		out = append(out, plugin.SyncFeed{
-			Key:      strconv.FormatInt(f.ID, 10),
-			URL:      f.FeedURL,
-			SiteURL:  f.SiteURL,
-			Title:    f.Title,
-			Folder:   folder,
-			IconURL:  "",
+			Key:     strconv.FormatInt(f.ID, 10),
+			URL:     f.FeedURL,
+			SiteURL: f.SiteURL,
+			Title:   f.Title,
+			Folder:  folder,
+			IconURL: "",
 		})
 	}
 	return out

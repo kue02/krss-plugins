@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"testing"
 
@@ -201,4 +202,88 @@ type errDoer struct{}
 
 func (errDoer) Net(context.Context, plugin.NetRequest) (plugin.NetResponse, error) {
 	return plugin.NetResponse{}, errors.New("network down")
+}
+
+// TestPush_LegacyStarredFallback422 旧版批量 starred 返回 422 同样触发逐条回退（不只 400）。
+func TestPush_LegacyStarredFallback422(t *testing.T) {
+	bookmarked := map[int64]bool{}
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/entries":
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = w.Write([]byte(`{"error_message":"unsupported field starred"}`))
+		case "/v1/entries/7": // 远端 false，目标 star → 不一致，toggle
+			w.Write([]byte(entryJSON(7, 1, "unread", "x", "https://example.org/7", "", "", "2026-12-01T10:00:00Z", false, "[]")))
+		case "/v1/entries/7/bookmark":
+			bookmarked[7] = true
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}
+	p, _ := newHarness(t, handler)
+	res, err := p.Push(context.Background(), []plugin.SyncChange{
+		{EntryKey: "7", Action: plugin.SyncActionStar},
+	})
+	require.NoError(t, err)
+	require.Len(t, res.Accepted, 1)
+	require.Empty(t, res.Failed)
+	require.True(t, bookmarked[7], "422 后应逐条 toggle")
+}
+
+// TestPush_StatusChunkOver200 单组 >200 条目按 200 分两块提交。
+func TestPush_StatusChunkOver200(t *testing.T) {
+	handler := func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}
+	p, calls := newHarness(t, handler)
+	changes := make([]plugin.SyncChange, 201)
+	for i := range changes {
+		changes[i] = plugin.SyncChange{EntryKey: itoa(int64(i + 1)), Action: plugin.SyncActionRead}
+	}
+	res, err := p.Push(context.Background(), changes)
+	require.NoError(t, err)
+	require.Len(t, res.Accepted, 201)
+	require.Empty(t, res.Failed)
+
+	var statusCalls []fakeCall
+	for _, c := range *calls {
+		if _, ok := decodeBody(t, c.body)["status"]; ok {
+			statusCalls = append(statusCalls, c)
+		}
+	}
+	require.Len(t, statusCalls, 2, "201 条应拆两块")
+	require.Len(t, idsOf(t, statusCalls[0].body), 200)
+	require.Len(t, idsOf(t, statusCalls[1].body), 1)
+}
+
+// TestPush_AcceptedAndFailedCoexist 同一 Push 内部分成功、部分失败，按条目归类不吞失败。
+func TestPush_AcceptedAndFailedCoexist(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		body := decodeBody(t, readBody(r))
+		if body["status"] == "read" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"error_message":"upstream boom"}`))
+	}
+	p, _ := newHarness(t, handler)
+	res, err := p.Push(context.Background(), []plugin.SyncChange{
+		{EntryKey: "1", Action: plugin.SyncActionRead},
+		{EntryKey: "2", Action: plugin.SyncActionUnread},
+	})
+	require.NoError(t, err)
+	require.Len(t, res.Accepted, 1)
+	require.Len(t, res.Failed, 1)
+	require.Equal(t, "1", res.Accepted[0].EntryKey)
+	require.Equal(t, "2", res.Failed[0].EntryKey)
+	require.True(t, res.Failed[0].Retryable, "5xx 应可重试")
+}
+
+func readBody(r *http.Request) string {
+	if r.Body == nil {
+		return ""
+	}
+	defer r.Body.Close()
+	body, _ := io.ReadAll(r.Body)
+	return string(body)
 }

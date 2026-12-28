@@ -10,8 +10,8 @@ import (
 
 // 游标阶段：首轮先拉未读再拉星标；增量先按 changed_at 变更再按发布时间补齐新条目。
 const (
-	stageInit   = "init"   // 首轮首个调用：拉分类+订阅 + 第一页未读
-	stageUnread = "unread" // 首轮：未读分页中
+	stageInit   = "init"    // 首轮首个调用：拉分类+订阅 + 第一页未读
+	stageUnread = "unread"  // 首轮：未读分页中
 	stageStar   = "starred" // 首轮：星标分页中
 	stageChange = "changed" // 增量：changed_after 分页中
 	stageAfter  = "after"   // 增量：after 补齐新发布条目

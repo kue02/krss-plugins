@@ -30,7 +30,7 @@ func New(doer netClient, store plugin.SettingsStore) *Plugin {
 
 // Plugin Miniflux 同步源插件。
 type Plugin struct {
-	doer netClient
+	doer  netClient
 	store plugin.SettingsStore
 
 	// noBatchStarred 记住该服务器不支持批量 starred（<2.3.2），避免每次回写都先试一次批量再回退。
@@ -80,7 +80,7 @@ func (p *Plugin) Actions() []plugin.Action {
 	return []plugin.Action{testConnectionAction{p: p}}
 }
 
-func (Plugin) SettingsSections() []plugin.SettingsSection  { return nil }
+func (Plugin) SettingsSections() []plugin.SettingsSection { return nil }
 func (Plugin) EntryProcessors() []plugin.EntryProcessor   { return nil }
 func (Plugin) FetchClassifiers() []plugin.FetchClassifier { return nil }
 
@@ -169,9 +169,14 @@ func (a testConnectionAction) Invoke(ctx context.Context, _ plugin.InvokeRequest
 		}
 		return plugin.InvokeResult{}, err
 	}
+	message := fmt.Sprintf("已连接：%s", me.Username)
+	// 版本端点缺失/报错时不阻断连通性判定，只回账号名。
+	if ver, verErr := client.Version(ctx); verErr == nil && strings.TrimSpace(ver.Version) != "" {
+		message += "（版本 " + ver.Version + "）"
+	}
 	return plugin.InvokeResult{
 		Kind:    plugin.ResultKindInline,
-		Message: fmt.Sprintf("已连接：%s", me.Username),
+		Message: message,
 		Level:   "success",
 	}, nil
 }

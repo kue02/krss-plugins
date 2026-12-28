@@ -29,7 +29,7 @@ func (p *Plugin) Push(ctx context.Context, changes []plugin.SyncChange) (*plugin
 			res.Failed = append(res.Failed, plugin.SyncPushFailure{
 				EntryKey: ch.EntryKey, Action: ch.Action,
 				Error:     "条目 ID 非法：" + ch.EntryKey,
-				Retryable:  false,
+				Retryable: false,
 			})
 			continue
 		}
@@ -165,9 +165,9 @@ func asAPIError(err error) (*APIError, bool) {
 
 func failureFor(id int64, action, msg string, retryable bool) plugin.SyncPushFailure {
 	return plugin.SyncPushFailure{
-		EntryKey: strconv.FormatInt(id, 10),
-		Action:   action,
-		Error:    msg,
+		EntryKey:  strconv.FormatInt(id, 10),
+		Action:    action,
+		Error:     msg,
 		Retryable: retryable,
 	}
 }
