@@ -257,3 +257,12 @@ func TestZhihuCookieClear(t *testing.T) {
 	require.Equal(t, "toast", res.Kind)
 	require.Equal(t, "已清除", res.Message)
 }
+
+func TestZhihuVerifyPathValidation(t *testing.T) {
+	// 查询串里的编码斜杠（captcha sessionId 常带 %2F）允许；路径里的编码斜杠/点仍拒绝。
+	require.True(t, validZhihuVerifyPath("/api/v1/captcha/js?sessionId=abc%2Fdef&x=1"))
+	require.True(t, zhihuVerifyPathAllowed("/api/v1/captcha/js?sessionId=abc%2Fdef"))
+	require.False(t, validZhihuVerifyPath("/api/%2fbad"))
+	require.False(t, validZhihuVerifyPath("/api/%2ebad"))
+	require.False(t, validZhihuVerifyPath("/api/v1/captcha/../secret"))
+}

@@ -85,11 +85,16 @@ func validZhihuVerifyPath(pathAndQuery string) bool {
 	if pathAndQuery == "" || !strings.HasPrefix(pathAndQuery, "/") || strings.HasPrefix(pathAndQuery, "//") {
 		return false
 	}
-	if strings.Contains(pathAndQuery, "..") || strings.Contains(pathAndQuery, "\\") {
+	path := pathAndQuery
+	if i := strings.IndexByte(path, '?'); i >= 0 {
+		path = path[:i]
+	}
+	if strings.Contains(path, "..") || strings.Contains(path, "\\") {
 		return false
 	}
-	lower := strings.ToLower(pathAndQuery)
-	if strings.Contains(lower, "%2e") || strings.Contains(lower, "%2f") || strings.Contains(lower, "%5c") {
+	// 编码点/斜杠只限制在路径部分；查询串里常有 sessionId 等带 %2F 的合法参数。
+	lowerPath := strings.ToLower(path)
+	if strings.Contains(lowerPath, "%2e") || strings.Contains(lowerPath, "%2f") || strings.Contains(lowerPath, "%5c") {
 		return false
 	}
 	for _, r := range pathAndQuery {
