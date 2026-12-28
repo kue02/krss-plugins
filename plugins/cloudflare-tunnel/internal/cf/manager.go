@@ -30,6 +30,9 @@ type Manager struct {
 	status plugin.RemoteAccessStatus
 	cfg    Config
 	hasCfg bool
+	// lastErrKind 最近一条日志行归类出的错误类别（如 429 限流）：cloudflared 退出时
+	// RunContext 返回的是底层 JSON/网络错误，onRunnerExit 优先用它给出人话中文文案。
+	lastErrKind string
 
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -140,6 +143,8 @@ func (m *Manager) onRunnerExit(cfg Config, runErr error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.hasCfg = false
+	lastKind := m.lastErrKind
+	m.lastErrKind = ""
 
 	switch {
 	case runErr == nil || errors.Is(runErr, context.Canceled):
@@ -149,7 +154,11 @@ func (m *Manager) onRunnerExit(cfg Config, runErr error) {
 			Message: "隧道已停止。",
 		}
 	default:
-		if kind := classifyLine(runErr.Error()); kind != "" {
+		kind := lastKind
+		if kind == "" {
+			kind = classifyLine(runErr.Error())
+		}
+		if kind != "" {
 			m.status = plugin.RemoteAccessStatus{State: plugin.RemoteAccessStateError, Message: errorMessage(kind)}
 		} else {
 			m.status = plugin.RemoteAccessStatus{
@@ -180,6 +189,7 @@ func (m *Manager) handleLine(line string) {
 	case ev.Registered && m.cfg.Mode == ModeToken:
 		m.markRunningLocked()
 	case ev.ErrorKind != "":
+		m.lastErrKind = ev.ErrorKind
 		m.status = plugin.RemoteAccessStatus{
 			State:   plugin.RemoteAccessStateError,
 			Message: errorMessage(ev.ErrorKind),
