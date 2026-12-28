@@ -1,0 +1,71 @@
+{
+  "id": "deepl",
+  "name": "DeepL 翻译",
+  "version": "0.0.1",
+  "transport": "http",
+  "entrypoint": "./deepl",
+  "capabilities": [
+    "settings"
+  ],
+  "permissions": [
+    "translate.text"
+  ],
+  "description": "用 DeepL API 作为 Krss 的翻译通道（支持 Free / Pro 套餐）",
+  "author": "Krss",
+  "icon": "languages",
+  "network": {
+    "hosts": [
+      "api-free.deepl.com",
+      "api.deepl.com"
+    ]
+  },
+  "settings": {
+    "version": 1,
+    "schema": {
+      "groups": [
+        {
+          "id": "deepl.account",
+          "title": "DeepL API",
+          "description": "填写 DeepL 官方 API Key；Free 与 Pro 套餐的接口域名不同。",
+          "layout": "stack",
+          "fields": [
+            {
+              "type": "password",
+              "key": "api_key",
+              "label": "API Key",
+              "placeholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx",
+              "required": true,
+              "secret": true
+            },
+            {
+              "type": "select",
+              "key": "plan",
+              "label": "套餐",
+              "default": "free",
+              "options": [
+                {
+                  "value": "free",
+                  "label": "Free（api-free.deepl.com）"
+                },
+                {
+                  "value": "pro",
+                  "label": "Pro（api.deepl.com）"
+                }
+              ]
+            }
+          ],
+          "actions": [
+            {
+              "id": "translate.test",
+              "label": "测试翻译",
+              "style": "secondary",
+              "result": "inline"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "sdkVersion": "0.1.6",
+  "minHostVersion": "1.4.8"
+}
