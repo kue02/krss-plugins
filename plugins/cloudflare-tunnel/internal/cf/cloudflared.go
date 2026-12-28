@@ -38,6 +38,11 @@ func (cloudflaredRunner) Run(ctx context.Context, cfg Config, sink LogSink) erro
 		Version:  cloudflaredVersion,
 		Flags:    tunnel.Flags(),
 		Commands: tunnel.Commands(),
+		// 关键：cloudflared 的命令包装会把运行错误转成 cli.ExitCoder，urfave/cli 默认的
+		// ExitErrHandler 直接 os.Exit —— 嵌进插件进程后，quick tunnel 失败（如 Cloudflare
+		// 429 限流）会把整个插件进程带走，宿主只能反复重启插件，永远看不到 error 状态。
+		// 这里改成 no-op，让 RunContext 把错误交回 Manager 归类成 error 状态并由轮询重试。
+		ExitErrHandler: func(*cli.Context, error) {},
 	}
 
 	args := buildArgs(cfg)
