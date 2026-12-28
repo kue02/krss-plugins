@@ -39,9 +39,9 @@ func (cloudflaredRunner) Run(ctx context.Context, cfg Config, sink LogSink) erro
 		Flags:    tunnel.Flags(),
 		Commands: tunnel.Commands(),
 		// 关键：cloudflared 的命令包装会把运行错误转成 cli.ExitCoder，urfave/cli 默认的
-		// ExitErrHandler 直接 os.Exit —— 嵌进插件进程后，quick tunnel 失败（如 Cloudflare
-		// 429 限流）会把整个插件进程带走，宿主只能反复重启插件，永远看不到 error 状态。
-		// 这里改成 no-op，让 RunContext 把错误交回 Manager 归类成 error 状态并由轮询重试。
+		// ExitErrHandler 直接 os.Exit —— 嵌进插件进程后，quick tunnel 失败（如出口 IP 被
+		// Cloudflare 限流 429 / 1015）会把整个插件进程带走，宿主只能反复重启插件，永远看不到
+		// error 状态。这里改成 no-op，让 RunContext 把错误交回 Manager 归类成 error 状态并退避重试。
 		ExitErrHandler: func(*cli.Context, error) {},
 	}
 
@@ -76,12 +76,15 @@ func (cloudflaredRunner) Run(ctx context.Context, cfg Config, sink LogSink) erro
 }
 
 // buildArgs 拼命令行参数。origin 取宿主注入的 KRSS_PLUGIN_API（形如 http://127.0.0.1:8090）。
+//
+// 参数对齐官方 cloudflared 与 dsh-bridge：不显式传 --protocol，quick tunnel 由 cloudflared
+// quick_tunnel.go 在未显式设置协议时自行选择；也不加 --metrics / 自定义 UA / 代理参数。
+// 拿地址的那次 POST（https://api.trycloudflare.com/tunnel）只带官方默认请求头，
+// 协议与指标参数都不参与该请求。
 func buildArgs(cfg Config) []string {
 	common := []string{
 		"cloudflared", "tunnel",
 		"--no-autoupdate",
-		"--protocol", "http2",
-		"--metrics", "127.0.0.1:0", // 端口 0 = 随机空闲端口，避免固定端口冲突
 	}
 	if cfg.Mode == ModeToken {
 		return append(common, "run", "--token", cfg.Token)

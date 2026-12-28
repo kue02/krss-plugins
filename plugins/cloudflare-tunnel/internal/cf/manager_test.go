@@ -390,6 +390,66 @@ func TestManager_FailedExitBacksOff(t *testing.T) {
 	require.Equal(t, plugin.RemoteAccessStateError, st.State)
 }
 
+// TestManager_RateBackoffLongerThanNormal：限流（429 / error code 1015）首轮退避显著长于
+// 普通网络错误；两类故障各自走自己的指数退避与上限。
+func TestManager_RateBackoffLongerThanNormal(t *testing.T) {
+	logBuf := &strings.Builder{}
+	mgr := NewManager(Options{
+		Runner:        &fakeRunner{},
+		PollInterval:  time.Second,
+		RetryBase:     100 * time.Millisecond,
+		RetryMax:      500 * time.Millisecond,
+		RateRetryBase: 2 * time.Minute,
+		RateRetryMax:  20 * time.Minute,
+		Logger:        func(format string, args ...any) { logBuf.WriteString(fmt.Sprintf(format, args...)) },
+	})
+
+	// 普通网络错误：首轮退避 = RetryBase ≈ 100ms。
+	mgr.onRunnerExit(Config{Mode: ModeQuick}, fmt.Errorf("dial tcp 192.0.2.1:443: connection refused"))
+	mgr.mu.Lock()
+	normalBackoff := time.Until(mgr.retryAt)
+	mgr.mu.Unlock()
+	require.Less(t, normalBackoff, 500*time.Millisecond)
+
+	// 限流错误：首轮退避 = RateRetryBase ≈ 2min，明显大于普通故障。
+	mgr.mu.Lock()
+	mgr.failCount = 0
+	mgr.mu.Unlock()
+	mgr.onRunnerExit(Config{Mode: ModeQuick}, fmt.Errorf("error code: 1015"))
+	mgr.mu.Lock()
+	rateBackoff := time.Until(mgr.retryAt)
+	mgr.mu.Unlock()
+	require.GreaterOrEqual(t, rateBackoff, 2*time.Minute-500*time.Millisecond)
+	require.Greater(t, rateBackoff, normalBackoff)
+}
+
+// TestManager_ConfigChangeResetsBackoff：故障进入退避窗口后，变更配置（用户重新保存）
+// 应立即清掉退避并重连，而不是等到退避窗口结束。
+func TestManager_ConfigChangeResetsBackoff(t *testing.T) {
+	store := newStore(map[string]string{"plugin.cloudflare-tunnel.mode": "quick"})
+	runner := &countingFailRunner{}
+	logBuf := &strings.Builder{}
+	mgr := NewManager(Options{
+		Runner:       runner,
+		PollInterval: 10 * time.Millisecond,
+		RetryBase:    500 * time.Millisecond, // 长退避窗口，未重置时 300ms 内不会第二次尝试
+		RetryMax:     time.Second,
+		Logger:       func(format string, args ...any) { logBuf.WriteString(fmt.Sprintf(format, args...)) },
+	})
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go mgr.Run(ctx)
+
+	require.Eventually(t, func() bool { return runner.count() >= 1 }, time.Second, 10*time.Millisecond)
+
+	// 仍在退避窗口内：改配置（quick → token）应立即触发第二次尝试。
+	_ = store.Set(ctx, "plugin.cloudflare-tunnel.mode", "token")
+	_ = store.Set(ctx, "plugin.cloudflare-tunnel.token", "t-abc-secret")
+	require.Eventually(t, func() bool { return runner.count() >= 2 }, 300*time.Millisecond, 10*time.Millisecond)
+}
+
 type countingFailRunner struct {
 	mu   sync.Mutex
 	n    int

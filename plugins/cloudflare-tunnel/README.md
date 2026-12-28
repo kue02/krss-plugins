@@ -13,7 +13,7 @@ Krss 官方外部插件：通过 **Cloudflare Tunnel** 把本机 Krss 开放到�
 
 1. 插件设置里「隧道模式」选 **临时隧道（trycloudflare.com）**，保存。
 2. 状态变为「运行中」后，卡片上会给出临时地址；该地址可能需要片刻才能访问。
-3. 注意：临时隧道没有可用性承诺，受 Cloudflare 风控影响较大，可能遇到 429 限流；重启插件后地址会变。
+3. 注意：临时隧道本身可用；若遇到 **HTTP 429 / error code 1015**，表示当前出口 IP 触发了 Cloudflare 对 trycloudflare 分配接口的按 IP 限流（不是临时隧道功能限制，也与本插件请求头 / UA 无关）。短时间内反复重试可能延长限流窗口，可等限流窗口过去、换出口网络，或改用命名隧道（Token）；重启插件后地址会变。
 
 ### 二、自有域名（命名隧道 Token）
 
@@ -42,7 +42,8 @@ Krss 官方外部插件：通过 **Cloudflare Tunnel** 把本机 Krss 开放到�
 
 - 嵌入版本：`github.com/cloudflare/cloudflared v0.0.0-20260306125340-d2a87e9b9345`（cloudflared tag `2026.3.0`）。
 - SDK 依赖：`github.com/kue02/krss/sdk` 对应版本 tag 尚未发布。本地开发靠 worktree 根目录 `go.work` 指向本机 SDK 源码（`go.work` 已被 gitignore，不提交）；独立构建 / CI 需先发对应 SDK tag（集成树对齐 `sdk/v0.1.6`）后才能解析，在此之前不能脱离 workspace 单独构建。
-- 命令行等价于：
-  - 临时隧道：`cloudflared tunnel --no-autoupdate --protocol http2 --metrics 127.0.0.1:0 --url <KRSS_PLUGIN_API>`
-  - 命名隧道：`cloudflared tunnel --no-autoupdate --protocol http2 --metrics 127.0.0.1:0 run --token <token>`
+- 命令行等价于（对齐官方 cloudflared / dsh-bridge，不显式指定协议与 metrics）：
+  - 临时隧道：`cloudflared tunnel --no-autoupdate --url <KRSS_PLUGIN_API>`
+  - 命名隧道：`cloudflared tunnel --no-autoupdate run --token <token>`
+- 关于 429 / error code 1015：这是 Cloudflare 边缘对**当前出口 IP** 在 trycloudflare 分配接口上的按 IP 限流（1015 = You are being rate limited）。实测同一出口用 `cloudflared/2026.3.0`、Chrome、`curl` 三种 UA 直连 `POST https://api.trycloudflare.com/tunnel` 均返回 429，而同域 `cloudflare.com` 正常，说明与请求头 / UA / 内嵌实现无关；短时间反复探测会续上限流窗口，插件对限流错误使用 2min→20min 的长退避，普通网络错误保持 5s→60s。
 - 状态枚举：`unconfigured / starting / running / error / stopped`；错误信息给中文人话提示，不回传英文堆栈。

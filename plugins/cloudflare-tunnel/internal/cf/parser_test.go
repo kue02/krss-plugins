@@ -26,6 +26,9 @@ func TestParseLine_ErrorKind(t *testing.T) {
 		kind string
 	}{
 		{"error: 429 Too Many Requests", errKindRate},
+		{`status_code="429 Too Many Requests"`, errKindRate},
+		{"ERR Error unmarshaling QuickTunnel response: error code: 1015", errKindRate},
+		{"error code: 1015", errKindRate},
 		{"failed to register: 403 Forbidden", errKindToken},
 		{"unauthorized: invalid tunnel token", errKindToken},
 		{"dial tcp 192.0.2.1:443: connection refused", errKindNetwork},
@@ -35,6 +38,7 @@ func TestParseLine_ErrorKind(t *testing.T) {
 		{"error code: 4032 bad gateway", ""},
 		{"request 14290 processed", ""},
 		{"listening on port 4030", ""},
+		{"queue id 10157 retained", ""},
 	}
 	for _, tc := range cases {
 		ev := parseLine(tc.line)
