@@ -549,6 +549,21 @@ func TestPublicWebDisabledExpiredRevokedAndMissing(t *testing.T) {
 	require.True(t, found.TargetMissing)
 	require.Equal(t, "已删除的文件夹", found.TargetName)
 
+	// 宿主短暂不可用：单个目标名解析失败只降级为 targetMissing，不拖垮整列 listLinks（旧 toSummary 口径）。
+	host.foldersErr = &sdk.HostError{Op: "host/folders", Status: http.StatusServiceUnavailable, Reason: "temporarily unavailable"}
+	listPayload.Links = nil
+	decodePayload(t, invokeAction(t, p, "listLinks", plugin.InvokeRequest{}), &listPayload)
+	found = nil
+	for i := range listPayload.Links {
+		if listPayload.Links[i].Token == folder.Token {
+			found = &listPayload.Links[i]
+		}
+	}
+	require.NotNil(t, found)
+	require.True(t, found.TargetMissing)
+	require.Empty(t, found.TargetName)
+	host.foldersErr = nil
+
 	// store 里的非法 JSON 记录不会让公开端点 500，listLinks 也会跳过。
 	values, _ := store.List(context.Background(), collectionLinks, "")
 	for token := range values {

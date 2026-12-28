@@ -155,7 +155,6 @@
 
   var state = {
     locale: "zh",
-    baseUrl: "",
     permissions: [],
     initialized: false,
     loading: false,
@@ -878,7 +877,6 @@
         var next = String(payload.locale || "zh").toLowerCase().indexOf("en") === 0 ? "en" : "zh";
         var localeChanged = next !== state.locale;
         state.locale = next;
-        state.baseUrl = typeof payload.baseUrl === "string" ? payload.baseUrl : "";
         state.permissions = Array.isArray(payload.permissions) ? payload.permissions : [];
         if (!state.initialized) {
           state.initialized = true;

@@ -181,7 +181,10 @@ func (p *Plugin) viewOf(ctx context.Context, link Link, baseURL string) (LinkVie
 	view.Expired = linkExpired(link, p.nowTime())
 	name, missing, err := p.resolveTargetName(ctx, link)
 	if err != nil {
-		return view, err
+		// 与旧宿主 toSummary 口径一致：单个目标名解析失败时降级为「目标缺失」，
+		// 不中断整列链接展示（宿主短暂不可用时面板仍可看、可撤销）。
+		missing = true
+		name = ""
 	}
 	view.TargetName = name
 	view.TargetMissing = missing
