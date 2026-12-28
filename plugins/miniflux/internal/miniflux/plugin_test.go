@@ -162,13 +162,13 @@ func TestTestConnection_MissingSettings(t *testing.T) {
 }
 
 // TestPlugin_MetaAndManifestNameAndVersion 插件改名 Miniflux适配 / Miniflux Adapter；
-// 0.3.0 移除插件侧转换贡献/动作（宿主原生接管，按 SemVer 0.x 行为/接口移除升 minor）。
+// 0.4.0 补全 Miniflux 2.3 七项规则字段（新增 3 项，SemVer minor）。
 func TestPlugin_MetaAndManifestNameAndVersion(t *testing.T) {
 	p, _ := newHarness(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{}`)) })
 	meta := p.Meta()
 	require.Equal(t, "miniflux", meta.ID)
 	require.Equal(t, "Miniflux适配", meta.Name)
-	require.Equal(t, "0.3.0", meta.Version)
+	require.Equal(t, "0.4.0", meta.Version)
 
 	raw, err := os.ReadFile("../../plugin.json")
 	require.NoError(t, err)
@@ -185,14 +185,41 @@ func TestPlugin_MetaAndManifestNameAndVersion(t *testing.T) {
 			Surface string `json:"surface"`
 			Action  string `json:"action"`
 		} `json:"contributions"`
+		Sync struct {
+			FeedFields []struct {
+				ID       string   `json:"id"`
+				Label    string   `json:"label"`
+				Type     string   `json:"type"`
+				Help     string   `json:"help"`
+				Contexts []string `json:"contexts"`
+			} `json:"feedFields"`
+		} `json:"sync"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &manifest))
 	require.Equal(t, "miniflux", manifest.ID, "插件 id 不变，设置/授权/映射不丢")
 	require.Equal(t, "Miniflux适配", manifest.Name)
-	require.Equal(t, "0.3.0", manifest.Version)
+	require.Equal(t, "0.4.0", manifest.Version)
 	require.Equal(t, "Miniflux适配", manifest.I18n["zh"]["title"])
 	require.Equal(t, "Miniflux Adapter", manifest.I18n["en"]["title"])
 	require.Empty(t, manifest.Contributions, "转换入口已收敛为宿主原生，插件不得再声明 feed.contextmenu 贡献")
+
+	wantIDs := []string{
+		"scraper_rules", "blocklist_rules", "keeplist_rules", "rewrite_rules",
+		"block_filter_entry_rules", "keep_filter_entry_rules", "urlrewrite_rules",
+	}
+	wantLabels := []string{
+		"采集规则", "正则屏蔽规则", "正则保留规则", "内容重写规则",
+		"条目屏蔽规则（表达式）", "条目保留规则（表达式）", "URL 重写规则",
+	}
+	require.Len(t, manifest.Sync.FeedFields, len(wantIDs))
+	for i, field := range manifest.Sync.FeedFields {
+		require.Equal(t, wantIDs[i], field.ID, "feedFields 顺序与 id 必须和代码一致")
+		require.Equal(t, wantLabels[i], field.Label)
+		require.Equal(t, "textarea", field.Type)
+		require.Equal(t, []string{"edit"}, field.Contexts)
+		require.Contains(t, field.Help, field.ID)
+		require.Contains(t, field.Help, "原样提交、不在 Krss 执行")
+	}
 }
 
 // TestPlugin_NoConversionActionOrContribution 插件只保留 testConnection；

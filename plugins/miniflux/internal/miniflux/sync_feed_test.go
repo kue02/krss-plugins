@@ -30,21 +30,50 @@ func dispatchSync(t *testing.T, p *miniflux.Plugin, req plugin.SyncRequest) plug
 	return out
 }
 
-// ruleFeedJSON 拼一条 Miniflux 订阅 JSON（含四项规则）。
-func ruleFeedJSON(id int64, category string, scraper, keeplist, blocklist, rewrite string) string {
+type ruleValues struct {
+	ScraperRules          string
+	BlocklistRules        string
+	KeeplistRules         string
+	RewriteRules          string
+	BlockFilterEntryRules string
+	KeepFilterEntryRules  string
+	URLRewriteRules       string
+}
+
+var ruleFieldIDs = []string{
+	"scraper_rules", "blocklist_rules", "keeplist_rules", "rewrite_rules",
+	"block_filter_entry_rules", "keep_filter_entry_rules", "urlrewrite_rules",
+}
+
+func (r ruleValues) fields() map[string]string {
+	return map[string]string{
+		"scraper_rules":            r.ScraperRules,
+		"blocklist_rules":          r.BlocklistRules,
+		"keeplist_rules":           r.KeeplistRules,
+		"rewrite_rules":            r.RewriteRules,
+		"block_filter_entry_rules": r.BlockFilterEntryRules,
+		"keep_filter_entry_rules":  r.KeepFilterEntryRules,
+		"urlrewrite_rules":         r.URLRewriteRules,
+	}
+}
+
+// ruleFeedJSON 拼一条 Miniflux 订阅 JSON（含七项规则）。
+func ruleFeedJSON(id int64, category string, r ruleValues) string {
 	cat := "null"
 	if category != "" {
 		cat = `{"id":2,"title":` + jsonStr(category) + `}`
 	}
 	return `{"id":` + itoa(id) + `,"feed_url":"https://example.org/feed.xml","site_url":"https://example.org/","title":"Example","category":` + cat +
-		`,"scraper_rules":` + jsonStr(scraper) + `,"keeplist_rules":` + jsonStr(keeplist) +
-		`,"blocklist_rules":` + jsonStr(blocklist) + `,"rewrite_rules":` + jsonStr(rewrite) + `}`
+		`,"scraper_rules":` + jsonStr(r.ScraperRules) + `,"blocklist_rules":` + jsonStr(r.BlocklistRules) +
+		`,"keeplist_rules":` + jsonStr(r.KeeplistRules) + `,"rewrite_rules":` + jsonStr(r.RewriteRules) +
+		`,"block_filter_entry_rules":` + jsonStr(r.BlockFilterEntryRules) + `,"keep_filter_entry_rules":` + jsonStr(r.KeepFilterEntryRules) +
+		`,"urlrewrite_rules":` + jsonStr(r.URLRewriteRules) + `}`
 }
 
 func expectRuleFields(t *testing.T, f plugin.SyncFeed) {
 	t.Helper()
-	require.Len(t, f.Fields, 4)
-	for _, id := range []string{"scraper_rules", "keeplist_rules", "blocklist_rules", "rewrite_rules"} {
+	require.Len(t, f.Fields, 7)
+	for _, id := range ruleFieldIDs {
 		_, ok := f.Fields[id]
 		require.True(t, ok, "Fields 必须始终包含 %s", id)
 	}
@@ -64,7 +93,7 @@ func TestSyncFeed_CreateNoFolder(t *testing.T) {
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"feed_id":11}`))
 		case "/v1/feeds/11":
-			w.Write([]byte(ruleFeedJSON(11, "", "body", "", "", "")))
+			w.Write([]byte(ruleFeedJSON(11, "", ruleValues{ScraperRules: "body"})))
 		}
 	}
 	p, calls := newHarness(t, handler)
@@ -108,7 +137,7 @@ func TestSyncFeed_CreateExistingCategory(t *testing.T) {
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"feed_id":12}`))
 		case "/v1/feeds/12":
-			w.Write([]byte(ruleFeedJSON(12, "News", "", "", "", "")))
+			w.Write([]byte(ruleFeedJSON(12, "News", ruleValues{})))
 		}
 	}
 	p, _ := newHarness(t, handler)
@@ -144,7 +173,7 @@ func TestSyncFeed_CreateNewCategory(t *testing.T) {
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"feed_id":13}`))
 		case "/v1/feeds/13":
-			w.Write([]byte(ruleFeedJSON(13, "Tech", "", "", "", "")))
+			w.Write([]byte(ruleFeedJSON(13, "Tech", ruleValues{})))
 		}
 	}
 	p, _ := newHarness(t, handler)
@@ -184,7 +213,7 @@ func TestSyncFeed_CreateCategoryConflictRefetch(t *testing.T) {
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"feed_id":14}`))
 		case "/v1/feeds/14":
-			w.Write([]byte(ruleFeedJSON(14, "Tech", "", "", "", "")))
+			w.Write([]byte(ruleFeedJSON(14, "Tech", ruleValues{})))
 		}
 	}
 	p, _ := newHarness(t, handler)
@@ -201,8 +230,17 @@ func TestSyncFeed_CreateCategoryConflictRefetch(t *testing.T) {
 	require.EqualValues(t, 7, postFeed["category_id"])
 }
 
-// TestSyncFeed_CreateRulesPassThrough 四项规则原样提交，空串也发送。
+// TestSyncFeed_CreateRulesPassThrough 七项规则原样提交，空串也发送。
 func TestSyncFeed_CreateRulesPassThrough(t *testing.T) {
+	rules := ruleValues{
+		ScraperRules:          "body",
+		BlocklistRules:        "block",
+		KeeplistRules:         "keep",
+		RewriteRules:          "rewrite",
+		BlockFilterEntryRules: "EntryTitle='123'",
+		KeepFilterEntryRules:  "EntryTitle!='skip'",
+		URLRewriteRules:       "add_image_title",
+	}
 	var postFeed map[string]any
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -213,29 +251,23 @@ func TestSyncFeed_CreateRulesPassThrough(t *testing.T) {
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"feed_id":15}`))
 		case "/v1/feeds/15":
-			w.Write([]byte(ruleFeedJSON(15, "", "body", "keep", "block", "rewrite")))
+			w.Write([]byte(ruleFeedJSON(15, "", rules)))
 		}
 	}
 	p, _ := newHarness(t, handler)
 	resp := dispatchSync(t, p, plugin.SyncRequest{
 		Op: plugin.SyncOpFeedCreate,
 		FeedCreate: &plugin.SyncFeedCreateRequest{
-			URL: "https://example.org/feed.xml",
-			Fields: map[string]string{
-				"scraper_rules":   "body",
-				"keeplist_rules":  "keep",
-				"blocklist_rules": "block",
-				"rewrite_rules":   "rewrite",
-			},
+			URL:    "https://example.org/feed.xml",
+			Fields: rules.fields(),
 		},
 	})
 	require.Nil(t, resp.Error)
-	require.Equal(t, "body", postFeed["scraper_rules"])
-	require.Equal(t, "keep", postFeed["keeplist_rules"])
-	require.Equal(t, "block", postFeed["blocklist_rules"])
-	require.Equal(t, "rewrite", postFeed["rewrite_rules"])
+	for id, want := range rules.fields() {
+		require.Equal(t, want, postFeed[id], "新建请求字段 %s 不匹配", id)
+	}
 
-	// 空串同样透传（清空远端规则）。
+	// 空串同样透传（清空远端规则），七个字段一个都不能少。
 	handler2 := func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/categories":
@@ -245,22 +277,23 @@ func TestSyncFeed_CreateRulesPassThrough(t *testing.T) {
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"feed_id":16}`))
 		case "/v1/feeds/16":
-			w.Write([]byte(ruleFeedJSON(16, "", "", "", "", "")))
+			w.Write([]byte(ruleFeedJSON(16, "", ruleValues{})))
 		}
 	}
 	p2, _ := newHarness(t, handler2)
 	resp2 := dispatchSync(t, p2, plugin.SyncRequest{
 		Op: plugin.SyncOpFeedCreate,
 		FeedCreate: &plugin.SyncFeedCreateRequest{
-			URL: "https://example.org/feed.xml",
-			Fields: map[string]string{
-				"scraper_rules": "", "keeplist_rules": "", "blocklist_rules": "", "rewrite_rules": "",
-			},
+			URL:    "https://example.org/feed.xml",
+			Fields: ruleValues{}.fields(),
 		},
 	})
 	require.Nil(t, resp2.Error)
-	require.Equal(t, "", postFeed["scraper_rules"])
-	require.Equal(t, "", postFeed["rewrite_rules"])
+	for _, id := range ruleFieldIDs {
+		v, ok := postFeed[id]
+		require.True(t, ok, "新建空规则也必须提交字段 %s", id)
+		require.Equal(t, "", v, id)
+	}
 }
 
 // ---- 更新 ----
@@ -272,7 +305,7 @@ func TestSyncFeed_UpdateTitleURL(t *testing.T) {
 		switch r.URL.Path {
 		case "/v1/feeds/1":
 			putBody = decodeBody(t, readBody(r))
-			w.Write([]byte(ruleFeedJSON(1, "News", "", "", "", "")))
+			w.Write([]byte(ruleFeedJSON(1, "News", ruleValues{})))
 		}
 	}
 	p, _ := newHarness(t, handler)
@@ -303,7 +336,7 @@ func TestSyncFeed_UpdateFolder(t *testing.T) {
 			w.Write([]byte(`[{"id":2,"title":"News"}]`))
 		case "/v1/feeds/1":
 			putBody = decodeBody(t, readBody(r))
-			w.Write([]byte(ruleFeedJSON(1, "News", "", "", "", "")))
+			w.Write([]byte(ruleFeedJSON(1, "News", ruleValues{})))
 		}
 	}
 	p, _ := newHarness(t, handler)
@@ -319,14 +352,14 @@ func TestSyncFeed_UpdateFolder(t *testing.T) {
 	require.EqualValues(t, 2, putBody["category_id"])
 }
 
-// TestSyncFeed_UpdateRulesClear 四项规则传空串即清空远端规则。
+// TestSyncFeed_UpdateRulesClear 七项规则传空串即清空远端规则。
 func TestSyncFeed_UpdateRulesClear(t *testing.T) {
 	var putBody map[string]any
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/feeds/1":
 			putBody = decodeBody(t, readBody(r))
-			w.Write([]byte(ruleFeedJSON(1, "", "", "", "", "")))
+			w.Write([]byte(ruleFeedJSON(1, "", ruleValues{})))
 		}
 	}
 	p, _ := newHarness(t, handler)
@@ -334,16 +367,54 @@ func TestSyncFeed_UpdateRulesClear(t *testing.T) {
 		Op: plugin.SyncOpFeedUpdate,
 		FeedUpdate: &plugin.SyncFeedUpdateRequest{
 			FeedKey: "1",
-			Fields: map[string]string{
-				"scraper_rules": "", "keeplist_rules": "", "blocklist_rules": "", "rewrite_rules": "",
-			},
+			Fields:  ruleValues{}.fields(),
 		},
 	})
 	require.Nil(t, resp.Error)
-	require.Equal(t, "", putBody["scraper_rules"])
-	require.Equal(t, "", putBody["keeplist_rules"])
-	require.Equal(t, "", putBody["blocklist_rules"])
-	require.Equal(t, "", putBody["rewrite_rules"])
+	for _, id := range ruleFieldIDs {
+		v, ok := putBody[id]
+		require.True(t, ok, "更新必须提交字段 %s", id)
+		require.Equal(t, "", v, id)
+	}
+}
+
+// TestSyncFeed_UpdateRulesPassThrough 七项规则逐字回写且互不串字段。
+func TestSyncFeed_UpdateRulesPassThrough(t *testing.T) {
+	rules := ruleValues{
+		ScraperRules:          "article",
+		BlocklistRules:        "title=~\"BLOCK\"",
+		KeeplistRules:         "title=~\"KEEP\"",
+		RewriteRules:          "111",
+		BlockFilterEntryRules: "EntryTitle='123'",
+		KeepFilterEntryRules:  "EntryTitle='keep'",
+		URLRewriteRules:       "add_image_title",
+	}
+	var putBody map[string]any
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/feeds/1":
+			putBody = decodeBody(t, readBody(r))
+			w.Write([]byte(ruleFeedJSON(1, "", rules)))
+		}
+	}
+	p, _ := newHarness(t, handler)
+	resp := dispatchSync(t, p, plugin.SyncRequest{
+		Op: plugin.SyncOpFeedUpdate,
+		FeedUpdate: &plugin.SyncFeedUpdateRequest{
+			FeedKey: "1",
+			Fields:  rules.fields(),
+		},
+	})
+	require.Nil(t, resp.Error)
+	require.NotNil(t, resp.FeedUpdate)
+	for id, want := range rules.fields() {
+		require.Equal(t, want, putBody[id], "更新请求字段 %s 不匹配", id)
+	}
+	// 回写后的 FeedUpdate.Fields 同样带齐七项，且值来自远端返回。
+	require.Len(t, resp.FeedUpdate.Feed.Fields, 7)
+	for id, want := range rules.fields() {
+		require.Equal(t, want, resp.FeedUpdate.Feed.Fields[id], "返回字段 %s 不匹配", id)
+	}
 }
 
 // TestSyncFeed_UpdateValidationErrors 参数校验全部转 invalid，不发上游请求。
@@ -543,14 +614,23 @@ func TestSyncFeed_ResponseShape(t *testing.T) {
 
 // ---- pull 规则字段回填 ----
 
-// TestPull_FeedRuleFields mapFeeds 四项规则始终带空串并回填远端值。
+// TestPull_FeedRuleFields mapFeeds 七项规则始终带空串并逐字回填远端值。
 func TestPull_FeedRuleFields(t *testing.T) {
+	rules := ruleValues{
+		ScraperRules:          "body",
+		BlocklistRules:        "block",
+		KeeplistRules:         "keep",
+		RewriteRules:          "111",
+		BlockFilterEntryRules: "EntryTitle='123'",
+		KeepFilterEntryRules:  "EntryTitle='keep'",
+		URLRewriteRules:       "add_image_title",
+	}
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/categories":
 			w.Write([]byte(`[{"id":2,"title":"News"}]`))
 		case "/v1/feeds":
-			w.Write([]byte(`[` + ruleFeedJSON(1, "News", "body", "keep", "block", "rewrite") + `]`))
+			w.Write([]byte(`[` + ruleFeedJSON(1, "News", rules) + `]`))
 		case "/v1/entries":
 			w.Write([]byte(entriesResponse()))
 		}
@@ -561,20 +641,19 @@ func TestPull_FeedRuleFields(t *testing.T) {
 	require.Len(t, res.Feeds, 1)
 	feed := res.Feeds[0]
 	expectRuleFields(t, feed)
-	require.Equal(t, "body", feed.Fields["scraper_rules"])
-	require.Equal(t, "keep", feed.Fields["keeplist_rules"])
-	require.Equal(t, "block", feed.Fields["blocklist_rules"])
-	require.Equal(t, "rewrite", feed.Fields["rewrite_rules"])
+	for id, want := range rules.fields() {
+		require.Equal(t, want, feed.Fields[id], "拉取字段 %s 不匹配", id)
+	}
 }
 
-// TestPull_FeedRuleFieldsEmpty 远端规则为空时 Fields 四个 key 仍在、值为空串。
+// TestPull_FeedRuleFieldsEmpty 远端规则为空时 Fields 七个 key 仍在、值为空串。
 func TestPull_FeedRuleFieldsEmpty(t *testing.T) {
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/categories":
 			w.Write([]byte(`[]`))
 		case "/v1/feeds":
-			w.Write([]byte(`[` + ruleFeedJSON(1, "", "", "", "", "") + `]`))
+			w.Write([]byte(`[` + ruleFeedJSON(1, "", ruleValues{}) + `]`))
 		case "/v1/entries":
 			w.Write([]byte(entriesResponse()))
 		}
@@ -587,6 +666,59 @@ func TestPull_FeedRuleFieldsEmpty(t *testing.T) {
 	for id, v := range res.Feeds[0].Fields {
 		require.Equal(t, "", v, id)
 	}
+}
+
+// TestPull_FeedRuleFieldsClearAndRefill 连续同步：远端填值→清空→再填值，七项 Fields 完整跟随，空值不会漏 key。
+func TestPull_FeedRuleFieldsClearAndRefill(t *testing.T) {
+	initial := ruleValues{
+		ScraperRules:          "body",
+		BlocklistRules:        "block",
+		KeeplistRules:         "keep",
+		RewriteRules:          "111",
+		BlockFilterEntryRules: "EntryTitle='123'",
+		KeepFilterEntryRules:  "EntryTitle='keep'",
+		URLRewriteRules:       "add_image_title",
+	}
+	refilled := ruleValues{
+		ScraperRules:          "new-body",
+		BlocklistRules:        "new-block",
+		KeeplistRules:         "new-keep",
+		RewriteRules:          "new-rewrite",
+		BlockFilterEntryRules: "EntryTitle='456'",
+		KeepFilterEntryRules:  "EntryTitle='new-keep'",
+		URLRewriteRules:       "new-urlrewrite",
+	}
+	current := initial
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/categories":
+			w.Write([]byte(`[{"id":2,"title":"News"}]`))
+		case "/v1/feeds":
+			w.Write([]byte(`[` + ruleFeedJSON(1, "News", current) + `]`))
+		case "/v1/entries":
+			w.Write([]byte(entriesResponse()))
+		}
+	}
+	p, _ := newHarness(t, handler)
+	pull := func() plugin.SyncFeed {
+		t.Helper()
+		res, err := p.Pull(context.Background(), "")
+		require.NoError(t, err)
+		require.Len(t, res.Feeds, 1)
+		return res.Feeds[0]
+	}
+	check := func(feed plugin.SyncFeed, want ruleValues) {
+		t.Helper()
+		expectRuleFields(t, feed)
+		for id, value := range want.fields() {
+			require.Equal(t, value, feed.Fields[id], "字段 %s 应被本次同步结果覆盖", id)
+		}
+	}
+	check(pull(), initial)
+	current = ruleValues{}
+	check(pull(), ruleValues{})
+	current = refilled
+	check(pull(), refilled)
 }
 
 func ptr[T any](v T) *T { return &v }

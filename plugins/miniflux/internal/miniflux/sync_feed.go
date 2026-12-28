@@ -75,7 +75,7 @@ func validateRuleFields(fields map[string]string) (map[string]string, *plugin.Sy
 	return known, nil
 }
 
-// mapFeedToSync 把远端 feed 映射成 SyncFeed；Fields 四项规则始终带空串。
+// mapFeedToSync 把远端 feed 映射成 SyncFeed；Fields 七项规则始终带空串。
 func mapFeedToSync(f feed) plugin.SyncFeed {
 	folder := ""
 	if f.Category != nil {
@@ -113,7 +113,7 @@ func (p *Plugin) ensureTargetCategory(ctx context.Context, client *Client, folde
 	return cat, nil
 }
 
-// handleFeedCreate 远端新建订阅：folder 空走默认分类；Fields 四项规则原样提交。
+// handleFeedCreate 远端新建订阅：folder 空走默认分类；Fields 七项规则原样提交。
 func (p *Plugin) handleFeedCreate(ctx context.Context, in *plugin.SyncRequest, resp *plugin.SyncResponse) {
 	client, err := p.client(ctx)
 	if err != nil {

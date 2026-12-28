@@ -4,7 +4,7 @@ Miniflux 官方同步源插件：把自托管 Miniflux 实例的订阅与条目�
 
 ## 安装
 
-1. 在 Krss 插件市场 / 本地导入本插件包（`miniflux-0.3.0-<os>_<arch>.zip`）。
+1. 在 Krss 插件市场 / 本地导入本插件包（`miniflux-0.4.0-<os>_<arch>.zip`）。
 2. 进入插件设置，填写：
    - **服务器地址**：Miniflux 实例根地址，如 `https://reader.example.org`（不带尾斜杠），需含 `http://` 或 `https://` scheme。
    - **API Token**：在 Miniflux 里生成的 API Key（见下节）。
@@ -46,19 +46,24 @@ Token 只用于请求头 `X-Auth-Token`，插件不打印、不外泄；错误�
 开启「新增订阅源直接添加到 Miniflux」后，Krss 侧的订阅新建、编辑、删除会同步回 Miniflux：
 
 - **新建**：`POST /v1/feeds`。不选文件夹时不传 `category_id`，交给 Miniflux 默认分类；选了顶层文件夹则按标题精确匹配已有分类，无则 `POST /v1/categories` 创建（撞 409 再取一次匹配）。
-- **更新**：`PUT /v1/feeds/<id>`，只提交请求中出现的字段（标题、地址、分类、四项规则）；规则传空串即清空远端规则。
+- **更新**：`PUT /v1/feeds/<id>`，只提交请求中出现的字段（标题、地址、分类、七项规则）；规则传空串即清空远端规则。
 - **删除**：`DELETE /v1/feeds/<id>`；204 视为远端已删除，404 视为远端已不存在。
 
-#### 四项规则字段直通
+#### 七项规则字段直通
 
-编辑托管订阅时可填写四条 Miniflux 规则，原样提交、不在 Krss 解析或执行：
+编辑托管订阅时可填写七条 Miniflux 规则，原样提交、不在 Krss 解析或执行。旧版只同步经典四条；Miniflux 2.3 新增的条目过滤表达式与 URL 重写规则也一并拉取、保存与回写：
 
-| 字段 id | 标签 | Miniflux 对应 |
+| 字段 id | 标签 | Miniflux API 对应 |
 | --- | --- | --- |
 | `scraper_rules` | 采集规则 | `scraper_rules` |
-| `keeplist_rules` | 保留规则 | `keeplist_rules` |
-| `blocklist_rules` | 屏蔽规则 | `blocklist_rules` |
-| `rewrite_rules` | 重写规则 | `rewrite_rules` |
+| `blocklist_rules` | 正则屏蔽规则 | `blocklist_rules` |
+| `keeplist_rules` | 正则保留规则 | `keeplist_rules` |
+| `rewrite_rules` | 内容重写规则 | `rewrite_rules` |
+| `block_filter_entry_rules` | 条目屏蔽规则（表达式） | `block_filter_entry_rules` |
+| `keep_filter_entry_rules` | 条目保留规则（表达式） | `keep_filter_entry_rules` |
+| `urlrewrite_rules` | URL 重写规则 | `urlrewrite_rules` |
+
+> Miniflux 2.3 来源说明：`block_filter_entry_rules` / `keep_filter_entry_rules` 是条目过滤表达式规则；URL 重写规则在 Miniflux 数据库中的列名是 `url_rewrite_rules`，但 REST API JSON 字段名是 `urlrewrite_rules`。插件以真实 API 字段名为准，拉取时七个 key 始终全部返回（空值也带空串），确保远端清空能覆盖本地 `sync_fields`。
 
 ### 文件夹约束
 
@@ -86,7 +91,7 @@ Token 只用于请求头 `X-Auth-Token`，插件不打印、不外泄；错误�
 转换只解除 Krss 与 Miniflux 的同步托管，**不会取消或修改 Miniflux 里的订阅**，两边各自保留、各自抓取：
 
 - 本地保留现有条目、已读/未读、星标、文件夹、标题、siteUrl、描述、类型、图标与本地展示设置，订阅 id 不变。
-- 清空 Krss 侧的同步字段（采集 / 保留 / 屏蔽 / 重写四条规则），不迁移也不在本地执行；规则原样保留在 Miniflux，由 Miniflux 自己继续执行。
+- 清空 Krss 侧的同步字段（七项规则：采集 / 正则屏蔽 / 正则保留 / 内容重写 / 条目屏蔽表达式 / 条目保留表达式 / URL 重写），不迁移也不在本地执行；规则原样保留在 Miniflux，由 Miniflux 自己继续执行。
 - 清理该订阅的同步托管映射、条目映射与待写回 outbox，并留下退役排除记录：下一轮同步不会重新接管该订阅，远端修改/删除也不会影响它；远端新增条目不再入库、状态变更不再写回。
 - 转换成功后宿主异步触发一次本地刷新，按原始 RSS 地址抓取；条目去重按 URL 兜底，不因远端/本地 GUID 差异产生重复条目。
 - 若需继续让 Miniflux 托管，需在 Miniflux 侧保留或另建订阅，再在 Krss 重新添加为同步源订阅（或重新导入）。
@@ -102,4 +107,4 @@ Token 只用于请求头 `X-Auth-Token`，插件不打印、不外泄；错误�
 
 - 只回写已读/未读、星标与订阅本身；点赞、收藏、条目正文、附件不上传。
 - 首轮只同步未读与星标条目；历史已读条目不回填。
-- 四项规则仅原样直通 Krss，不在 Krss 侧执行采集 / 保留 / 屏蔽 / 重写。
+- 七项规则仅原样直通 Krss，不在 Krss 侧执行采集 / 正则屏蔽 / 正则保留 / 内容重写 / 条目过滤表达式 / URL 重写。

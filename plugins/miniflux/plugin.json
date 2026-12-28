@@ -4,7 +4,7 @@
   "title": {
     "$t": "title"
   },
-  "version": "0.3.0",
+  "version": "0.4.0",
   "transport": "http",
   "entrypoint": "./miniflux",
   "capabilities": [
@@ -47,17 +47,8 @@
         ]
       },
       {
-        "id": "keeplist_rules",
-        "label": "保留规则",
-        "type": "textarea",
-        "help": "对应 Miniflux keeplist_rules；原样提交、不在 Krss 执行",
-        "contexts": [
-          "edit"
-        ]
-      },
-      {
         "id": "blocklist_rules",
-        "label": "屏蔽规则",
+        "label": "正则屏蔽规则",
         "type": "textarea",
         "help": "对应 Miniflux blocklist_rules；原样提交、不在 Krss 执行",
         "contexts": [
@@ -65,10 +56,46 @@
         ]
       },
       {
+        "id": "keeplist_rules",
+        "label": "正则保留规则",
+        "type": "textarea",
+        "help": "对应 Miniflux keeplist_rules；原样提交、不在 Krss 执行",
+        "contexts": [
+          "edit"
+        ]
+      },
+      {
         "id": "rewrite_rules",
-        "label": "重写规则",
+        "label": "内容重写规则",
         "type": "textarea",
         "help": "对应 Miniflux rewrite_rules；原样提交、不在 Krss 执行",
+        "contexts": [
+          "edit"
+        ]
+      },
+      {
+        "id": "block_filter_entry_rules",
+        "label": "条目屏蔽规则（表达式）",
+        "type": "textarea",
+        "help": "对应 Miniflux block_filter_entry_rules；原样提交、不在 Krss 执行",
+        "contexts": [
+          "edit"
+        ]
+      },
+      {
+        "id": "keep_filter_entry_rules",
+        "label": "条目保留规则（表达式）",
+        "type": "textarea",
+        "help": "对应 Miniflux keep_filter_entry_rules；原样提交、不在 Krss 执行",
+        "contexts": [
+          "edit"
+        ]
+      },
+      {
+        "id": "urlrewrite_rules",
+        "label": "URL 重写规则",
+        "type": "textarea",
+        "help": "对应 Miniflux urlrewrite_rules；原样提交、不在 Krss 执行",
         "contexts": [
           "edit"
         ]

@@ -249,13 +249,16 @@ func mapFeeds(feeds []feed, cats map[int64]string) []plugin.SyncFeed {
 	return out
 }
 
-// ruleFieldsMap 把远端四项规则原样装进 Fields；四个 key 始终出现，空值也带空串。
+// ruleFieldsMap 把远端七项规则原样装进 Fields；七个 key 始终出现，空值也带空串。
 func ruleFieldsMap(f feed) map[string]string {
 	return map[string]string{
-		"scraper_rules":   f.ScraperRules,
-		"keeplist_rules":  f.KeeplistRules,
-		"blocklist_rules": f.BlocklistRules,
-		"rewrite_rules":   f.RewriteRules,
+		"scraper_rules":            f.ScraperRules,
+		"blocklist_rules":          f.BlocklistRules,
+		"keeplist_rules":           f.KeeplistRules,
+		"rewrite_rules":            f.RewriteRules,
+		"block_filter_entry_rules": f.BlockFilterEntryRules,
+		"keep_filter_entry_rules":  f.KeepFilterEntryRules,
+		"urlrewrite_rules":         f.URLRewriteRules,
 	}
 }
 

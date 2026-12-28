@@ -110,22 +110,27 @@ type category struct {
 }
 
 type feed struct {
-	ID             int64     `json:"id"`
-	FeedURL        string    `json:"feed_url"`
-	SiteURL        string    `json:"site_url"`
-	Title          string    `json:"title"`
-	Description    string    `json:"description"`
-	Category       *category `json:"category"`
-	Icon           *feedIcon `json:"icon"`
-	ScraperRules   string    `json:"scraper_rules"`
-	KeeplistRules  string    `json:"keeplist_rules"`
-	BlocklistRules string    `json:"blocklist_rules"`
-	RewriteRules   string    `json:"rewrite_rules"`
+	ID                    int64     `json:"id"`
+	FeedURL               string    `json:"feed_url"`
+	SiteURL               string    `json:"site_url"`
+	Title                 string    `json:"title"`
+	Description           string    `json:"description"`
+	Category              *category `json:"category"`
+	Icon                  *feedIcon `json:"icon"`
+	ScraperRules          string    `json:"scraper_rules"`
+	KeeplistRules         string    `json:"keeplist_rules"`
+	BlocklistRules        string    `json:"blocklist_rules"`
+	RewriteRules          string    `json:"rewrite_rules"`
+	BlockFilterEntryRules string    `json:"block_filter_entry_rules"`
+	KeepFilterEntryRules  string    `json:"keep_filter_entry_rules"`
+	URLRewriteRules       string    `json:"urlrewrite_rules"`
 }
 
-// feedRuleFields 插件声明的四项额外规则字段 id，顺序与 manifest feedFields 一致。
+// feedRuleFields 插件声明的七项额外规则字段 id，顺序与 manifest feedFields 一致。
+// Miniflux 2.3 的 REST API JSON 字段名是 urlrewrite_rules（数据库列名 url_rewrite_rules），这里以 API 为准。
 var feedRuleFields = []string{
-	"scraper_rules", "keeplist_rules", "blocklist_rules", "rewrite_rules",
+	"scraper_rules", "blocklist_rules", "keeplist_rules", "rewrite_rules",
+	"block_filter_entry_rules", "keep_filter_entry_rules", "urlrewrite_rules",
 }
 
 // feedIcon 订阅在 Miniflux 库里绑定的图标引用；icon_id>0 表示远端有图标。
