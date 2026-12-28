@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-28T15:00:47Z",
+  "generatedAt": "2026-12-28T16:19:40Z",
   "plugins": [
     {
       "id": "bark",
@@ -12,43 +12,23 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bark-0.0.1-darwin_amd64.zip",
-          "sha256": "9f0e9c21efaa81106a5456999ec9450ac5891ae1ea4b1d4688d2e1a47f269182",
-          "size": 2878028,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "haeWE2T23YPteIkr5rSstSBbK834GnieDtQTmv1o4oV8Pndup39hXBj8zptSOWs90ww97nesboVFNRL9KmZ1Bg"
-          }
+          "sha256": "d6b58212cd2d31458913a36f75da7c05f80a7a8b78dc7afbdbf41b523152c2f1",
+          "size": 3030327
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bark-0.0.1-darwin_arm64.zip",
-          "sha256": "0a890fd6b5287ef5469ebb790e13f9d7318aa4883f3c310ea045b454c56248eb",
-          "size": 2662037,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "x4aLb1FDCKBv60Rhmai3IEYIbkLUHefebsQkKNXIjintXq7QiRKlxxbdzrpxmVHPs4SgNSOpsCdoU1alb6ePCQ"
-          }
+          "sha256": "a8c7a2ad91184193d02351c9c4f00a414287857792950abf12cd59fac52683e1",
+          "size": 2788247
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bark-0.0.1-linux_amd64.zip",
-          "sha256": "4919719419ed1350915dcb28bb56298c40442ed02c38a633e31cbc61c084a324",
-          "size": 2848933,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "tSQfBsUOaThvuDol57y-qM1EE74eTPJ9XC605QcoZNxjzuz2jG8RC5NnF5MmXP2pG7Nhx3ixdrMv4ybKZnZTBQ"
-          }
+          "sha256": "09b7dc07f9c934f0f1ca8401e3a4931373bb56d73382154d9f57125d56237a3b",
+          "size": 2980841
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bark-0.0.1-linux_arm64.zip",
-          "sha256": "8f3962638e68c2cc7a5f61a07e5dd976d3c0f574b111fd09dedf301d2f6b366f",
-          "size": 2577926,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "dYZMiqGcyeke6_NdZ4UbH2JmhTkY2BWMCQBORQ6k9eqKY9S32wxMgpwm543Dcv4z54cGJmpDd0bKoX8aBEGMAw"
-          }
+          "sha256": "180111ea78ae9a838a6763c8f1f827a2055a4cac9e919fbc14fd08227e021aaf",
+          "size": 2684688
         }
       },
       "icon": "bell",
@@ -72,43 +52,23 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bilicomments-0.0.1-darwin_amd64.zip",
-          "sha256": "1d62a80f089d58d4a7912a98625c3b3d0106fbfd134a3710208d76febf83b006",
-          "size": 3001874,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "V8P26iCHjqpXsSJVs-TOn4L4qDE0ppBGgY7vG4PseK9WRV22IIE5FKGFFMj8Sr8gwY2TJ3wFk9PrRlo2ckz0CA"
-          }
+          "sha256": "a1ee33548fc19a14f1bfa5a7e044d495ec7cf296bb85c3106f22037b9e5f046c",
+          "size": 3182620
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bilicomments-0.0.1-darwin_arm64.zip",
-          "sha256": "a4a3f0f1eb180fa3128dc4fa31daef11a73855255b69b848ef0e1f5e3bf07456",
-          "size": 2776372,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "fZXx4PTA-ZtnH6J8i2bbG572ZqSMME84B80CYsO916W8R1hnY39MksyE-BYFNa8wJQ0DhWAnnGjzTwaYu-4WCg"
-          }
+          "sha256": "504d21ff82dbea2740a0326782a522eb65667d1c5563daa49ec3555d56965b23",
+          "size": 2924694
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bilicomments-0.0.1-linux_amd64.zip",
-          "sha256": "5aed6487bf24caa56a295b4549617f77ef9a6b66a024e345b2e320874b7deb8e",
-          "size": 2972135,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "hYoSRdPwBQU3cI2bPBTszuxBiMUWMv2P9grl6aFU-0SRZjTvpgFacG1QXs8N4VwqI6UrgNXSTn7_DI36JpnABg"
-          }
+          "sha256": "018a3984cafc00f66488954ea13f3991b02596738d1ef7e19d4f697e4354c2aa",
+          "size": 3128265
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/bilicomments-0.0.1-linux_arm64.zip",
-          "sha256": "c327ae63b811d89f2dda0b6285d027980f3b9b3045578a2d10b6f6338ae1ead5",
-          "size": 2691036,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "hp3Hwq_RkR8qWiJiP4M6YuQ5cy-_1wnaJyqgc7OONZ2zyIGP7OizTptmKG-oSBrING_-HMrAQxowM43rHtTXAQ"
-          }
+          "sha256": "75c932b2a747a30484f519b5578224953f3e6e01f3da2d5e044d218d829b0fa5",
+          "size": 2819712
         }
       },
       "icon": "messages-square",
@@ -134,6 +94,49 @@
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/bilicomments/README.md"
     },
     {
+      "id": "cloudflare-tunnel",
+      "name": "Cloudflare 隧道",
+      "description": "通过 Cloudflare Tunnel 把本机 Krss 开放到外网（临时隧道或自有域名）。",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/cloudflare-tunnel-0.0.1-darwin_amd64.zip",
+          "sha256": "d0ef9d797284cd66b00c4a490e53fa6a8b929c532b8696a28aaad1c635dd2272",
+          "size": 9862877
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/cloudflare-tunnel-0.0.1-darwin_arm64.zip",
+          "sha256": "3c6be6d37dfbb38b10114176238a697db91e12b25de8b126fbd5c17d82f84d52",
+          "size": 9121973
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/cloudflare-tunnel-0.0.1-linux_amd64.zip",
+          "sha256": "27135ecb1997bd771ef665f2dee003a081917f5eaf89b8045a66d00d3a673ca8",
+          "size": 9615513
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/cloudflare-tunnel-0.0.1-linux_arm64.zip",
+          "sha256": "9d3caa3fb2143ae79a26232f8f02608213977a181e832239b1bb94534f45ef69",
+          "size": 8682943
+        }
+      },
+      "icon": "network",
+      "permissions": [
+        "remote.access"
+      ],
+      "network": {
+        "hosts": [
+          "*"
+        ]
+      },
+      "sdkVersion": "0.1.6",
+      "minHostVersion": "1.4.9",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/cloudflare-tunnel",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/cloudflare-tunnel/README.md"
+    },
+    {
       "id": "githubavatar",
       "name": "GitHub 头像",
       "description": "用 GitHub 头像补全作者图标",
@@ -143,43 +146,23 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/githubavatar-0.0.1-darwin_amd64.zip",
-          "sha256": "5879048a12035ed53a59b0281fe288d5c64e52da0295b5be106d8b5fdb934a96",
-          "size": 2671971,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "diBVD6mbIF3irja9TGCULhiWz-5FQBtmN_UY-4q8fNA9Qyi4PY1iYj6XENR0-w-4oU1cJyedzt0I-qvv0r9sCg"
-          }
+          "sha256": "bd4c0192f8bf9cac638e1509f84626a584dca7b95d532bffadba46ca8bfb9fd7",
+          "size": 2818380
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/githubavatar-0.0.1-darwin_arm64.zip",
-          "sha256": "50a89e27a4f4ac2e87801d7464075d59bab9fb36e6fac6bf2b00e6f58a7284e3",
-          "size": 2470907,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "-S24Z6_wANei6zuWF9Jc-Dk12P80Yy2pOKd5ZohlHBkzOmwjff4wmQpB0p5_1DMhL-XTN0DhwXUdJQpDYw3gAg"
-          }
+          "sha256": "14f78f4b5b55c82513498aaf289317cc70590f8edf9fcd63a495467581bce383",
+          "size": 2592713
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/githubavatar-0.0.1-linux_amd64.zip",
-          "sha256": "a9a3b38d1cba214cecc80d0ef83845e03ff7afd45865f46e7794dd40e5c3a790",
-          "size": 2646028,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "LOqfSNCJhA_1dWm2VlNAX9VTatbaC8pk4Cus_0SiQaGg2hUvSZ2GpFWG5sZ3UmYGB8MNyEhRle9QsX-d1TEZCw"
-          }
+          "sha256": "1508d7c81e327cd3dbded51ae23b7e4b01906eddec29e3f498253e974232515e",
+          "size": 2770840
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/githubavatar-0.0.1-linux_arm64.zip",
-          "sha256": "48b763f5ab4aaa3843f6aff9c0199bb8f836de2c0f847000552e5911bf9e1bb8",
-          "size": 2393817,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "9W1A55mLfw-7TAe5-j17iE69dQMKgldhaFtwZfGq-k6gDxLGGIBBBvAQzL3JyXD97vmfrP-trKPEfXXTJzj3AA"
-          }
+          "sha256": "3be424741ffc441cd2683215b9cbced45a1a9c7dc85d1f7d82101742674b55a8",
+          "size": 2495724
         }
       },
       "icon": "at-sign",
@@ -204,43 +187,23 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/miniflux-0.0.1-darwin_amd64.zip",
-          "sha256": "19b5e976208a43de4a1d8af81d2054c466cc811d73cdd0e0f83aa98466392316",
-          "size": 2924528,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "3NAFBcstQGBTfyca_J0Qm71dCUnS6jZUtJIekLfVBPN_GC4XhTYWA4VQXgpooW4-bnZga_J9jFBtj_3eytmsAw"
-          }
+          "sha256": "28b8e4c66882fde4ec455f6f004867ba658ba6df3cfcb97fbd387a3b5d34b89f",
+          "size": 3087077
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/miniflux-0.0.1-darwin_arm64.zip",
-          "sha256": "09d95f5d91ea438c1f3f27fb6ecf7b6ac1a2656f354f45b8eeb8d495aa7890e6",
-          "size": 2704244,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "ZC4w4DlLPDBisx8zPR91-I_uExViFspkYmUEMsOZnMyTVjd4kn_w1b8AWpqV6CVJ28R7kBgyYv4XsUujk4jgBw"
-          }
+          "sha256": "9a86431282503babd331f7ffc8cbb0b625cc083c742adbbecf5830cbde3087e9",
+          "size": 2839329
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/miniflux-0.0.1-linux_amd64.zip",
-          "sha256": "5c3343f09e302920ae05ad5f26b2793e36fdc13adecdddb299ff2c20b0aee6a2",
-          "size": 2893637,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "lxtaX9OpF8s8WC-Q4XyMtdmv9-NoHk3SyLaeNoGCC0EqdFbkMv-Iw-Cc06Ik3PgIp5gx25e-4uCUfzZxTBYHBA"
-          }
+          "sha256": "b413490032b758b7fab2be2e9ca2b52c24edf32db92ee72e09a33138ccee4e2f",
+          "size": 3034997
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/miniflux-0.0.1-linux_arm64.zip",
-          "sha256": "8fc8e5596b1f7be62d486e35800e93a2b6080c7bb42de86bdf2f17881123fb42",
-          "size": 2618248,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "BpYA-7fcPUPhKKjDcyKOekHfYRNZylPyc22fAhLYdrw7eS2eBOsAxGBBvtUMCGKDkbkB3FNWDJJtuXFiDnW8BQ"
-          }
+          "sha256": "16f5b88b63d41906447f63ce2d5e95bd7191c23acb9b4d772b0d6df1fc65cc6c",
+          "size": 2734550
         }
       },
       "icon": "miniflux",
@@ -270,43 +233,23 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/rsshub-0.0.1-darwin_amd64.zip",
-          "sha256": "e2f063f7f2a1cbe5af9605430609186aa89c8ff97d2525c2028e81af3b5f2ef0",
-          "size": 2696777,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "suDB8SpnWxFt07bSG2j7471XJ_s4Ei7yYCjdqYwSfh8Sv42pU2Cq8ljpG5fgLRqd5n_B6h0VVUYHABel0yxhCg"
-          }
+          "sha256": "1f7c89cd5ffaca1b09ac5d8d3d5a4fd020cc7e23f7d5c1b0c05abf28c67b0385",
+          "size": 2841263
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/rsshub-0.0.1-darwin_arm64.zip",
-          "sha256": "3567619ffc6483bd2b9de09c964d06c2740dfd352f5dd898bed31c91238fb85e",
-          "size": 2493705,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "csPjr1jdTudaq7HKpdvNFdmUDGABUTru28BSXrCcvYmTTXdXjJz0kCod2XzXZfykrHXcNA4ptXEC2BsjR7--Cw"
-          }
+          "sha256": "c9dab17b13c67916f16481d748ba574aea07382cef6f6693467266b4d1cac457",
+          "size": 2612798
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/rsshub-0.0.1-linux_amd64.zip",
-          "sha256": "3a87918c51693b2363d68043341f54b104daad46bc1a00c18f8d642ebf5d715a",
-          "size": 2672469,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "3K1wJKukgTX98N03_Aqa7DsJDh_pvbdybImhGOemcKUTipqnpOpm_31pSUiQh34Mv_n0yYsWwlI8yRcRUyvXBQ"
-          }
+          "sha256": "4c077e6116bef1cce585322b40c10e83c3293624b9515e36c4d1fb5699e0f1b5",
+          "size": 2793335
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/rsshub-0.0.1-linux_arm64.zip",
-          "sha256": "06d5b17a5173ca679ab2ab506e489031c0fd9127110ce50f65104aba7cf6cf56",
-          "size": 2415176,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "E66EyfI3IJj_zNbHPflHlxSRNJ0ujf9t-PTp2CYYvxf0Qum_cWi_AV-mFhs6NSGNxYLfElUvh1_Xz6EJYIvPCg"
-          }
+          "sha256": "9637200514644ef39669c464548837bc9eabe54083b556a583b46243dd017f88",
+          "size": 2516494
         }
       },
       "icon": "rss",
@@ -325,6 +268,44 @@
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/rsshub/README.md"
     },
     {
+      "id": "tailscale",
+      "name": "Tailscale",
+      "description": "通过 Tailscale 内网 HTTPS 或 Funnel 公网访问 Krss",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/tailscale-0.0.1-darwin_amd64.zip",
+          "sha256": "74d5a17eaf52010e83c33b3af61533a91e3a36685c3a841d8aa14f85737f2349",
+          "size": 9049263
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/tailscale-0.0.1-darwin_arm64.zip",
+          "sha256": "9228491d919d65d99e32e8966480b243f8344441e85b2a69f313b141cd9e0910",
+          "size": 8369828
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/tailscale-0.0.1-linux_amd64.zip",
+          "sha256": "64d3203741492cce22295a49ac0d69f6777f28ff53e0da7323971e9fc0296117",
+          "size": 9116699
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/tailscale-0.0.1-linux_arm64.zip",
+          "sha256": "7dbde62ff1524ca2cf8d070a277c88150fcfb911a0cf96a59d30d0acfa715893",
+          "size": 8242164
+        }
+      },
+      "icon": "network",
+      "permissions": [
+        "remote.access"
+      ],
+      "sdkVersion": "0.1.6",
+      "minHostVersion": "1.4.9",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/tailscale",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/tailscale/README.md"
+    },
+    {
       "id": "wechatread",
       "name": "微信公众号正文",
       "description": "抓取公众号文章正文并提供原文渲染",
@@ -334,43 +315,23 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/wechatread-0.0.1-darwin_amd64.zip",
-          "sha256": "61fc3328a762be973dcc38aba3c9d9b878c789e8acbdd8fe38c8f6dddf0d34b7",
-          "size": 2763221,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "haLDZ51_7IP7U2_5g3Okzs0dsRpHzoXF2Ohm5TuXp9IcvuWrdazjQeQtkjOUSpCrdi35HDnLrdf3mFJpq-nRDA"
-          }
+          "sha256": "19f7d70f8267aa86ded96b53437d694ec7ad9ea04e51560acc701268807be870",
+          "size": 2907511
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/wechatread-0.0.1-darwin_arm64.zip",
-          "sha256": "924acea3dd015bf55d35e8c7406ee7e20407842851c3eb71af94d22f8a7e9e70",
-          "size": 2558243,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "9PrAA_mXnaNjlQ8EEf0y30Lu_ecrhzTtGVNykjpc1X9mk95UkVEHCZFWr0-FF9r8Z5MavoMgUSd0aEnAYbIYBg"
-          }
+          "sha256": "477e39816977810afda236b6d91bd32db968f98d5651fd51bb58018efd889045",
+          "size": 2673287
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/wechatread-0.0.1-linux_amd64.zip",
-          "sha256": "8c6a82ae7d5de03c9ede05af389c3b8a7b24fe07f1b191875de4d44f39922393",
-          "size": 2734601,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "q2RNwrKWLc780aNa8NESUvXUlvNaR-La-bnw9OkY18jjbv7F09FU4xhT9-mbuWKrggw21DFh2wgAUxgybWtuBA"
-          }
+          "sha256": "a8ec82618cac876bb48d24daa25d33fb10de235e3f4bf5fd6bef571ceca2b0cd",
+          "size": 2857540
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/wechatread-0.0.1-linux_arm64.zip",
-          "sha256": "c4ccf853c69dba23dc6f71e3e80375d51949b3154e18bc1e614f1dbae2e9abc9",
-          "size": 2473966,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "eGOk9C0YwX_bLgvbZJla4Egm_vt5Gz9SdP7CKXPtKgdpOJ6dARCefh0xFk79Nc39UqT9AALhB5WGkvVdNcSYBQ"
-          }
+          "sha256": "2c302911729ccc64a923e8df85fb2849fac4b5c97d41cbc0a3e8efbcfef98170",
+          "size": 2573416
         }
       },
       "icon": "book-open-text",
@@ -396,43 +357,23 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/youtubecomments-0.0.1-darwin_amd64.zip",
-          "sha256": "a2c29d15d95c4fd2c34c946c5358fa8ba6355733e0d49b0b82f4dbfbbe09d1f9",
-          "size": 2670605,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "__iYAPOJVIxfbFePV30VDOmKotPbMcSkA9ZLsCtwS6JJAY33pP-mCLdll_mGE3Gg2PNfCn_3uejBGfdiap7iBg"
-          }
+          "sha256": "17263949e568ab874d2bc5d337b1446802d03984c375a33b715a8b02b2c045ea",
+          "size": 2812074
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/youtubecomments-0.0.1-darwin_arm64.zip",
-          "sha256": "9844e7f1391c38eae061597c27f39d1fbbe7dfd18475b283c0dbb6d7c4458975",
-          "size": 2469053,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "xBcGmtjrhWQ2jtsqEve6_qS6hpUcDHY4XlykUtEcB2-ZXTbQhKs-dJWgzopwD467QCL2HPcWD7wfAl_kT0PxBA"
-          }
+          "sha256": "0591b430e00283bc28e40b931f37e2af170b190b4c65854bdec60438bfbfe27b",
+          "size": 2588377
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/youtubecomments-0.0.1-linux_amd64.zip",
-          "sha256": "fc04e037c4b267e05685ffbd8f5d99e4b8d0296ae3b90ce8444ef1ee025466e3",
-          "size": 2642102,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "6W3k5FWRuulVrqaJpnoeJnwYkw1U5bPjMpswiwRauTzzBKoBSCn1AdnqH_tkyDaxfcZV7BdjfM1K-QC_8xZBCA"
-          }
+          "sha256": "a6eb2fe258128d1195e1c8e58d3e46bba91a3c0c8dc4455948d0823f587cbe0d",
+          "size": 2766775
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/youtubecomments-0.0.1-linux_arm64.zip",
-          "sha256": "c09305134d4d64a41ae357064b7b2f9fb442180db1f9743ee564915db98552f7",
-          "size": 2390313,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "6UpjicJe7WMXgyNl9cFGUcvzfWqLw-9BDL-4UaycTd1EWTaSw0k5Eo_tkYH_1p75JUqGE3zFgBtbt9ro82C1BQ"
-          }
+          "sha256": "228c433c18dd8b4baf4610291a7a514e57fa30911993f5b1bf615a06793692b5",
+          "size": 2492268
         }
       },
       "icon": "youtube",
@@ -464,43 +405,23 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/zhihucomments-0.0.1-darwin_amd64.zip",
-          "sha256": "ebcc5a59cca72dbf1afcb1486d0525d44cc3e35a483b957235cccbb275bc9686",
-          "size": 3060840,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "TxsSh35GVFAS9-sJObKBVeRBjnMT7GLIo42y62aWMxZ50-x68hCTfUuFr_cXbLQWs_BCJ-xkdGFqHvGkYqIpAA"
-          }
+          "sha256": "eead7986ccdb7ecd11d05cd2fc63943b809df7b2a75bf50d4a835f19cced6aa6",
+          "size": 3239696
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/zhihucomments-0.0.1-darwin_arm64.zip",
-          "sha256": "21d9282b7b024e0f2b204a1b52eb2a651cd1d3010c634d1ddc3321ec4ee49b7e",
-          "size": 2831422,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "jRf8Zkt6V57e3nTx8aXOWjWXGRgDvz4ejpXbYRJ2VHQjbGqsMlsGonNyFb3FuS-IGUNPC9DuMwbe2HS26MNzDA"
-          }
+          "sha256": "6ebe20f92b0b451bc67d576f41f73bd60e111f024b5c7197640bb99a8fd04a10",
+          "size": 2978413
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/zhihucomments-0.0.1-linux_amd64.zip",
-          "sha256": "508ab112e99e5b38357187a7b464af0188b72c8b874ca528c0565891d1850b79",
-          "size": 3025876,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "F5-jZ2Ux_Kl8_tITFk4qoKKuiUAWFKidkEBaAJUyvzITXEfczVe2hkvIhkcpbRM6d1RrsUS7JOWvSLSbePsYDg"
-          }
+          "sha256": "a95172e8bed691dd2823cfd8045002b04c18bb03d608ef1e135ca29b206b16c1",
+          "size": 3185575
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/zhihucomments-0.0.1-linux_arm64.zip",
-          "sha256": "fc852a0b4006291060e15ffc7d4ee8a21b19cc62718c33e65e8b57252fd3bbee",
-          "size": 2739560,
-          "signature": {
-            "alg": "ed25519",
-            "keyId": "official-2026-12",
-            "signature": "NAub_iskeAtPMvkydy-Tdt9RoPuxdcFaFu6ZCpu878-G0QtpM_sbv_hr6iMCJFwLzPCtcYUHTG6-xIPXcoOSAg"
-          }
+          "sha256": "933b1ec048441de21a7ae0ccd4318a59189a6e3278153b8c37934bb04e3fc56c",
+          "size": 2867631
         }
       },
       "icon": "message-circle",
