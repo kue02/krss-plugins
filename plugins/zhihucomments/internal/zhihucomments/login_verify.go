@@ -39,6 +39,7 @@ type qrVerifySpec struct {
 	ResumeActionID      string         `json:"resumeActionId"`
 	Params              map[string]any `json:"params,omitempty"`
 	Origin              string         `json:"origin"`
+	AllowedOrigins      []string       `json:"allowedOrigins,omitempty"`
 	EntryPath           string         `json:"entryPath,omitempty"`
 	AllowedPathPrefixes []string       `json:"allowedPathPrefixes,omitempty"`
 	SuccessTexts        []string       `json:"successTexts,omitempty"`
@@ -51,6 +52,7 @@ func newZhihuVerifySpec(key, redirect string) *qrVerifySpec {
 		ResumeActionID:      "login.resume",
 		Params:              map[string]any{"qrcodeKey": key},
 		Origin:              strings.TrimRight(zhihuLogin.base, "/"),
+		AllowedOrigins:      []string{"https://captcha.zhihu.com"},
 		EntryPath:           zhihuVerifyEntryPath(zhihuLogin.base, redirect),
 		AllowedPathPrefixes: append([]string(nil), zhihuVerifyAllowedPrefixes...),
 		SuccessTexts:        []string{"验证成功", "验证通过"},
@@ -123,8 +125,29 @@ type zhihuVerifyProxyResponse struct {
 	Body        []byte
 }
 
-// ProxyVerify 用指定二维码会话的 cookie jar 代理一次知乎安全验证请求。
+// verifyOriginAllowed 限定验证代理只能访问知乎主站与验证码子域（避免变成任意 URL 代理）。
+func (s *zhihuLoginService) verifyOriginAllowed(u *url.URL) bool {
+	if u == nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return false
+	}
+	base, err := url.Parse(s.base)
+	if err != nil {
+		return false
+	}
+	if strings.EqualFold(u.Scheme, base.Scheme) && strings.EqualFold(u.Host, base.Host) {
+		return true
+	}
+	return strings.EqualFold(base.Host, "www.zhihu.com") &&
+		strings.EqualFold(u.Scheme, "https") && strings.EqualFold(u.Host, "captcha.zhihu.com")
+}
+
+// ProxyVerify 用指定二维码会话的 cookie jar 代理一次知乎主站安全验证请求。
 func (s *zhihuLoginService) ProxyVerify(ctx context.Context, key, method, pathAndQuery string, headers map[string]string, body []byte) (*zhihuVerifyProxyResponse, error) {
+	return s.ProxyVerifyURL(ctx, key, method, s.base+pathAndQuery, headers, body)
+}
+
+// ProxyVerifyURL 用指定二维码会话的 cookie jar 代理一次安全验证请求（主站或 captcha 子域）。
+func (s *zhihuLoginService) ProxyVerifyURL(ctx context.Context, key, method, rawURL string, headers map[string]string, body []byte) (*zhihuVerifyProxyResponse, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {
 		return nil, fmt.Errorf("%w: empty qrcode key", errZhihuLoginFailed)
@@ -133,6 +156,11 @@ func (s *zhihuLoginService) ProxyVerify(ctx context.Context, key, method, pathAn
 	if session == nil {
 		return nil, fmt.Errorf("%w: qrcode session not found or expired", errZhihuLoginFailed)
 	}
+	target, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || !s.verifyOriginAllowed(target) {
+		return nil, fmt.Errorf("%w: verify url origin not allowed", errZhihuLoginFailed)
+	}
+	pathAndQuery := target.RequestURI()
 	if !zhihuVerifyPathAllowed(pathAndQuery) {
 		return nil, fmt.Errorf("%w: path not allowed", errZhihuLoginFailed)
 	}
@@ -144,7 +172,7 @@ func (s *zhihuLoginService) ProxyVerify(ctx context.Context, key, method, pathAn
 	if len(body) > 0 {
 		reader = bytes.NewReader(body)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, s.base+pathAndQuery, reader)
+	req, err := http.NewRequestWithContext(ctx, method, target.String(), reader)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", errZhihuLoginFailed, err)
 	}
@@ -211,20 +239,9 @@ func (loginVerifyAction) Invoke(ctx context.Context, req plugin.InvokeRequest) (
 	rawURL, _ := requestMap["url"].(string)
 	method, _ := requestMap["method"].(string)
 	bodyB64, _ := requestMap["bodyBase64"].(string)
-	parsed, err := url.Parse(rawURL)
-	if err != nil || !parsed.IsAbs() || parsed.Host == "" {
-		return plugin.InvokeResult{}, errors.New("invalid verify url")
-	}
-	baseURL, err := url.Parse(zhihuLogin.base)
-	if err != nil || !strings.EqualFold(parsed.Scheme, baseURL.Scheme) || !strings.EqualFold(parsed.Host, baseURL.Host) {
-		return plugin.InvokeResult{}, errors.New("verify url origin not allowed")
-	}
-	pathAndQuery := parsed.RequestURI()
-	if !zhihuVerifyPathAllowed(pathAndQuery) {
-		return plugin.InvokeResult{}, errors.New("verify path not allowed")
-	}
 	var body []byte
 	if bodyB64 != "" {
+		var err error
 		body, err = base64.StdEncoding.DecodeString(bodyB64)
 		if err != nil {
 			return plugin.InvokeResult{}, errors.New("invalid verify body")
@@ -238,7 +255,7 @@ func (loginVerifyAction) Invoke(ctx context.Context, req plugin.InvokeRequest) (
 			}
 		}
 	}
-	resp, err := zhihuLogin.ProxyVerify(ctx, key, method, pathAndQuery, headers, body)
+	resp, err := zhihuLogin.ProxyVerifyURL(ctx, key, method, rawURL, headers, body)
 	if err != nil {
 		return plugin.InvokeResult{}, err
 	}
