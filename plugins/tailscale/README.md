@@ -79,6 +79,8 @@ Funnel 模式默认同时在 Tailnet 内监听；不需要公网暴露时请切�
 | 提示 HTTPS 证书未开启 | 管理后台 → DNS → HTTPS Certificates 启用 |
 | 提示 HTTPS 证书签发失败 / 超时 | 确认 MagicDNS 与 HTTPS Certificates 均已启用、网络可访问 Let's Encrypt；失败后按退避自动重试 |
 | 浏览器打不开、连接 :80 无回应 | 请直接用 `https://` 访问；插件只在 tailnet 内网 :80 做跳转，公网/Funnel 不开 80 |
+| 浏览器报 `ERR_CONNECTION_CLOSED`、但 `curl` 正常 | 检查浏览器是否走了系统/本地代理（如 macOS `scutil --proxy` 里的 HTTP/SOCKS 代理）：代理会截断 Tailscale 私网域名连接，请把 `*.ts.net` 与 `100.64.0.0/10` 加入代理直连/绕过列表，或关闭该代理后重试 |
+| 证书正常但页面返回 `{"message":"Not Found"}` | 反代已到达 Krss 后端，但后端未找到前端静态资源；确认 Krss 正常启动并带有可用的前端 `dist`（或改走前端开发预览地址） |
 | 提示 Funnel 未开通 / `funnel` node attribute 未设置 | Access Controls 的 `nodeAttrs` 加 `funnel`（见上节） |
 | 提示 Funnel 端口未放行 | Funnel 默认仅允许 443；在节点属性的 funnel ports 里放开对应端口 |
 | 提示 Auth Key 无效 / 已过期 | 管理后台 → Keys 重新生成，粘贴到插件设置 |
