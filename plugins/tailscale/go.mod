@@ -69,7 +69,3 @@ require (
 	golang.zx2c4.com/wireguard/windows v0.5.3 // indirect
 	gvisor.dev/gvisor v0.0.0-20250205023644-9414b50a5633 // indirect
 )
-
-// SDK 尚未发布 v0.1.4 tag：以下 replace 仅为本机开发临时指向宿主 worktree 的 sdk 目录；
-// 合并发版前需发 SDK v0.1.4 tag，krss-plugins CI 才能脱离本地路径独立构建。
-replace github.com/kue02/krss/sdk v0.1.4 => /Users/huyan/Documents/Projests/krss/.agents/worktrees/remote-access-host/sdk
