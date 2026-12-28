@@ -14,7 +14,7 @@ const markerRegistered = "Registered tunnel connection"
 // 日志行归类出的错误类别（空串 = 不是错误行）。
 const (
 	errKindToken   = "token"   // token 无效 / 无权限
-	errKindRate    = "rate"    // 429 限流
+	errKindRate    = "rate"    // 429 / error code 1015：出口 IP 被 Cloudflare 边缘限流（非临时隧道固有缺陷）
 	errKindNetwork = "network" // 网络不可达
 )
 

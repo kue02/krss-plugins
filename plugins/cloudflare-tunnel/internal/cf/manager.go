@@ -15,20 +15,27 @@ type Options struct {
 	Runner       Runner
 	Logger       func(format string, args ...any)
 	PollInterval time.Duration
-	// RetryBase / RetryMax 隧道异常退出后的重试退避基数与上限（默认 5s / 60s，指数退避）：
-	// 429 限流或网络故障时不要每两秒重试一次，既刷屏又加重限流；error 状态也能稳定显示给用户。
+	// RetryBase / RetryMax 普通故障（网络不可达等）异常退出后的重试退避基数与上限
+	// （默认 5s / 60s，指数退避）。
 	RetryBase time.Duration
 	RetryMax  time.Duration
+	// RateRetryBase / RateRetryMax 限流（429 / error code 1015）专用退避（默认 2min / 20min，
+	// 指数退避）：1015 是边缘按出口 IP 限流，短时间反复 POST 会延长封禁窗口，必须把间隔拉长；
+	// 只有配置变更 / 用户重新保存才立即重置重试。
+	RateRetryBase time.Duration
+	RateRetryMax  time.Duration
 }
 
 // Manager 后台管理器：轮询插件设置，配置变化时重启隧道；维护一份并发安全的状态快照，
 // RemoteAccessProvider 只读这份快照（宿主单次调用 1–2s 超时，不能在接口里阻塞等待）。
 type Manager struct {
-	runner    Runner
-	logf      func(format string, args ...any)
-	poll      time.Duration
-	retryBase time.Duration
-	retryMax  time.Duration
+	runner        Runner
+	logf          func(format string, args ...any)
+	poll          time.Duration
+	retryBase     time.Duration
+	retryMax      time.Duration
+	rateRetryBase time.Duration
+	rateRetryMax  time.Duration
 
 	mu    sync.Mutex
 	store plugin.SettingsStore
@@ -36,7 +43,7 @@ type Manager struct {
 	status plugin.RemoteAccessStatus
 	cfg    Config
 	hasCfg bool
-	// lastErrKind 最近一条日志行归类出的错误类别（如 429 限流）：cloudflared 退出时
+	// lastErrKind 最近一条日志行归类出的错误类别（如 429 / 1015 出口 IP 限流）：cloudflared 退出时
 	// RunContext 返回的是底层 JSON/网络错误，onRunnerExit 优先用它给出人话中文文案。
 	lastErrKind string
 	// failCount / retryAt 异常退出后的指数退避重试（配置变更立即重置）。
@@ -64,7 +71,21 @@ func NewManager(opts Options) *Manager {
 	if opts.RetryMax < opts.RetryBase {
 		opts.RetryMax = 60 * time.Second
 	}
-	return &Manager{runner: opts.Runner, logf: opts.Logger, poll: opts.PollInterval, retryBase: opts.RetryBase, retryMax: opts.RetryMax}
+	if opts.RateRetryBase <= 0 {
+		opts.RateRetryBase = 2 * time.Minute
+	}
+	if opts.RateRetryMax < opts.RateRetryBase {
+		opts.RateRetryMax = 20 * time.Minute
+	}
+	return &Manager{
+		runner:        opts.Runner,
+		logf:          opts.Logger,
+		poll:          opts.PollInterval,
+		retryBase:     opts.RetryBase,
+		retryMax:      opts.RetryMax,
+		rateRetryBase: opts.RateRetryBase,
+		rateRetryMax:  opts.RateRetryMax,
+	}
 }
 
 // SetStore 注入插件设置存储（实现 plugin.SettingsReceiver）。
@@ -179,16 +200,21 @@ func (m *Manager) onRunnerExit(cfg Config, runErr error) {
 			Message: "隧道已停止。",
 		}
 	default:
-		m.failCount++
-		backoff := m.retryBase << (m.failCount - 1)
-		if backoff <= 0 || backoff > m.retryMax {
-			backoff = m.retryMax
-		}
-		m.retryAt = time.Now().Add(backoff)
 		kind := lastKind
 		if kind == "" {
 			kind = classifyLine(runErr.Error())
 		}
+		// 限流用更长的独立退避，避免反复 POST 延长 1015 封禁窗口；普通故障保持 5s→60s。
+		base, max := m.retryBase, m.retryMax
+		if kind == errKindRate {
+			base, max = m.rateRetryBase, m.rateRetryMax
+		}
+		m.failCount++
+		backoff := base << (m.failCount - 1)
+		if backoff <= 0 || backoff > max {
+			backoff = max
+		}
+		m.retryAt = time.Now().Add(backoff)
 		if kind != "" {
 			m.status = plugin.RemoteAccessStatus{State: plugin.RemoteAccessStateError, Message: errorMessage(kind)}
 		} else {
