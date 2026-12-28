@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-27T05:55:19Z",
+  "generatedAt": "2026-12-28T15:00:47Z",
   "plugins": [
     {
       "id": "bark",
@@ -193,6 +193,72 @@
       "minHostVersion": "1.4.8",
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/githubavatar",
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/githubavatar/README.md"
+    },
+    {
+      "id": "miniflux",
+      "name": "Miniflux适配",
+      "description": "把 Miniflux 实例的订阅与条目双向同步到 Krss：拉取订阅与条目，回写已读/未读与星标，并支持在 Krss 侧新建、修改、删除订阅。",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/miniflux-0.0.1-darwin_amd64.zip",
+          "sha256": "19b5e976208a43de4a1d8af81d2054c466cc811d73cdd0e0f83aa98466392316",
+          "size": 2924528,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "3NAFBcstQGBTfyca_J0Qm71dCUnS6jZUtJIekLfVBPN_GC4XhTYWA4VQXgpooW4-bnZga_J9jFBtj_3eytmsAw"
+          }
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/miniflux-0.0.1-darwin_arm64.zip",
+          "sha256": "09d95f5d91ea438c1f3f27fb6ecf7b6ac1a2656f354f45b8eeb8d495aa7890e6",
+          "size": 2704244,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "ZC4w4DlLPDBisx8zPR91-I_uExViFspkYmUEMsOZnMyTVjd4kn_w1b8AWpqV6CVJ28R7kBgyYv4XsUujk4jgBw"
+          }
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/miniflux-0.0.1-linux_amd64.zip",
+          "sha256": "5c3343f09e302920ae05ad5f26b2793e36fdc13adecdddb299ff2c20b0aee6a2",
+          "size": 2893637,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "lxtaX9OpF8s8WC-Q4XyMtdmv9-NoHk3SyLaeNoGCC0EqdFbkMv-Iw-Cc06Ik3PgIp5gx25e-4uCUfzZxTBYHBA"
+          }
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/miniflux-0.0.1-linux_arm64.zip",
+          "sha256": "8fc8e5596b1f7be62d486e35800e93a2b6080c7bb42de86bdf2f17881123fb42",
+          "size": 2618248,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "BpYA-7fcPUPhKKjDcyKOekHfYRNZylPyc22fAhLYdrw7eS2eBOsAxGBBvtUMCGKDkbkB3FNWDJJtuXFiDnW8BQ"
+          }
+        }
+      },
+      "icon": "miniflux",
+      "permissions": [
+        "network",
+        "sync.source"
+      ],
+      "network": {
+        "hosts": [
+          "*"
+        ],
+        "requestHeaders": [
+          "x-auth-token"
+        ]
+      },
+      "sdkVersion": "0.1.6",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/miniflux",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/miniflux/README.md"
     },
     {
       "id": "rsshub",
