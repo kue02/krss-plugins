@@ -1,0 +1,94 @@
+package plugin
+
+import "strings"
+
+// PermissionText 一个权限词的中英人话说明（由宿主下发给界面展示，插件侧不可覆盖）。
+type PermissionText struct {
+	Zh string `json:"zh"`
+	En string `json:"en"`
+}
+
+// PermissionSyncSource 「作为外部同步源」——允许插件声明 sync.source 能力：
+// 宿主按周期从它拉取订阅与条目、并把用户显式的已读/星标状态回写给它。
+// 能力 key 与权限词同名（plugin_sync_source_service 按 sync.source 派发），
+// 契约类型见 sdk/plugin/sync.go。
+const PermissionSyncSource = "sync.source"
+
+// permissionEntry 词表单一出处：顺序即 PermissionWords() 的排序。
+// 加词只在这里加一行（词 + 中英说明），IsValidPermission / PermissionWords /
+// PermissionDescription 全部从这张表派生，不再另抄。
+type permissionEntry struct {
+	Word string
+	Text PermissionText
+}
+
+// permissionTable 全部可授予的宿主能力词。
+//
+// 注意：PermissionSettings（"settings"）是宿主内部词，故意不在这张表内 ——
+// 它不是可向用户授予的能力，不出现在授权面板 / 安装确认清单里。
+var permissionTable = []permissionEntry{
+	{PermissionData, PermissionText{Zh: "读写插件自己的数据", En: "Read and write its own data"}},
+	{PermissionEntriesFull, PermissionText{Zh: "读取条目全文", En: "Read full entry content"}},
+	{PermissionEntriesRead, PermissionText{Zh: "读取条目（标题与摘要）", En: "Read entries (title and summary)"}},
+	{PermissionExport, PermissionText{Zh: "导出数据", En: "Export data"}},
+	{PermissionFeedsRead, PermissionText{Zh: "读取订阅列表", En: "Read feed list"}},
+	{PermissionFeedsWrite, PermissionText{Zh: "修改订阅（合并 / 改地址）", En: "Modify feeds (merge / change URL)"}},
+	{PermissionFiltersRead, PermissionText{Zh: "读取过滤规则", En: "Read filter rules"}},
+	{PermissionNetwork, PermissionText{Zh: "访问网络（由宿主代抓，只限声明的域名）", En: "Network access (fetched by the host, declared hosts only)"}},
+	{PermissionRemoteAccess, PermissionText{Zh: "提供远程访问（把 Krss 通过隧道开放到外网 / Tailnet）", En: "Provide remote access (expose Krss through a tunnel)"}},
+	{PermissionThemeWrite, PermissionText{Zh: "写入主题（应用 VS Code 配色）", En: "Write themes (apply VS Code color themes)"}},
+	{PermissionSyncSource, PermissionText{Zh: "作为外部同步源（拉取订阅与条目、回写已读/星标状态）", En: "Act as an external sync source (pull feeds & entries, write back read/starred state)"}},
+	{PermissionUICustom, PermissionText{Zh: "自绘界面面板", En: "Custom UI panels"}},
+}
+
+var permissionSet = func() map[string]bool {
+	out := make(map[string]bool, len(permissionTable))
+	for _, entry := range permissionTable {
+		out[entry.Word] = true
+	}
+	return out
+}()
+
+// IsValidPermission 判断一个权限串是否在契约词表内。
+//
+// settings.schema 动作声明的 RequirePermissions 必须逐条通过这里（且 ⊆ 插件 Meta.Permissions），
+// 否则该动作在归一时被丢弃、在 Invoke 时被拒绝——插件不能自造权限名绕过宿主的能力模型。
+// 空白裁剪在调用方做（与 DeclaresPermission / 授权链路同一口径）。
+func IsValidPermission(perm string) bool {
+	return permissionSet[perm]
+}
+
+// PermissionWords 权限词表里的全部词（按表内排序）。插件页、契约测试、宿主授权存储都用这一份，
+// 词表只有这一个出处。
+func PermissionWords() []string {
+	out := make([]string, len(permissionTable))
+	for i, entry := range permissionTable {
+		out[i] = entry.Word
+	}
+	return out
+}
+
+// PermissionDescription 取某个权限词的中英说明；未知词返回空文本（不编造）。
+func PermissionDescription(word string) PermissionText {
+	for _, entry := range permissionTable {
+		if entry.Word == word {
+			return entry.Text
+		}
+	}
+	return PermissionText{}
+}
+
+// PermissionDescriptions 全部权限词的说明（按 lang 取文本，zh / en；认不出来回落 zh）。
+// 返回 map 的键 = 权限词，值 = 该语言下的人话说明。
+func PermissionDescriptions(lang string) map[string]string {
+	lang = strings.ToLower(strings.TrimSpace(lang))
+	out := make(map[string]string, len(permissionTable))
+	for _, entry := range permissionTable {
+		if lang == "en" {
+			out[entry.Word] = entry.Text.En
+		} else {
+			out[entry.Word] = entry.Text.Zh
+		}
+	}
+	return out
+}
