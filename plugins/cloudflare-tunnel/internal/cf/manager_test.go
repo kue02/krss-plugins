@@ -156,8 +156,8 @@ func TestManager_RestartOnConfigChange(t *testing.T) {
 
 	require.Eventually(t, func() bool { return runner.runCount() == 1 }, 2*time.Second, 20*time.Millisecond)
 
-	store.vals["plugin.cloudflare-tunnel.mode"] = "token"
-	store.vals["plugin.cloudflare-tunnel.token"] = "t-abc-secret"
+	_ = store.Set(context.Background(), "plugin.cloudflare-tunnel.mode", "token")
+	_ = store.Set(context.Background(), "plugin.cloudflare-tunnel.token", "t-abc-secret")
 
 	require.Eventually(t, func() bool { return runner.runCount() == 2 }, 2*time.Second, 20*time.Millisecond)
 }
@@ -223,6 +223,70 @@ func TestManager_CancelStopsRunner(t *testing.T) {
 	require.Eventually(t, func() bool { return runner.runCount() == 1 }, 2*time.Second, 20*time.Millisecond)
 	cancel()
 
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("ctx 取消后 Manager 未退出")
+	}
+}
+
+// TestManager_RestartAndStopConcurrent 回归：热重启（stopCurrent 置 nil + 等旧 goroutine 收尾）
+// 与状态读取、进程退出并发跑，不得出现数据竞态或 close(nil channel) panic。
+func TestManager_RestartAndStopConcurrent(t *testing.T) {
+	store := newStore(map[string]string{"plugin.cloudflare-tunnel.mode": "quick"})
+	runner := &fakeRunner{}
+	logBuf := &strings.Builder{}
+	mgr := newTestManager(store, runner, logBuf)
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { mgr.Run(ctx); close(done) }()
+
+	require.Eventually(t, func() bool { return runner.runCount() == 1 }, 2*time.Second, 20*time.Millisecond)
+
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(2)
+	// 反复改配置触发热重启。
+	go func() {
+		defer wg.Done()
+		i := 0
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				i++
+				if i%2 == 0 {
+					_ = store.Set(context.Background(), "plugin.cloudflare-tunnel.mode", "quick")
+				} else {
+					_ = store.Set(context.Background(), "plugin.cloudflare-tunnel.mode", "token")
+					_ = store.Set(context.Background(), "plugin.cloudflare-tunnel.token", "t-abc-secret")
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+		}
+	}()
+	// 并发读状态快照。
+	go func() {
+		defer wg.Done()
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				_ = mgr.Status()
+				time.Sleep(time.Millisecond)
+			}
+		}
+	}()
+
+	time.Sleep(300 * time.Millisecond)
+	close(stop)
+	wg.Wait()
+
+	cancel()
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):

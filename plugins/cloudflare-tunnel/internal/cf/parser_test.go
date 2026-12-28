@@ -31,6 +31,10 @@ func TestParseLine_ErrorKind(t *testing.T) {
 		{"dial tcp 192.0.2.1:443: connection refused", errKindNetwork},
 		{"i/o timeout", errKindNetwork},
 		{"info: connection keepalive ok", ""},
+		// 数字串误命中防护：状态码按词边界匹配，4032 / 14290 / 4030 不算 403 / 429。
+		{"error code: 4032 bad gateway", ""},
+		{"request 14290 processed", ""},
+		{"listening on port 4030", ""},
 	}
 	for _, tc := range cases {
 		ev := parseLine(tc.line)

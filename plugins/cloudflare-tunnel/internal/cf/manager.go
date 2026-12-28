@@ -104,13 +104,17 @@ func (m *Manager) reconcile(ctx context.Context) {
 		m.status = unconfiguredStatus(cfg)
 	default:
 		child, cancel := context.WithCancel(ctx)
+		done := make(chan struct{})
+		runner := m.runner
 		m.cancel = cancel
-		m.done = make(chan struct{})
+		m.done = done
 		m.status = startingStatus(cfg)
 		sink := &managerSink{m: m}
+		// 闭包只引用局部快照（done/child/cfg/runner/sink），不碰 m.cancel/m.done/m.cfg：
+		// stopCurrent 会把字段置 nil，闭包读字段就会数据竞态，极端情况下 close(nil) panic。
 		go func() {
-			defer close(m.done)
-			m.onRunnerExit(cfg, m.runner.Run(child, cfg, sink))
+			defer close(done)
+			m.onRunnerExit(cfg, runner.Run(child, cfg, sink))
 		}()
 	}
 	m.mu.Unlock()
