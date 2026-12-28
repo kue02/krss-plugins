@@ -96,6 +96,6 @@
       "url_placeholder": "https://krss.example.com"
     }
   },
-  "sdkVersion": "0.1.4",
+  "sdkVersion": "0.1.6",
   "minHostVersion": "1.4.9"
 }
