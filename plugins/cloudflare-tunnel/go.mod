@@ -93,3 +93,6 @@ replace github.com/urfave/cli/v2 => github.com/ipostelnik/cli/v2 v2.3.1-0.202103
 replace github.com/quic-go/quic-go => github.com/chungthuang/quic-go v0.45.1-0.20250428085412-43229ad201fd
 
 replace gopkg.in/yaml.v3 => gopkg.in/yaml.v3 v3.0.1
+
+// 远程访问 SDK 尚未发布新 tag 时，使用仓库内置的 sdk/ 源副本（与宿主同批合并）。
+replace github.com/kue02/krss/sdk => ../../sdk

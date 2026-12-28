@@ -100,6 +100,6 @@ Funnel 模式默认同时在 Tailnet 内监听；不需要公网暴露时请切�
 - tailnet 内网 `:80` 单独起一个 `http.Server` 做 301 `http→https` 跳转（保留 Host/路径/查询串）；纳入 session 统一关停。
 - 状态目录：`<插件目录>/tsnet`；不调用 `Loopback()`；`LocalClient()` 仅用于取证书预热。
 
-> SDK 备注：本插件基于 SDK `v0.1.6` 构建。`sdk/v0.1.6` tag 尚未发布前，本地开发由仓库根目录的
-> `go.work`（不提交）指向宿主仓的 `sdk/` 目录；插件 `go.mod` 里**不含**本地路径 replace。
-> 合并发版前需先发 `sdk/v0.1.6` tag，krss-plugins CI / 独立构建才能解析到该版本。
+> SDK 备注：本插件基于 SDK `0.1.6` 构建。`remote.access` 契约尚未进入 SDK 发布 tag，
+> `go.mod` 通过相对 `replace` 指向仓库根 `sdk/` 源副本，独立构建与 CI 都不依赖本机 Krss
+> 检出或新的 SDK tag。待 SDK 对应版本发布后可移除副本与 `replace`。

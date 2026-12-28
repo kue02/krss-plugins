@@ -1,0 +1,20 @@
+package plugin
+
+// SDKVersion 本 SDK 的语义版本（SemVer 2.0.0，三段，不带 `v` 前缀）。
+//
+// 发版纪律：SDK 随宿主仓 `sdk/` 目录以 Go 子目录 module 形式发布，tag 形如
+// `sdk/vX.Y.Z`（见 docs/plugins/README.md「SDK 怎么引用」）。打这个 tag 时，
+// 本常量必须与 tag 中的版本号一致；SDK 有破坏性改动就 bump minor/major。
+//
+// 注意：集合树集成 / 打最终 tag 时，主代理可能把这里 bump 到最终 tag 版本，
+// 不要在本文件写死与 tag 不一致的值。
+//
+// 0.1.4（本批本地版本，未发布）：新增 sync.source 权限词与同步源契约（sync.go）、
+// 能力派发对 sync.source 走 5 分钟长预算；新增 remote.access 权限词、/remote-access 路由与
+// RemoteAccessProvider 远程访问契约（remote_access.go）。
+// **等 k 测试通过后再打本地/远端 tag `sdk/v0.1.4`，本批不推。**
+// 0.1.5（未发布）：SyncPushFailure 增加可选 Code（not_found 供宿主清理远端已删除条目的映射），向后兼容新增。
+// 0.1.6（未发布）：新增 sync.source op=feeds 轻量订阅元数据同步（SyncOpFeeds/SyncFeedsResult）与
+// manifest sync.metadataSync 可选能力声明；旧插件缺省不支持时宿主自动回退跳过，向后兼容新增。
+// 上一发布 tag：sdk/v0.1.3。
+const SDKVersion = "0.1.6"

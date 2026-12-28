@@ -41,7 +41,7 @@ Krss 官方外部插件：通过 **Cloudflare Tunnel** 把本机 Krss 开放到�
 ## 技术备注
 
 - 嵌入版本：`github.com/cloudflare/cloudflared v0.0.0-20260306125340-d2a87e9b9345`（cloudflared tag `2026.3.0`）。
-- SDK 依赖：`github.com/kue02/krss/sdk` 对应版本 tag 尚未发布。本地开发靠 worktree 根目录 `go.work` 指向本机 SDK 源码（`go.work` 已被 gitignore，不提交）；独立构建 / CI 需先发对应 SDK tag（集成树对齐 `sdk/v0.1.6`）后才能解析，在此之前不能脱离 workspace 单独构建。
+- SDK 依赖：基于 `github.com/kue02/krss/sdk` `0.1.6`；其中 `remote.access` 契约尚未进入 SDK 发布 tag，`go.mod` 通过相对 `replace` 指向仓库根 `sdk/` 源副本，独立构建与 CI 都不依赖本机 Krss 检出或新的 SDK tag。待 SDK 对应版本发布后可移除副本与 `replace`。
 - 命令行等价于（对齐官方 cloudflared / dsh-bridge，不显式指定协议与 metrics）：
   - 临时隧道：`cloudflared tunnel --no-autoupdate --url <KRSS_PLUGIN_API>`
   - 命名隧道：`cloudflared tunnel --no-autoupdate run --token <token>`

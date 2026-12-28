@@ -69,3 +69,6 @@ require (
 	golang.zx2c4.com/wireguard/windows v0.5.3 // indirect
 	gvisor.dev/gvisor v0.0.0-20250205023644-9414b50a5633 // indirect
 )
+
+// 远程访问 SDK 尚未发布新 tag 时，使用仓库内置的 sdk/ 源副本（与宿主同批合并）。
+replace github.com/kue02/krss/sdk => ../../sdk

@@ -1,0 +1,139 @@
+/**
+ * Krss 插件 UI 基础样式（可选）。
+ *
+ * 契约 v2 §6.4：插件页面自己写 CSS，这份只是「不写也能看得过去」的起点；引不引都不影响 bridge。
+ * 三条约定：
+ *   1. 全部规则放进 `@layer krss-plugin-ui`：layer 外（插件自有样式）天然优先，
+ *      插件想覆盖直接写同名类 / 后置样式即可，不需要 !important。
+ *   2. 选择器都是单类、低特异性；不使用元素选择器堆叠去压插件已有样式。
+ *   3. 颜色一律 var(--foreground, 兜底) / var(--background, 兜底)：跟着宿主主题走，
+ *      宿主没给（未 init / 自渲染）时用安全兜底值。
+ *
+ * 基础规则低特异性在先，可自写 CSS 覆盖（这是约定，不是禁止）。
+ */
+@layer krss-plugin-ui {
+  /* ---- 基线：只做最保守的排版归零，避免各浏览器默认样式打架 ---- */
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
+
+  :root {
+    color-scheme: light dark;
+  }
+
+  body {
+    margin: 0;
+    font-family:
+      system-ui,
+      -apple-system,
+      "Segoe UI",
+      "PingFang SC",
+      "Microsoft YaHei",
+      sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--foreground, #1a1a1a);
+    background: var(--background, #ffffff);
+  }
+
+  /* ---- 可选组件类 ---- */
+
+  .kc-card {
+    display: block;
+    padding: 16px;
+    border: 1px solid var(--border, rgba(0, 0, 0, 0.12));
+    border-radius: var(--radius, 12px);
+    background: var(--card, var(--surface, var(--background, #ffffff)));
+    color: var(--card-foreground, var(--foreground, #1a1a1a));
+  }
+
+  .kc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .kc-input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border, rgba(0, 0, 0, 0.16));
+    border-radius: var(--radius, 8px);
+    background: var(--background, #ffffff);
+    color: var(--foreground, #1a1a1a);
+    font: inherit;
+  }
+
+  .kc-input:focus-visible {
+    outline: 2px solid var(--accent, #3b82f6);
+    outline-offset: 1px;
+  }
+
+  .kc-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border: 1px solid var(--border, rgba(0, 0, 0, 0.16));
+    border-radius: var(--radius, 8px);
+    background: var(--surface, transparent);
+    color: var(--foreground, #1a1a1a);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .kc-button--primary {
+    border-color: transparent;
+    background: var(--accent, #2563eb);
+    color: var(--accent-foreground, #ffffff);
+  }
+
+  .kc-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .kc-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .kc-list__item {
+    padding: 10px 12px;
+    border: 1px solid var(--border, rgba(0, 0, 0, 0.1));
+    border-radius: var(--radius, 10px);
+    background: var(--surface, transparent);
+  }
+
+  .kc-empty {
+    padding: 24px 12px;
+    text-align: center;
+    color: var(--muted, rgba(0, 0, 0, 0.55));
+  }
+
+  .kc-error {
+    padding: 10px 12px;
+    border: 1px solid var(--danger, #dc2626);
+    border-radius: var(--radius, 8px);
+    color: var(--danger, #dc2626);
+    background: color-mix(in srgb, var(--danger, #dc2626) 8%, transparent);
+  }
+
+  .kc-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    line-height: 1.4;
+    background: var(--muted, rgba(0, 0, 0, 0.08));
+    color: var(--foreground, #1a1a1a);
+  }
+}
