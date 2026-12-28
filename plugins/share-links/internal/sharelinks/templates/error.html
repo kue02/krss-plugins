@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · Krss 只读分享</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f5f5f2; color: #1a1714; font-family: -apple-system, BlinkMacSystemFont, "MiSans", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif; line-height: 1.6; -webkit-text-size-adjust: 100%; }
+  main { max-width: 720px; margin: 0 auto; padding: 64px 20px; }
+  h1 { font-size: 22px; line-height: 1.35; margin: 0 0 6px; }
+  p { font-size: 14px; color: #6b6357; margin: 0; }
+  footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #e3ddd2; font-size: 12px; color: #655d52; }
+  @media (max-width: 480px) {
+    main { padding: 48px 16px; }
+    h1 { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>{{.Title}}</h1>
+  <p>{{.Message}}</p>
+  <footer>由 Krss 生成 · 只读分享</footer>
+</main>
+</body>
+</html>

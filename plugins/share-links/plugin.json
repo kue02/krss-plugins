@@ -1,0 +1,86 @@
+{
+  "id": "share-links",
+  "name": "只读分享链接",
+  "description": "把视图、文件夹或订阅组合成匿名只读网页、JSON 与 Atom 链接。",
+  "version": "0.0.1",
+  "sdkVersion": "0.1.7",
+  "minHostVersion": "1.4.8",
+  "transport": "http",
+  "entrypoint": "./share-links",
+  "autostart": false,
+  "capabilities": [
+    "action",
+    "settings",
+    "public-http"
+  ],
+  "icon": "link",
+  "permissions": [
+    "data",
+    "entries:full",
+    "feeds:read",
+    "filters:read",
+    "ui:custom",
+    "public:http"
+  ],
+  "publicRoutes": [
+    {
+      "prefix": "/share"
+    }
+  ],
+  "contributions": [
+    {
+      "id": "panel",
+      "surface": "settings.section",
+      "page": "index.html",
+      "label": "只读分享链接",
+      "icon": "link",
+      "selection": "none",
+      "height": 640
+    },
+    {
+      "id": "act-list-targets",
+      "surface": "settings.section",
+      "action": "listTargets",
+      "label": "列出分享目标",
+      "selection": "none"
+    },
+    {
+      "id": "act-list-links",
+      "surface": "settings.section",
+      "action": "listLinks",
+      "label": "列出分享链接",
+      "selection": "none"
+    },
+    {
+      "id": "act-create-link",
+      "surface": "settings.section",
+      "action": "createLink",
+      "label": "创建分享链接",
+      "selection": "none"
+    },
+    {
+      "id": "act-revoke-link",
+      "surface": "settings.section",
+      "action": "revokeLink",
+      "label": "撤销分享链接",
+      "selection": "none"
+    },
+    {
+      "id": "share-folder",
+      "surface": "folder.contextmenu",
+      "action": "shareFolder",
+      "label": "分享",
+      "icon": "share2",
+      "selection": "none"
+    },
+    {
+      "id": "share-filter",
+      "surface": "filter.contextmenu",
+      "action": "shareFilter",
+      "label": "分享",
+      "icon": "share2",
+      "selection": "none"
+    }
+  ],
+  "publish": false
+}

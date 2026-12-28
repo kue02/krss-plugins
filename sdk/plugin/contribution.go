@@ -19,6 +19,8 @@ const (
 	SurfaceEntryReaderToolbar Surface = "entry.reader.toolbar"
 	SurfaceEntryReaderBody    Surface = "entry.reader.body"
 	SurfaceFeedContextMenu    Surface = "feed.contextmenu"
+	SurfaceFolderContextMenu  Surface = "folder.contextmenu"
+	SurfaceFilterContextMenu  Surface = "filter.contextmenu"
 	SurfaceFilterEditorFooter Surface = "filter.editor.footer"
 	SurfaceSettingsSection    Surface = "settings.section"
 	SurfaceAppCommand         Surface = "app.command"
@@ -37,6 +39,8 @@ var Surfaces = []Surface{
 	SurfaceEntryReaderToolbar,
 	SurfaceEntryReaderBody,
 	SurfaceFeedContextMenu,
+	SurfaceFolderContextMenu,
+	SurfaceFilterContextMenu,
 	SurfaceFilterEditorFooter,
 	SurfaceSettingsSection,
 	SurfaceAppCommand,
@@ -70,12 +74,13 @@ type Selection struct {
 	EntryIDs  []int64    `json:"entryIds,omitempty"`
 	FeedIDs   []int64    `json:"feedIds,omitempty"`
 	FilterID  *int64     `json:"filterId,omitempty"`
+	FolderID  *int64     `json:"folderId,omitempty"`
 	ViewID    *int64     `json:"viewId,omitempty"`
 	TextRange *TextRange `json:"textRange,omitempty"`
 }
 
 func (s Selection) IsEmpty() bool {
-	return len(s.EntryIDs) == 0 && len(s.FeedIDs) == 0 && s.FilterID == nil && s.ViewID == nil && s.TextRange == nil
+	return len(s.EntryIDs) == 0 && len(s.FeedIDs) == 0 && s.FilterID == nil && s.FolderID == nil && s.ViewID == nil && s.TextRange == nil
 }
 
 // Contribution 是插件声明的一条界面贡献。
@@ -111,6 +116,9 @@ type Contribution struct {
 	MatchSpec *MatchSpec `json:"matchSpec,omitempty"`
 	// Order 同挂点内的排序权重（小的在前，缺省 0）。前端按它稳定升序排列面板。
 	Order int `json:"order,omitempty"`
+	// Height 沙箱富页面（settings.section page）的建议高度（px；0 = 宿主默认 420）。
+	// 只对带 Page 的富面板生效，宿主会收敛到安全区间。
+	Height int `json:"height,omitempty"`
 	// Permissions 由宿主在聚合时注入该插件声明的 Meta.Permissions（与 View.Permissions 同口径），
 	// 前端据此建沙箱 bridge（缺了 network / data 之类会 permission denied）。
 	Permissions []string `json:"permissions,omitempty"`
@@ -203,6 +211,9 @@ type InvokeRequest struct {
 	// Lang 当前界面语言（K0 · F1 插件 i18n）：宿主把 zh / en 带给插件，
 	// 插件用它给动态文案选字典（静态文案走 {"$t":"key"} 由宿主解析）。空 = 插件自己回落。
 	Lang string `json:"lang,omitempty"`
+	// BaseURL 当前对外访问的站点 origin（宿主按请求 Host / 代理头注入，尾不带 /），
+	// 供插件拼完整公开链接；不是用户输入，仅宿主填写。
+	BaseURL string `json:"baseUrl,omitempty"`
 	// FeedStats 订阅统计（键 = feed id 字符串）：settings.section 动作声明 feeds:read 时宿主按注入的
 	// 全量 feeds 逐条填条目数 / 星标数，供 RSSHub review detail 展示「源/目标各几条」（与主树合并弹框同口径）。
 	FeedStats map[string]FeedStat `json:"feedStats,omitempty"`
@@ -298,6 +309,7 @@ func (s *Selection) UnmarshalJSON(data []byte) error {
 		EntryIDs  []json.RawMessage `json:"entryIds"`
 		FeedIDs   []json.RawMessage `json:"feedIds"`
 		FilterID  json.RawMessage   `json:"filterId"`
+		FolderID  json.RawMessage   `json:"folderId"`
 		ViewID    json.RawMessage   `json:"viewId"`
 		TextRange *TextRange        `json:"textRange"`
 	}
@@ -316,6 +328,10 @@ func (s *Selection) UnmarshalJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
+	folderID, err := parseIDPtr(raw.FolderID)
+	if err != nil {
+		return err
+	}
 	viewID, err := parseIDPtr(raw.ViewID)
 	if err != nil {
 		return err
@@ -324,6 +340,7 @@ func (s *Selection) UnmarshalJSON(data []byte) error {
 		EntryIDs:  entryIDs,
 		FeedIDs:   feedIDs,
 		FilterID:  filterID,
+		FolderID:  folderID,
 		ViewID:    viewID,
 		TextRange: raw.TextRange,
 	}

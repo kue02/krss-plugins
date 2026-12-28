@@ -13,6 +13,7 @@
 //	POST /fetch-classifiers/:id     失败归类（{feed, statusCode, bodyHead, error} → {message}）
 //	POST /decorate                  正文装饰区间（DecorateRequest → {decorations}）
 //	POST /capabilities/:key         能力注册表派发（CapabilityRequest → CapabilityResult）
+//	POST /public                    匿名公开只读路由（PublicHTTPRequest → PublicHTTPResponse）
 //	GET  /ui/<rest>                 插件自带界面资源（56-26：实现 plugin.UIAssets 即可；
 //	                                bridge.js 由 SDK 自己发，插件不必带）
 //
@@ -136,6 +137,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc(plugin.RouteCapabilities, s.capability)
 	mux.HandleFunc(plugin.RouteTasks, s.task)
 	mux.HandleFunc(plugin.RouteRemoteAccess, s.remoteAccess)
+	mux.HandleFunc(plugin.RoutePublic, s.publicHTTP)
 	return mux
 }
 
@@ -619,6 +621,9 @@ func (s *server) capabilities() []string {
 	if _, ok := s.plugin.(plugin.RemoteAccessProvider); ok {
 		caps = append(caps, "remote-access")
 	}
+	if _, ok := s.plugin.(plugin.PublicHTTPProvider); ok {
+		caps = append(caps, plugin.CapabilityPublicHTTP)
+	}
 	return caps
 }
 
@@ -635,6 +640,31 @@ func (s *server) remoteAccess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, provider.RemoteAccess(r.Context()))
+}
+
+// publicHTTP POST /public：匿名公开只读请求（宿主按 manifest.publicRoutes 匹配并完成限流/安全头后转发）。
+// 插件实现 PublicHTTPProvider 才会注册可用；未实现 / 非 POST 分别回 404 / 405。
+func (s *server) publicHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	provider, ok := s.plugin.(plugin.PublicHTTPProvider)
+	if !ok {
+		writeError(w, http.StatusNotFound, errors.New("公开路由未实现（插件没有实现 PublicHTTPProvider）"))
+		return
+	}
+	var req plugin.PublicHTTPRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	resp, err := provider.ServePublic(r.Context(), req)
+	if err != nil {
+		writeJSON(w, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, resp)
 }
 
 // parseURLOrNil 解析 URL 字符串；空串 / 解析失败返回 nil（插件侧 Match* 需容忍 nil）。

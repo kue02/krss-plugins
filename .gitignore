@@ -19,5 +19,9 @@ plugins/**
 !plugins/**/ui/**
 !plugins/**/internal/**/ui/**
 
+# 插件内嵌 go:embed 的页面模板（如只读分享的公开 HTML 页）
+!plugins/**/templates/**
+!plugins/**/internal/**/templates/**
+
 # 本地多代理 worktree 目录
 .agents/

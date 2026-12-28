@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>只读分享链接</title>
+    <link rel="stylesheet" href="./plugin-ui.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="app" class="sl-root" data-state="loading">
+      <header class="sl-head">
+        <div class="sl-head-main">
+          <h1 class="sl-title" data-i18n="heading">分享链接</h1>
+          <p class="sl-intro" data-i18n="intro">
+            把视图、文件夹或订阅组合成匿名只读页面，也可订阅 Atom / JSON。
+          </p>
+        </div>
+        <button id="refresh-btn" class="sl-icon-btn" type="button" aria-label="刷新" title="刷新">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 11a8 8 0 1 0-2.34 5.66" />
+            <path d="M20 4v7h-7" />
+          </svg>
+        </button>
+      </header>
+
+      <section class="sl-panel" aria-labelledby="create-title">
+        <div class="sl-section-head">
+          <h2 id="create-title" data-i18n="new_title">新建分享</h2>
+          <span class="sl-step" data-i18n="new_step">选目标 · 设有效期 · 生成</span>
+        </div>
+
+        <form id="create-form" novalidate>
+          <div class="sl-field">
+            <label class="sl-label" for="target-select" data-i18n="target_label">分享目标</label>
+            <div class="sl-select-wrap">
+              <select id="target-select" class="sl-select" disabled>
+                <option value="" data-i18n="target_placeholder">选择视图或文件夹…</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="feeds-picker" class="sl-subcard">
+            <div class="sl-subhead">
+              <span class="sl-subtitle" data-i18n="feeds_title">或选择订阅</span>
+              <span id="feeds-count" class="sl-count-pill">0</span>
+            </div>
+            <p class="sl-hint" data-i18n="feeds_hint">与视图 / 文件夹互斥，可多选</p>
+            <input id="feed-search" class="sl-input sl-search" type="search" autocomplete="off" placeholder="搜索订阅…" aria-label="搜索订阅" />
+            <div id="feed-chips" class="sl-chips" aria-live="polite"></div>
+            <div id="feed-options" class="sl-feed-options" role="group" aria-label="订阅列表"></div>
+            <p id="feed-empty" class="sl-feed-empty" hidden>没有匹配的订阅</p>
+          </div>
+
+          <div class="sl-options-row">
+            <div class="sl-field">
+              <label class="sl-label" for="expiry-select" data-i18n="expiry_label">有效期</label>
+              <div class="sl-select-wrap">
+                <select id="expiry-select" class="sl-select">
+                  <option value="1" data-i18n="expiry_1">1 天</option>
+                  <option value="7" data-i18n="expiry_7">7 天</option>
+                  <option value="30" selected data-i18n="expiry_30">30 天</option>
+                  <option value="0" data-i18n="expiry_0">永久</option>
+                </select>
+              </div>
+            </div>
+            <label class="sl-switch-row" for="web-enabled">
+              <span class="sl-switch-copy">
+                <strong data-i18n="web_label">开放网页版</strong>
+                <small data-i18n="web_hint">关闭后仍可用 Atom / JSON</small>
+              </span>
+              <input id="web-enabled" class="sl-switch" type="checkbox" role="switch" checked />
+            </label>
+          </div>
+
+          <div id="create-error" class="sl-inline-error" role="alert" hidden>
+            <span class="sl-inline-error-text"></span>
+            <button id="create-error-retry" class="sl-link-btn" type="button" hidden data-i18n="retry">重试</button>
+          </div>
+
+          <button id="create-btn" class="sl-btn sl-btn-primary sl-create-btn" type="button" disabled>
+            <span data-i18n="create">生成分享链接</span>
+          </button>
+        </form>
+      </section>
+
+      <section class="sl-list-section" aria-labelledby="links-title">
+        <div class="sl-section-head sl-list-head">
+          <h2 id="links-title" data-i18n="links_title">已有链接</h2>
+          <span id="links-count-text" class="sl-step"></span>
+        </div>
+
+        <div id="links-skeleton" class="sl-skeleton" aria-hidden="true">
+          <div class="sl-skeleton-card">
+            <div class="sl-skeleton-line sl-skeleton-line--title"></div>
+            <div class="sl-skeleton-line sl-skeleton-line--meta"></div>
+            <div class="sl-skeleton-line sl-skeleton-line--url"></div>
+            <div class="sl-skeleton-actions">
+              <div class="sl-skeleton-pill"></div>
+              <div class="sl-skeleton-pill"></div>
+              <div class="sl-skeleton-pill"></div>
+            </div>
+          </div>
+          <div class="sl-skeleton-card">
+            <div class="sl-skeleton-line sl-skeleton-line--title sl-skeleton-line--short"></div>
+            <div class="sl-skeleton-line sl-skeleton-line--meta"></div>
+            <div class="sl-skeleton-line sl-skeleton-line--url"></div>
+            <div class="sl-skeleton-actions">
+              <div class="sl-skeleton-pill"></div>
+              <div class="sl-skeleton-pill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="links-error" class="sl-inline-error" role="alert" hidden>
+          <span class="sl-inline-error-text"></span>
+          <button id="links-error-retry" class="sl-link-btn" type="button" data-i18n="retry">重试</button>
+        </div>
+
+        <div id="links-empty" class="sl-empty" hidden>
+          <div class="sl-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.7 5.23" />
+              <path d="M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 0 0 7.07 7.07l1.41-1.41" />
+            </svg>
+          </div>
+          <div class="sl-empty-title" data-i18n="empty_title">还没有分享链接</div>
+          <p class="sl-empty-desc" data-i18n="empty_desc">
+            在上面选择视图、文件夹或订阅，生成的链接会出现在这里。
+          </p>
+        </div>
+
+        <ul id="links-list" class="sl-links"></ul>
+      </section>
+
+      <div id="toast" class="sl-toast" role="status" aria-live="polite"></div>
+    </div>
+    <script src="./bridge.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

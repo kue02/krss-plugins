@@ -35,6 +35,7 @@ var permissionTable = []permissionEntry{
 	{PermissionFeedsWrite, PermissionText{Zh: "修改订阅（合并 / 改地址）", En: "Modify feeds (merge / change URL)"}},
 	{PermissionFiltersRead, PermissionText{Zh: "读取过滤规则", En: "Read filter rules"}},
 	{PermissionNetwork, PermissionText{Zh: "访问网络（由宿主代抓，只限声明的域名）", En: "Network access (fetched by the host, declared hosts only)"}},
+	{PermissionPublicHTTP, PermissionText{Zh: "提供匿名公开只读路由（由宿主限流并转发）", En: "Serve public read-only routes (rate-limited and proxied by host)"}},
 	{PermissionRemoteAccess, PermissionText{Zh: "提供远程访问（把 Krss 通过隧道开放到外网 / Tailnet）", En: "Provide remote access (expose Krss through a tunnel)"}},
 	{PermissionThemeWrite, PermissionText{Zh: "写入主题（应用 VS Code 配色）", En: "Write themes (apply VS Code color themes)"}},
 	{PermissionSyncSource, PermissionText{Zh: "作为外部同步源（拉取订阅与条目、回写已读/星标状态）", En: "Act as an external sync source (pull feeds & entries, write back read/starred state)"}},

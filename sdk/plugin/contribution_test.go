@@ -18,6 +18,9 @@ func TestSurfaces(t *testing.T) {
 		require.True(t, plugin.IsSupportedSurface(s), "列在 Surfaces 里的必须被认可：%s", s)
 	}
 	require.NotEmpty(t, plugin.Surfaces)
+	require.True(t, plugin.IsSupportedSurface(plugin.SurfaceFolderContextMenu))
+	require.True(t, plugin.IsSupportedSurface(plugin.SurfaceFilterContextMenu))
+	require.True(t, plugin.IsSupportedSurface(plugin.SurfaceFeedContextMenu))
 }
 
 // TestSurfaces_UnknownRejected 名单外的一律不认（插件不能自造插入位置）。
@@ -36,6 +39,9 @@ func TestSelection(t *testing.T) {
 	filterID := int64(3)
 	require.False(t, plugin.Selection{FilterID: &filterID}.IsEmpty())
 
+	folderID := int64(5)
+	require.False(t, plugin.Selection{FolderID: &folderID}.IsEmpty(), "folder.contextmenu 的 folderId 不能算空选区")
+
 	viewID := int64(4)
 	require.False(t, plugin.Selection{ViewID: &viewID}.IsEmpty())
 
@@ -46,19 +52,43 @@ func TestSelection(t *testing.T) {
 // 手写 curl 发数字也得认；19 位 id 必须原样还原。
 func TestSelection_UnmarshalAcceptsStringIDs(t *testing.T) {
 	var got plugin.Selection
-	require.NoError(t, json.Unmarshal([]byte(`{"entryIds":["2114685590489272320"],"feedIds":[1],"filterId":"2100484683115532288","viewId":2}`), &got))
+	require.NoError(t, json.Unmarshal([]byte(`{"entryIds":["2114685590489272320"],"feedIds":[1],"filterId":"2100484683115532288","folderId":"2100484683115532999","viewId":2}`), &got))
 	require.Equal(t, []int64{2114685590489272320}, got.EntryIDs)
 	require.Equal(t, []int64{1}, got.FeedIDs)
 	require.NotNil(t, got.FilterID)
 	require.Equal(t, int64(2100484683115532288), *got.FilterID)
+	require.NotNil(t, got.FolderID)
+	require.Equal(t, int64(2100484683115532999), *got.FolderID)
 	require.NotNil(t, got.ViewID)
 	require.Equal(t, int64(2), *got.ViewID)
+
+	// 数字形式也认。
+	var numeric plugin.Selection
+	require.NoError(t, json.Unmarshal([]byte(`{"folderId":42}`), &numeric))
+	require.NotNil(t, numeric.FolderID)
+	require.Equal(t, int64(42), *numeric.FolderID)
 }
 
 // TestSelection_UnmarshalRejectsGarbage 非数字 id 要报错，不能静默变 0。
 func TestSelection_UnmarshalRejectsGarbage(t *testing.T) {
 	var got plugin.Selection
 	require.Error(t, json.Unmarshal([]byte(`{"entryIds":["abc"]}`), &got))
+}
+
+// TestContribution_HeightAndInvokeBaseURL 通用小补齐：富面板 height、动作直调 baseUrl。
+func TestContribution_HeightAndInvokeBaseURL(t *testing.T) {
+	raw, err := json.Marshal(plugin.Contribution{ID: "panel", Surface: plugin.SurfaceSettingsSection, Page: "index.html", Height: 520})
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"height":520`)
+
+	raw, err = json.Marshal(plugin.InvokeRequest{Action: "share", BaseURL: "https://krss.example"})
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"baseUrl":"https://krss.example"`)
+
+	// 旧结果（message only）保持无多余字段。
+	raw, err = json.Marshal(plugin.InvokeResult{Kind: plugin.ResultKindDialog, Payload: json.RawMessage(`{"title":"t","copy":"https://x"}`)})
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"kind":"dialog"`)
 }
 
 // TestInvokeResult_FilesJSON 导出文件走 InvokeResult.Files（56-30）：

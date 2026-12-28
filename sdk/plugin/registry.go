@@ -71,6 +71,19 @@ func (r *Registry) Register(p Plugin) error {
 	if _, dup := r.plugins[meta.ID]; dup {
 		return fmt.Errorf("plugin: 重复注册 %q", meta.ID)
 	}
+	if err := ValidatePublicRoutes(meta.PublicRoutes); err != nil {
+		return fmt.Errorf("plugin %s: 公开路由声明无效: %w", meta.ID, err)
+	}
+	if len(meta.PublicRoutes) > 0 && !DeclaresPermission(meta, PermissionPublicHTTP) {
+		return fmt.Errorf("plugin %s: 公开路由声明无效: 声明 publicRoutes 必须同时声明 public:http 权限", meta.ID)
+	}
+	existingRoutes := make(map[string][]PublicRoute, len(r.plugins))
+	for id, existing := range r.plugins {
+		existingRoutes[id] = existing.Meta().PublicRoutes
+	}
+	if err := PublicRouteConflictWith(meta.ID, existingRoutes, meta.PublicRoutes); err != nil {
+		return fmt.Errorf("plugin %s: %w", meta.ID, err)
+	}
 	r.plugins[meta.ID] = p
 	// 首次启停位：Meta.DefaultEnabled 说了算；nil = 默认启用（稳定能力的口径）。
 	// DB 里有记录时由 LoadEnabled 覆盖（service.ensureBuiltin 负责落库）。
