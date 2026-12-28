@@ -23,6 +23,11 @@ func (p *Plugin) Pull(ctx context.Context, cursor string) (*plugin.SyncPullResul
 		return nil, err
 	}
 	if cur.Since > 0 {
+		// 持久化游标只回 since（stage 为空、offset=0）：默认落到变更阶段起点，
+		// 否则 switch 落空会返回 nil Pull，宿主报「缺少 pull 字段」。
+		if cur.Stage == "" {
+			cur.Stage = stageChange
+		}
 		return p.pullIncremental(ctx, cur)
 	}
 	return p.pullFirstRound(ctx, cur)
@@ -105,7 +110,7 @@ func (p *Plugin) pullIncremental(ctx context.Context, cur pullCursor) (*plugin.S
 	}
 
 	switch cur.Stage {
-	case stageChange:
+	case "", stageChange:
 		// 增量轮第一页（offset=0）同样整刷订阅+分类，与远端对账改名/删除/换分组；
 		// 后续分页与 after 阶段不再重复带清单。
 		var feedList []plugin.SyncFeed

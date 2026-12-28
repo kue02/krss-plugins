@@ -287,3 +287,88 @@ func TestPull_FirstRoundMultiPage(t *testing.T) {
 	}
 	require.GreaterOrEqual(t, nonEmpty, 3, "至少三页非空续翻")
 }
+
+// TestPull_DoneCursorEmptyStageReentersIncremental H1 回归：首轮 Done 后持久化的仅 since 游标
+// （stage 为空、offset=0）再次进入时必须落到增量 changed 阶段，返回非 nil Pull 并在首页整刷清单。
+func TestPull_DoneCursorEmptyStageReentersIncremental(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/categories":
+			w.Write([]byte(`[{"id":2,"title":"News"}]`))
+		case "/v1/feeds":
+			w.Write([]byte(`[{"id":1,"feed_url":"https://example.org/feed.xml","site_url":"https://example.org/","title":"Example","category":{"id":2,"title":"News"}}]`))
+		case "/v1/entries":
+			w.Write([]byte(entriesResponse()))
+		}
+	}
+	p, calls := newHarness(t, handler)
+	ctx := context.Background()
+
+	// 1. 完整首轮跑到 Done
+	cursor := ""
+	var doneCursor string
+	for {
+		res, err := p.Pull(ctx, cursor)
+		require.NoError(t, err)
+		if res.Done {
+			doneCursor = res.NextCursor
+			break
+		}
+		cursor = res.NextCursor
+	}
+	require.NotEmpty(t, doneCursor)
+
+	// 2. 持久化游标解码：Stage 为空、仅带 since
+	var cur struct {
+		Since  int64  `json:"since"`
+		Stage  string `json:"stage"`
+		Offset int    `json:"offset"`
+	}
+	raw, err := base64.StdEncoding.DecodeString(doneCursor)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &cur))
+	require.Greater(t, cur.Since, int64(0))
+	require.Empty(t, cur.Stage)
+	require.Zero(t, cur.Offset)
+
+	// 3. 原样回传 Done 游标（stage 为空）：必须落到增量阶段，返回非 nil Pull 并整刷清单
+	res, err := p.Pull(ctx, doneCursor)
+	require.NoError(t, err)
+	require.NotNil(t, res, "增量游标 stage 为空时 Pull 不能返回 nil")
+	require.True(t, res.ReplaceFeeds, "增量首页必须整刷订阅清单")
+	require.Len(t, res.Feeds, 1)
+	require.False(t, res.Done)
+
+	var changedHit bool
+	for _, c := range *calls {
+		if strings.Contains(c.query, "changed_after=") {
+			changedHit = true
+		}
+	}
+	require.True(t, changedHit, "应命中 changed_after 查询")
+}
+
+// TestPull_IncrementalCursorEmptyStageDirect 直接构造 {since, stage:"", offset:0} 游标，验证默认到 changed 阶段。
+func TestPull_IncrementalCursorEmptyStageDirect(t *testing.T) {
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/categories":
+			w.Write([]byte(`[{"id":2,"title":"News"}]`))
+		case "/v1/feeds":
+			w.Write([]byte(`[{"id":1,"feed_url":"https://example.org/feed.xml","site_url":"https://example.org/","title":"Example","category":{"id":2,"title":"News"}}]`))
+		case "/v1/entries":
+			w.Write([]byte(entriesResponse()))
+		}
+	}
+	p, _ := newHarness(t, handler)
+	raw, err := json.Marshal(map[string]any{"v": 1, "since": 1700000000, "stage": "", "offset": 0})
+	require.NoError(t, err)
+	cursor := base64.StdEncoding.EncodeToString(raw)
+
+	res, err := p.Pull(context.Background(), cursor)
+	require.NoError(t, err)
+	require.NotNil(t, res)
+	require.True(t, res.ReplaceFeeds)
+	require.Len(t, res.Feeds, 1)
+	require.False(t, res.Done)
+}
