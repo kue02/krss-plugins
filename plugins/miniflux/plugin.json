@@ -4,7 +4,7 @@
   "title": {
     "$t": "title"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "transport": "http",
   "entrypoint": "./miniflux",
   "capabilities": [
@@ -15,7 +15,7 @@
     "network",
     "sync.source"
   ],
-  "description": "把 Miniflux 实例的订阅与条目双向同步到 Krss：拉取订阅与条目，回写已读/未读与星标，并支持在 Krss 侧新建、修改、删除订阅；也可将托管订阅脱离为普通本地 RSS 订阅（仅解除 Krss 侧同步托管，不取消 Miniflux 里的订阅）。",
+  "description": "把 Miniflux 实例的订阅与条目双向同步到 Krss：拉取订阅与条目，回写已读/未读与星标，并支持在 Krss 侧新建、修改、删除订阅。",
   "author": "Krss",
   "icon": "miniflux",
   "network": {
@@ -128,20 +128,5 @@
       "title": "Miniflux Adapter"
     }
   },
-  "sdkVersion": "0.1.5",
-  "contributions": [
-    {
-      "id": "convertToLocal",
-      "surface": "feed.contextmenu",
-      "action": "convertToLocal",
-      "label": "转换为订阅",
-      "icon": "download",
-      "selection": "single",
-      "matchOwnerPlugin": true,
-      "requirePermissions": [
-        "sync.source"
-      ],
-      "confirm": "只解除 Krss 与 Miniflux 的同步托管，不会取消 Miniflux 里的订阅。现有条目、已读/未读、星标、文件夹和本地设置都会保留；采集、保留、屏蔽、重写四条规则不会迁移到 Krss（仍保留在 Miniflux，但 Krss 本地抓取不会执行它们）。转换后该订阅成为普通本地 RSS 订阅。"
-    }
-  ]
+  "sdkVersion": "0.1.5"
 }

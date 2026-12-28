@@ -161,13 +161,14 @@ func TestTestConnection_MissingSettings(t *testing.T) {
 	require.Contains(t, err.Error(), "API Token")
 }
 
-// TestPlugin_MetaAndManifestNameAndVersion 插件改名 Miniflux适配 / Miniflux Adapter，版本按 SemVer 升到 0.2.0。
+// TestPlugin_MetaAndManifestNameAndVersion 插件改名 Miniflux适配 / Miniflux Adapter；
+// 0.3.0 移除插件侧转换贡献/动作（宿主原生接管，按 SemVer 0.x 行为/接口移除升 minor）。
 func TestPlugin_MetaAndManifestNameAndVersion(t *testing.T) {
 	p, _ := newHarness(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{}`)) })
 	meta := p.Meta()
 	require.Equal(t, "miniflux", meta.ID)
 	require.Equal(t, "Miniflux适配", meta.Name)
-	require.Equal(t, "0.2.0", meta.Version)
+	require.Equal(t, "0.3.0", meta.Version)
 
 	raw, err := os.ReadFile("../../plugin.json")
 	require.NoError(t, err)
@@ -180,90 +181,33 @@ func TestPlugin_MetaAndManifestNameAndVersion(t *testing.T) {
 		Version       string                       `json:"version"`
 		I18n          map[string]map[string]string `json:"i18n"`
 		Contributions []struct {
-			ID                 string   `json:"id"`
-			Surface            string   `json:"surface"`
-			Action             string   `json:"action"`
-			Label              string   `json:"label"`
-			Icon               string   `json:"icon"`
-			Selection          string   `json:"selection"`
-			MatchOwnerPlugin   bool     `json:"matchOwnerPlugin"`
-			RequirePermissions []string `json:"requirePermissions"`
-			Confirm            string   `json:"confirm"`
+			ID      string `json:"id"`
+			Surface string `json:"surface"`
+			Action  string `json:"action"`
 		} `json:"contributions"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &manifest))
 	require.Equal(t, "miniflux", manifest.ID, "插件 id 不变，设置/授权/映射不丢")
 	require.Equal(t, "Miniflux适配", manifest.Name)
-	require.Equal(t, "0.2.0", manifest.Version)
+	require.Equal(t, "0.3.0", manifest.Version)
 	require.Equal(t, "Miniflux适配", manifest.I18n["zh"]["title"])
 	require.Equal(t, "Miniflux Adapter", manifest.I18n["en"]["title"])
-	require.Len(t, manifest.Contributions, 1)
-	c := manifest.Contributions[0]
-	require.Equal(t, "convertToLocal", c.ID)
-	require.Equal(t, "feed.contextmenu", c.Surface)
-	require.Equal(t, "convertToLocal", c.Action)
-	require.Equal(t, "转换为订阅", c.Label)
-	require.Equal(t, "download", c.Icon)
-	require.Equal(t, "single", c.Selection)
-	require.True(t, c.MatchOwnerPlugin, "只在订阅由本插件托管时显示")
-	require.Equal(t, []string{"sync.source"}, c.RequirePermissions, "复用已有授权，不新增需重授权 permission")
-	require.Contains(t, c.Confirm, "不会取消 Miniflux 里的订阅")
-	require.Contains(t, c.Confirm, "四条规则")
-	require.Contains(t, c.Confirm, "不会迁移到 Krss")
+	require.Empty(t, manifest.Contributions, "转换入口已收敛为宿主原生，插件不得再声明 feed.contextmenu 贡献")
 }
 
-func convertAction(t *testing.T, p *miniflux.Plugin) plugin.Action {
-	t.Helper()
-	for _, a := range p.Actions() {
-		if a.ID() == "convertToLocal" {
-			return a
-		}
-	}
-	t.Fatal("缺少 convertToLocal 动作")
-	return nil
-}
-
-// TestConvertToLocalAction_ReturnsHostOpsWithoutRemoteCall 右键动作只产出通用 hostOps，不访问远端。
-func TestConvertToLocalAction_ReturnsHostOpsWithoutRemoteCall(t *testing.T) {
-	calls := 0
-	p, _ := newHarness(t, func(w http.ResponseWriter, _ *http.Request) {
-		calls++
-		w.Write([]byte(`{}`))
-	})
-	action := convertAction(t, p)
-	require.Equal(t, "转换为订阅", action.Label())
-	invoker, ok := action.(plugin.Invoker)
-	require.True(t, ok)
-
-	res, err := invoker.Invoke(context.Background(), plugin.InvokeRequest{
-		Surface:   plugin.SurfaceFeedContextMenu,
-		Selection: plugin.Selection{FeedIDs: []int64{123456789}},
-	})
-	require.NoError(t, err)
-	require.Equal(t, plugin.ResultKindHostOps, res.Kind)
-	require.Equal(t, "已转换为本地订阅", res.Message)
-	var payload struct {
-		Ops []struct {
-			Op     string `json:"op"`
-			FeedID int64  `json:"feedId"`
-		} `json:"ops"`
-	}
-	require.NoError(t, json.Unmarshal(res.Payload, &payload))
-	require.Len(t, payload.Ops, 1)
-	require.Equal(t, "feed.convertToLocal", payload.Ops[0].Op)
-	require.Equal(t, int64(123456789), payload.Ops[0].FeedID)
-	require.Zero(t, calls, "插件动作不得发任何远端请求（不取消 Miniflux 订阅）")
-}
-
-func TestConvertToLocalAction_RequiresSinglePositiveFeed(t *testing.T) {
+// TestPlugin_NoConversionActionOrContribution 插件只保留 testConnection；
+// 不再暴露 convertToLocal 动作，也不声明 feed.contextmenu 贡献（避免宿主原生入口旁重复按钮）。
+func TestPlugin_NoConversionActionOrContribution(t *testing.T) {
 	p, _ := newHarness(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{}`)) })
-	invoker := convertAction(t, p).(plugin.Invoker)
-	for _, selection := range []plugin.Selection{
-		{},
-		{FeedIDs: []int64{1, 2}},
-		{FeedIDs: []int64{0}},
-	} {
-		_, err := invoker.Invoke(context.Background(), plugin.InvokeRequest{Selection: selection})
-		require.Error(t, err)
+	actions := p.Actions()
+	require.Len(t, actions, 1)
+	require.Equal(t, "testConnection", actions[0].ID())
+	for _, action := range actions {
+		require.NotEqual(t, "convertToLocal", action.ID())
 	}
+
+	raw, err := os.ReadFile("../../plugin.json")
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "feed.contextmenu")
+	require.NotContains(t, string(raw), "convertToLocal")
 }
