@@ -15,14 +15,20 @@ type Options struct {
 	Runner       Runner
 	Logger       func(format string, args ...any)
 	PollInterval time.Duration
+	// RetryBase / RetryMax 隧道异常退出后的重试退避基数与上限（默认 5s / 60s，指数退避）：
+	// 429 限流或网络故障时不要每两秒重试一次，既刷屏又加重限流；error 状态也能稳定显示给用户。
+	RetryBase time.Duration
+	RetryMax  time.Duration
 }
 
 // Manager 后台管理器：轮询插件设置，配置变化时重启隧道；维护一份并发安全的状态快照，
 // RemoteAccessProvider 只读这份快照（宿主单次调用 1–2s 超时，不能在接口里阻塞等待）。
 type Manager struct {
-	runner Runner
-	logf   func(format string, args ...any)
-	poll   time.Duration
+	runner    Runner
+	logf      func(format string, args ...any)
+	poll      time.Duration
+	retryBase time.Duration
+	retryMax  time.Duration
 
 	mu    sync.Mutex
 	store plugin.SettingsStore
@@ -33,6 +39,9 @@ type Manager struct {
 	// lastErrKind 最近一条日志行归类出的错误类别（如 429 限流）：cloudflared 退出时
 	// RunContext 返回的是底层 JSON/网络错误，onRunnerExit 优先用它给出人话中文文案。
 	lastErrKind string
+	// failCount / retryAt 异常退出后的指数退避重试（配置变更立即重置）。
+	failCount int
+	retryAt   time.Time
 
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -49,7 +58,13 @@ func NewManager(opts Options) *Manager {
 	if opts.PollInterval <= 0 {
 		opts.PollInterval = 2 * time.Second
 	}
-	return &Manager{runner: opts.Runner, logf: opts.Logger, poll: opts.PollInterval}
+	if opts.RetryBase <= 0 {
+		opts.RetryBase = 5 * time.Second
+	}
+	if opts.RetryMax < opts.RetryBase {
+		opts.RetryMax = 60 * time.Second
+	}
+	return &Manager{runner: opts.Runner, logf: opts.Logger, poll: opts.PollInterval, retryBase: opts.RetryBase, retryMax: opts.RetryMax}
 }
 
 // SetStore 注入插件设置存储（实现 plugin.SettingsReceiver）。
@@ -91,17 +106,25 @@ func (m *Manager) Run(ctx context.Context) {
 func (m *Manager) reconcile(ctx context.Context) {
 	m.mu.Lock()
 	cfg := ReadConfig(ctx, m.store)
-	same := m.hasCfg && cfg.Equals(m.cfg)
-	m.mu.Unlock()
-	if same {
-		return
+	if cfg.Equals(m.cfg) {
+		// 配置没变：正在跑就跳过；异常退出后在退避窗口内等一等，窗口到了再重试。
+		if m.hasCfg || time.Now().Before(m.retryAt) {
+			m.mu.Unlock()
+			return
+		}
+	} else {
+		// 配置变了：清掉退避，立即按新配置对齐。
+		m.failCount = 0
+		m.retryAt = time.Time{}
 	}
+	m.mu.Unlock()
 
 	m.stopCurrent()
 
 	m.mu.Lock()
 	m.cfg = cfg
 	m.hasCfg = true
+	m.retryAt = time.Time{}
 	switch {
 	case !cfg.Configured():
 		m.status = unconfiguredStatus(cfg)
@@ -149,11 +172,19 @@ func (m *Manager) onRunnerExit(cfg Config, runErr error) {
 	switch {
 	case runErr == nil || errors.Is(runErr, context.Canceled):
 		// 主动取消（配置变更 / 进程退出）：不算错误，不刷错误状态。
+		m.failCount = 0
+		m.retryAt = time.Time{}
 		m.status = plugin.RemoteAccessStatus{
 			State:   plugin.RemoteAccessStateStopped,
 			Message: "隧道已停止。",
 		}
 	default:
+		m.failCount++
+		backoff := m.retryBase << (m.failCount - 1)
+		if backoff <= 0 || backoff > m.retryMax {
+			backoff = m.retryMax
+		}
+		m.retryAt = time.Now().Add(backoff)
 		kind := lastKind
 		if kind == "" {
 			kind = classifyLine(runErr.Error())

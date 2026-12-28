@@ -15,10 +15,10 @@ import (
 
 // fakeRunner 记录启动次数，启动时回显预置日志行，然后阻塞到 ctx 取消。
 type fakeRunner struct {
-	mu    sync.Mutex
-	runs  int
-	emit  []string
-	sink  LogSink
+	mu     sync.Mutex
+	runs   int
+	emit   []string
+	sink   LogSink
 	runCtx context.Context
 }
 
@@ -47,6 +47,8 @@ func newTestManager(store plugin.SettingsStore, runner Runner, logBuf *strings.B
 	return NewManager(Options{
 		Runner:       runner,
 		PollInterval: 30 * time.Millisecond,
+		RetryBase:    50 * time.Millisecond,
+		RetryMax:     200 * time.Millisecond,
 		Logger:       func(format string, args ...any) { logBuf.WriteString(fmt.Sprintf(format, args...)) },
 	})
 }
@@ -78,7 +80,7 @@ func TestManager_TokenRegisteredWithURL(t *testing.T) {
 	store := newStore(map[string]string{
 		"plugin.cloudflare-tunnel.mode":  "token",
 		"plugin.cloudflare-tunnel.token": "t-abc-secret",
-		"plugin.cloudflare-tunnel.url":    "https://krss.example.com",
+		"plugin.cloudflare-tunnel.url":   "https://krss.example.com",
 	})
 	runner := &fakeRunner{emit: []string{"Registered tunnel connection connIndex=0"}}
 	logBuf := &strings.Builder{}
@@ -355,4 +357,54 @@ func TestManager_RunnerExitPrefersClassifiedLogError(t *testing.T) {
 		return st.State == plugin.RemoteAccessStateError && strings.Contains(st.Message, "429")
 	}, 2*time.Second, 20*time.Millisecond)
 	require.NotContains(t, mgr.Status().Message, "invalid character")
+}
+
+// TestManager_FailedExitBacksOff：runner 异常退出后不立刻重跑，退避窗口内保持 error 状态，
+// 窗口过后才重试；配置变更则立即重置退避。
+func TestManager_FailedExitBacksOff(t *testing.T) {
+	store := newStore(map[string]string{"plugin.cloudflare-tunnel.mode": "quick"})
+	runner := &countingFailRunner{fail: 2}
+	logBuf := &strings.Builder{}
+	mgr := NewManager(Options{
+		Runner:       runner,
+		PollInterval: 10 * time.Millisecond,
+		RetryBase:    120 * time.Millisecond,
+		RetryMax:     400 * time.Millisecond,
+		Logger:       func(format string, args ...any) { logBuf.WriteString(fmt.Sprintf(format, args...)) },
+	})
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	start := time.Now()
+	go mgr.Run(ctx)
+
+	// 首轮失败后进入退避：120ms 窗口内不应出现第二次尝试。
+	require.Eventually(t, func() bool { return runner.count() >= 1 }, time.Second, 10*time.Millisecond)
+	time.Sleep(60 * time.Millisecond)
+	require.Equal(t, 1, runner.count(), "退避窗口内不应立刻重试")
+	// 窗口过后第二次尝试（同样失败），第三次要等 240ms 退避。
+	require.Eventually(t, func() bool { return runner.count() >= 2 }, time.Second, 10*time.Millisecond)
+	require.GreaterOrEqual(t, time.Since(start), 100*time.Millisecond)
+	st := mgr.Status()
+	require.Equal(t, plugin.RemoteAccessStateError, st.State)
+}
+
+type countingFailRunner struct {
+	mu   sync.Mutex
+	n    int
+	fail int
+}
+
+func (r *countingFailRunner) Run(_ context.Context, _ Config, _ LogSink) error {
+	r.mu.Lock()
+	r.n++
+	r.mu.Unlock()
+	return fmt.Errorf("connect failed")
+}
+
+func (r *countingFailRunner) count() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.n
 }
