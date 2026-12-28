@@ -62,13 +62,16 @@ func TestPush_BatchStatusAndStarred(t *testing.T) {
 	require.Len(t, statusCalls, 2, "read/unread 各一批")
 	require.Len(t, starredCalls, 2, "star/unstar 各一批")
 
+	// map 迭代顺序随机：按批次里的 status 聚合后再断言，不依赖调用顺序。
+	statusIDs := map[string][]string{}
 	for _, c := range statusCalls {
 		body := decodeBody(t, c.body)
-		require.Contains(t, []string{"read", "unread"}, body["status"])
+		status, ok := body["status"].(string)
+		require.True(t, ok, "status 应为字符串")
+		statusIDs[status] = append(statusIDs[status], idsOf(t, c.body)...)
 	}
-	require.ElementsMatch(t, []string{"1", "2"}, idsOf(t, statusCalls[0].body))
-	require.Equal(t, "read", decodeBody(t, statusCalls[0].body)["status"])
-	require.Equal(t, "unread", decodeBody(t, statusCalls[1].body)["status"])
+	require.ElementsMatch(t, []string{"1", "2"}, statusIDs["read"])
+	require.ElementsMatch(t, []string{"3"}, statusIDs["unread"])
 	starBodies := map[string]string{}
 	for _, c := range starredCalls {
 		body := decodeBody(t, c.body)
