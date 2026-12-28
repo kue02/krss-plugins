@@ -1,0 +1,47 @@
+{
+  "id": "wxpusher",
+  "name": "WxPusher 订阅提醒",
+  "version": "0.0.1",
+  "transport": "http",
+  "entrypoint": "./wxpusher",
+  "capabilities": ["action", "settings"],
+  "permissions": [],
+  "description": "过滤规则命中时，向自己的 WxPusher 发送固定短句，不附带条目内容。",
+  "author": "WxPusher",
+  "icon": "bell",
+  "network": {"hosts": ["wxpusher.zjiecode.com"]},
+  "settings": {
+    "version": 1,
+    "schema": {
+      "groups": [
+        {
+          "id": "wxpusher.notify",
+          "title": "WxPusher 个人推送",
+          "description": "从 WxPusher 客户端「我的 → SPT」复制一个令牌。保存后再测试，测试会实际发送一条通知。",
+          "layout": "stack",
+          "fields": [
+            {
+              "type": "password",
+              "key": "spt",
+              "label": "个人推送令牌",
+              "placeholder": "SPT_…",
+              "required": true,
+              "secret": true
+            }
+          ],
+          "actions": [
+            {
+              "id": "notify",
+              "label": "发送测试提醒",
+              "style": "secondary",
+              "result": "inline"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "publish": false,
+  "sdkVersion": "0.1.3",
+  "minHostVersion": "1.4.8"
+}
