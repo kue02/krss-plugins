@@ -17,7 +17,12 @@ const pageLimit = 200
 var now = time.Now
 
 // Pull 一次 pull 调用（一页）。cursor 为空 = 首轮全量；带 since = 增量。
-func (p *Plugin) Pull(ctx context.Context, cursor string) (*plugin.SyncPullResult, error) {
+// iconHashes 是宿主已落盘的远端图标指纹（key=SyncFeed.Key），可选；不传按空处理。
+func (p *Plugin) Pull(ctx context.Context, cursor string, iconHashes ...map[string]string) (*plugin.SyncPullResult, error) {
+	var heldIcons map[string]string
+	if len(iconHashes) > 0 {
+		heldIcons = iconHashes[0]
+	}
 	cur, err := decodeCursor(cursor)
 	if err != nil {
 		return nil, err
@@ -28,13 +33,13 @@ func (p *Plugin) Pull(ctx context.Context, cursor string) (*plugin.SyncPullResul
 		if cur.Stage == "" {
 			cur.Stage = stageChange
 		}
-		return p.pullIncremental(ctx, cur)
+		return p.pullIncremental(ctx, cur, heldIcons)
 	}
-	return p.pullFirstRound(ctx, cur)
+	return p.pullFirstRound(ctx, cur, heldIcons)
 }
 
 // pullFirstRound 首轮：先分类+订阅（ReplaceFeeds 整刷），再分页未读、星标。
-func (p *Plugin) pullFirstRound(ctx context.Context, cur pullCursor) (*plugin.SyncPullResult, error) {
+func (p *Plugin) pullFirstRound(ctx context.Context, cur pullCursor, iconHashes map[string]string) (*plugin.SyncPullResult, error) {
 	client, err := p.client(ctx)
 	if err != nil {
 		return nil, err
@@ -42,7 +47,7 @@ func (p *Plugin) pullFirstRound(ctx context.Context, cur pullCursor) (*plugin.Sy
 
 	switch cur.Stage {
 	case "", stageInit:
-		feedList, err := fetchFeedList(ctx, client)
+		feedList, err := fetchFeedList(ctx, client, p, iconHashes)
 		if err != nil {
 			return nil, err
 		}
@@ -103,7 +108,7 @@ func (p *Plugin) pullFirstRound(ctx context.Context, cur pullCursor) (*plugin.Sy
 }
 
 // pullIncremental 增量：changed_after 变更分页 → after 补齐新发布条目；重叠 24h 防漏。
-func (p *Plugin) pullIncremental(ctx context.Context, cur pullCursor) (*plugin.SyncPullResult, error) {
+func (p *Plugin) pullIncremental(ctx context.Context, cur pullCursor, iconHashes map[string]string) (*plugin.SyncPullResult, error) {
 	client, err := p.client(ctx)
 	if err != nil {
 		return nil, err
@@ -115,7 +120,7 @@ func (p *Plugin) pullIncremental(ctx context.Context, cur pullCursor) (*plugin.S
 		// 后续分页与 after 阶段不再重复带清单。
 		var feedList []plugin.SyncFeed
 		if cur.Offset == 0 {
-			feedList, err = fetchFeedList(ctx, client)
+			feedList, err = fetchFeedList(ctx, client, p, iconHashes)
 			if err != nil {
 				return nil, err
 			}
@@ -163,8 +168,9 @@ func (p *Plugin) pullIncremental(ctx context.Context, cur pullCursor) (*plugin.S
 	return nil, nil
 }
 
-// fetchFeedList 拉分类+订阅并映射成完整清单；任一步失败即报错，绝不返回空清单让宿主误删远端订阅。
-func fetchFeedList(ctx context.Context, client *Client) ([]plugin.SyncFeed, error) {
+// fetchFeedList 拉分类+订阅并映射成完整清单，随后补齐图标契约；任一步列表失败即报错，
+// 绝不返回空清单让宿主误删远端订阅；图标级失败在 enrichIcons 内部吞掉，不影响清单。
+func fetchFeedList(ctx context.Context, client *Client, p *Plugin, iconHashes map[string]string) ([]plugin.SyncFeed, error) {
 	cats, err := client.Categories(ctx)
 	if err != nil {
 		return nil, err
@@ -177,7 +183,9 @@ func fetchFeedList(ctx context.Context, client *Client) ([]plugin.SyncFeed, erro
 	for _, cat := range cats {
 		catMap[cat.ID] = cat.Title
 	}
-	return mapFeeds(feeds, catMap), nil
+	syncFeeds := mapFeeds(feeds, catMap)
+	p.enrichIcons(ctx, client, syncFeeds, feeds, iconHashes)
+	return syncFeeds, nil
 }
 
 // ---- 查询与映射 ----

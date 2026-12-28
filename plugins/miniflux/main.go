@@ -17,7 +17,7 @@ import (
 type withSettings struct{ *miniflux.Plugin }
 
 func (withSettings) ConfigureSettings(s plugin.SettingsStore) {
-	miniflux.Configure(sdk.NewHost(), s)
+	miniflux.Configure(sdk.NewHost(), s, sdk.NewData())
 }
 
 func main() {

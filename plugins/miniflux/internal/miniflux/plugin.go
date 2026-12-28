@@ -15,23 +15,32 @@ import (
 var (
 	sharedHost  netClient
 	sharedStore plugin.SettingsStore
+	sharedData  dataStore
 )
 
-// Configure 装宿主通道与设置存储（sdk.Serve 经 SettingsReceiver 调一次）。
-func Configure(host netClient, store plugin.SettingsStore) {
+// Configure 装宿主通道、设置存储与数据通道（sdk.Serve 经 SettingsReceiver 调一次）。
+func Configure(host netClient, store plugin.SettingsStore, data ...dataStore) {
 	sharedHost = host
 	sharedStore = store
+	if len(data) > 0 {
+		sharedData = data[0]
+	}
 }
 
-// New 造插件实例（测试注入 fake doer 与 fake store）。
-func New(doer netClient, store plugin.SettingsStore) *Plugin {
-	return &Plugin{doer: doer, store: store}
+// New 造插件实例（测试注入 fake doer、store 与 data）。
+func New(doer netClient, store plugin.SettingsStore, data ...dataStore) *Plugin {
+	p := &Plugin{doer: doer, store: store}
+	if len(data) > 0 {
+		p.data = data[0]
+	}
+	return p
 }
 
 // Plugin Miniflux 同步源插件。
 type Plugin struct {
 	doer  netClient
 	store plugin.SettingsStore
+	data  dataStore
 
 	// noBatchStarred 记住该服务器不支持批量 starred（<2.3.2），避免每次回写都先试一次批量再回退。
 	noBatchStarred bool
@@ -51,7 +60,7 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          "miniflux",
 		Name:        "Miniflux 同步",
 		Description: "把 Miniflux 实例的订阅与条目只读同步到 Krss，并回写已读/未读与星标状态。",
-		Version:     "0.1.0",
+		Version:     "0.1.1",
 		Builtin:     false,
 		Permissions: []string{plugin.PermissionNetwork, plugin.PermissionSyncSource},
 		Network: &plugin.NetworkConfig{
@@ -122,7 +131,7 @@ func (p *Plugin) handleSync(ctx context.Context, req plugin.CapabilityRequest) (
 	resp := plugin.SyncResponse{Op: in.Op}
 	switch in.Op {
 	case plugin.SyncOpPull:
-		pull, err := p.Pull(ctx, in.Cursor)
+		pull, err := p.Pull(ctx, in.Cursor, in.IconHashes)
 		if err != nil {
 			return plugin.CapabilityResult{}, err
 		}

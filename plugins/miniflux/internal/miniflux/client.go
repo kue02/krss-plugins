@@ -114,6 +114,21 @@ type feed struct {
 	SiteURL  string    `json:"site_url"`
 	Title    string    `json:"title"`
 	Category *category `json:"category"`
+	Icon     *feedIcon `json:"icon"`
+}
+
+// feedIcon 订阅在 Miniflux 库里绑定的图标引用；icon_id>0 表示远端有图标。
+type feedIcon struct {
+	FeedID         int64  `json:"feed_id"`
+	IconID         int64  `json:"icon_id"`
+	ExternalIconID string `json:"external_icon_id"`
+}
+
+// feedIconResponse GET /v1/feeds/<id>/icon 的返回体；data 可能带 "<mime>;base64," 前缀。
+type feedIconResponse struct {
+	ID       int64  `json:"id"`
+	MimeType string `json:"mime_type"`
+	Data     string `json:"data"`
 }
 
 type enclosure struct {
@@ -193,6 +208,19 @@ func (c *Client) Feeds(ctx context.Context) ([]feed, error) {
 		return nil, fmt.Errorf("解析 Miniflux 订阅列表失败: %w", err)
 	}
 	return out, nil
+}
+
+// FeedIcon GET /v1/feeds/<id>/icon：拉取该订阅的图标字节（JSON 封装）。
+func (c *Client) FeedIcon(ctx context.Context, id int64) (*feedIconResponse, error) {
+	raw, _, err := c.do(ctx, http.MethodGet, fmt.Sprintf("/v1/feeds/%d/icon", id), nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var out feedIconResponse
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("解析 Miniflux 图标失败: %w", err)
+	}
+	return &out, nil
 }
 
 // Entries GET /v1/entries，查询条件由 q 给定。

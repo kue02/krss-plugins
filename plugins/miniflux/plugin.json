@@ -4,7 +4,7 @@
   "title": {
     "$t": "title"
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "transport": "http",
   "entrypoint": "./miniflux",
   "capabilities": [
@@ -17,7 +17,7 @@
   ],
   "description": "把 Miniflux 实例的订阅与条目只读同步到 Krss，并回写已读/未读与星标状态。",
   "author": "Krss",
-  "icon": "rss",
+  "icon": "miniflux",
   "network": {
     "hosts": [
       "*"

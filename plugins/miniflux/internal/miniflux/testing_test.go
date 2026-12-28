@@ -41,6 +41,41 @@ func (s *fakeStore) Delete(_ context.Context, key string) error {
 	return nil
 }
 
+// fakeData 插件数据通道测试实现：collection -> key -> value。
+type fakeData struct {
+	values map[string]map[string]string
+}
+
+func (d *fakeData) Get(_ context.Context, collection, key string) (string, bool, error) {
+	if d.values == nil {
+		return "", false, nil
+	}
+	m, ok := d.values[collection]
+	if !ok {
+		return "", false, nil
+	}
+	v, ok := m[key]
+	return v, ok, nil
+}
+
+func (d *fakeData) Put(_ context.Context, collection, key, value string) error {
+	if d.values == nil {
+		d.values = map[string]map[string]string{}
+	}
+	if d.values[collection] == nil {
+		d.values[collection] = map[string]string{}
+	}
+	d.values[collection][key] = value
+	return nil
+}
+
+func (d *fakeData) Delete(_ context.Context, collection, key string) error {
+	if d.values != nil {
+		delete(d.values[collection], key)
+	}
+	return nil
+}
+
 // fakeCall 记下假 Miniflux 收到的一次请求。
 type fakeCall struct {
 	method string
@@ -93,6 +128,21 @@ func newHarness(t *testing.T, handler http.HandlerFunc) (*miniflux.Plugin, *[]fa
 		"plugin.miniflux.apiToken":  "test-token-123",
 	}}
 	return miniflux.New(doer, store), calls
+}
+
+// newHarnessData 同 newHarness，但额外注入 fakeData 用于图标元数据缓存断言。
+func newHarnessData(t *testing.T, handler http.HandlerFunc) (*miniflux.Plugin, *[]fakeCall, *fakeData) {
+	t.Helper()
+	calls := &[]fakeCall{}
+	srv := httptest.NewServer(handler)
+	t.Cleanup(srv.Close)
+	doer := &fakeDoer{srv: srv, calls: calls}
+	store := &fakeStore{values: map[string]string{
+		"plugin.miniflux.serverUrl": srv.URL,
+		"plugin.miniflux.apiToken":  "test-token-123",
+	}}
+	data := &fakeData{values: map[string]map[string]string{}}
+	return miniflux.New(doer, store, data), calls, data
 }
 
 // entryJSON 拼一条 Miniflux 条目 JSON。
