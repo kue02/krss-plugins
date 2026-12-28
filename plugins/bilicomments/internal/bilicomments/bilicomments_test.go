@@ -13,12 +13,13 @@ import (
 func TestMeta(t *testing.T) {
 	m := bilicomments.New().Meta()
 	require.Equal(t, "bilicomments", m.ID)
-	require.Equal(t, "0.0.1", m.Version)
+	require.Equal(t, "0.0.2", m.Version)
 	require.False(t, m.Builtin)
 	require.Equal(t, plugin.TransportHTTP, m.Transport)
 	require.Nil(t, m.DefaultEnabled, "默认启用 = DefaultEnabled 留 nil")
 	require.Contains(t, m.Permissions, plugin.PermissionNetwork)
 	require.Contains(t, m.Permissions, plugin.PermissionUICustom)
+	require.Contains(t, m.Permissions, "credentials")
 }
 
 func TestContributions(t *testing.T) {

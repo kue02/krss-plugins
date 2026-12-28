@@ -557,3 +557,125 @@ body {
   font-size: 12px;
   color: var(--zh-muted);
 }
+
+/* ---- 内嵌安全验证（知乎风控） ---- */
+.zh-qr-modal.zh-qr-modal-wide {
+  max-width: 460px;
+}
+
+.zh-verify-wrap {
+  margin: 8px 0 10px;
+  border: 1px solid var(--zh-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--zh-surface);
+}
+
+.zh-verify-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+  color: var(--zh-muted);
+  background: var(--zh-card);
+  border-bottom: 1px solid var(--zh-border);
+}
+
+.zh-verify-origin {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zh-verify-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: #22c55e;
+  flex: none;
+}
+
+.zh-verify-frame {
+  display: block;
+  width: 100%;
+  height: 360px;
+  border: 0;
+  background: #fff;
+}
+
+.zh-verify-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: var(--zh-muted);
+}
+
+.zh-verify-status[hidden],
+.zh-verify-wrap[hidden],
+.zh-verify-help[hidden] {
+  display: none;
+}
+
+.zh-verify-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--zh-border);
+  border-top-color: var(--zh-fg);
+  flex: none;
+  animation: zh-spin 0.9s linear infinite;
+}
+
+@keyframes zh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.zh-verify-status-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.zh-verify-resume {
+  flex: none;
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 10px;
+  cursor: pointer;
+  color: var(--zh-fg);
+  background: var(--zh-surface);
+  border: 1px solid var(--zh-border);
+  border-radius: 8px;
+}
+
+.zh-verify-resume:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.zh-verify-help {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--zh-muted);
+}
+
+@media (max-width: 520px) {
+  .zh-verify-frame {
+    height: 320px;
+  }
+  .zh-verify-status {
+    flex-wrap: wrap;
+  }
+  .zh-verify-resume {
+    width: 100%;
+  }
+}

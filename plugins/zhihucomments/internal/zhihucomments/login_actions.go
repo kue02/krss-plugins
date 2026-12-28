@@ -33,11 +33,12 @@ type qrCredentials struct {
 	Values map[string]string `json:"values"`
 }
 
-// qrPollStatusPayload 是非成功态的轮询结果（status + 文案 + 可选安全验证跳转）。
+// qrPollStatusPayload 是非成功态的轮询结果（status + 文案 + 可选安全验证跳转/内嵌验证描述）。
 type qrPollStatusPayload struct {
-	Status   string `json:"status"`
-	Message  string `json:"message"`
-	Redirect string `json:"redirect,omitempty"`
+	Status   string        `json:"status"`
+	Message  string        `json:"message"`
+	Redirect string        `json:"redirect,omitempty"`
+	Verify   *qrVerifySpec `json:"verify,omitempty"`
 }
 
 // qrPollSuccessPayload 是成功态的轮询结果（带 credentials）。
@@ -53,7 +54,7 @@ var zhihuStatusMap = map[string]string{
 	"scanned":      "已扫码，请在手机上确认",
 	"success":      "登录成功",
 	"expired":      "二维码已过期，请重试",
-	"risk_control": "触发风控，请稍后再试或手动粘贴 Cookie",
+	"risk_control": "触发风控，请完成安全验证后继续扫码",
 	"error":        "登录失败",
 }
 
@@ -132,7 +133,11 @@ func (loginPollAction) Invoke(ctx context.Context, req plugin.InvokeRequest) (pl
 		}
 		return plugin.InvokeResult{Payload: payload}, nil
 	}
-	payload, mErr := marshalPayload(qrPollStatusPayload{Status: status, Message: message, Redirect: redirect})
+	var verify *qrVerifySpec
+	if status == "risk_control" {
+		verify = newZhihuVerifySpec(key, redirect)
+	}
+	payload, mErr := marshalPayload(qrPollStatusPayload{Status: status, Message: message, Redirect: redirect, Verify: verify})
 	if mErr != nil {
 		return plugin.InvokeResult{}, mErr
 	}

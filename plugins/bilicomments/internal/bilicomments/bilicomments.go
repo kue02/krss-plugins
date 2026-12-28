@@ -41,11 +41,12 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          pluginID,
 		Name:        "B 站评论",
 		Description: "在视频详情页显示 B 站视频评论。",
-		Version:     "0.0.1",
+		Version:     "0.0.2",
 		Builtin:     false,
 		Transport:   plugin.TransportHTTP,
 		// DefaultEnabled 留 nil = 默认启用。
-		Permissions: []string{plugin.PermissionNetwork, plugin.PermissionUICustom, plugin.PermissionSettings},
+		// "credentials"：使用宿主凭证库（读取已保存账号的登录态）；新 SDK 常量尚未发版，先用词表字符串。
+		Permissions: []string{plugin.PermissionNetwork, plugin.PermissionUICustom, plugin.PermissionSettings, "credentials"},
 	}
 }
 

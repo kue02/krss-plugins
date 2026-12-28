@@ -950,6 +950,7 @@
   }
 
   // 扫码登录：插件自己的 login.start/login.poll 动作负责联网（iframe 不能联网），插件只展示。
+  // 触发风控时，用宿主内嵌代理 iframe 完成安全验证（不打开新标签页）；验证通过后自动续扫新二维码、成功后自动保存凭证。
   function openQrLogin(onSuccess) {
     if (!krss || !krss.actions || typeof krss.actions.invoke !== "function") {
       if (krss && typeof krss.toast === "function") {
@@ -960,14 +961,49 @@
     var overlay = make("div", "zh-qr-overlay");
     var modal = make("div", "zh-qr-modal");
     modal.appendChild(make("div", "zh-qr-title", "扫描二维码登录知乎"));
-    modal.appendChild(
-      make("p", "zh-qr-hint", "请用知乎 App 扫码，扫码后在手机上确认。"),
-    );
+    var hint = make("p", "zh-qr-hint", "请用知乎 App 扫码，扫码后在手机上确认。");
+    modal.appendChild(hint);
     var img = make("img", "zh-qr-img");
     img.alt = "登录二维码";
     modal.appendChild(img);
     var statusText = make("div", "zh-qr-status", "正在获取二维码…");
     modal.appendChild(statusText);
+
+    // 内嵌安全验证区域（默认隐藏）
+    var verifyWrap = make("div", "zh-verify-wrap");
+    verifyWrap.hidden = true;
+    var verifyBar = make("div", "zh-verify-bar");
+    var verifyOriginLabel = make("span", "zh-verify-origin", "安全验证");
+    var verifyDot = make("span", "zh-verify-dot", "");
+    verifyBar.appendChild(verifyOriginLabel);
+    verifyBar.appendChild(verifyDot);
+    verifyWrap.appendChild(verifyBar);
+    var verifyFrame = document.createElement("iframe");
+    verifyFrame.className = "zh-verify-frame";
+    verifyFrame.title = "安全验证";
+    // 仅允许脚本/表单/弹窗，不给 allow-same-origin：验证页 origin 保持 opaque，不能碰宿主存储。
+    verifyFrame.setAttribute("sandbox", "allow-scripts allow-forms allow-popups");
+    verifyWrap.appendChild(verifyFrame);
+    modal.appendChild(verifyWrap);
+
+    var verifyStatusRow = make("div", "zh-verify-status");
+    verifyStatusRow.hidden = true;
+    var verifySpinner = make("span", "zh-verify-spinner", "");
+    var verifyStatusText = make("span", "zh-verify-status-text", "");
+    var verifyManualBtn = make("button", "zh-verify-resume", "我已完成验证，继续扫码");
+    verifyManualBtn.type = "button";
+    verifyStatusRow.appendChild(verifySpinner);
+    verifyStatusRow.appendChild(verifyStatusText);
+    verifyStatusRow.appendChild(verifyManualBtn);
+    modal.appendChild(verifyStatusRow);
+    var verifyHelp = make(
+      "div",
+      "zh-verify-help",
+      "验证在弹窗内嵌页面完成；通过后原二维码会自动作废并刷新为新码，扫码成功后将自动保存凭证。",
+    );
+    verifyHelp.hidden = true;
+    modal.appendChild(verifyHelp);
+
     var closeBtn = make("button", "zh-qr-close", "关闭");
     closeBtn.type = "button";
     modal.appendChild(closeBtn);
@@ -978,6 +1014,8 @@
     var timer = null;
     var fails = 0;
     var pollSpec = null;
+    var verifyState = null;
+    var resuming = false;
 
     function cleanup() {
       stopped = true;
@@ -985,20 +1023,133 @@
         clearTimeout(timer);
         timer = null;
       }
+      window.removeEventListener("message", onVerifyMessage);
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
     }
 
+    function onVerifyMessage(event) {
+      if (stopped || !verifyState) return;
+      // 只认内嵌验证 iframe 自己发来的消息（opaque origin 的 event.origin 是 "null"）
+      if (!verifyFrame.contentWindow || event.source !== verifyFrame.contentWindow) return;
+      var data = event.data || {};
+      if (data.type !== "krss-login-verified") return;
+      if (!verifyState.token || !data.token || String(data.token) !== String(verifyState.token)) return;
+      doResume();
+    }
+    window.addEventListener("message", onVerifyMessage);
+
     function schedule() {
-      if (stopped || !pollSpec) return;
+      if (stopped || !pollSpec || verifyState) return;
       timer = setTimeout(pollTick, pollSpec.intervalMs || 1500);
     }
 
+    function stopPolling() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    }
+
+    function setVerifyStatus(text, isError) {
+      verifyStatusText.textContent = text || "";
+      verifyStatusText.style.color = isError ? "var(--danger, #e5484d)" : "";
+    }
+
+    function beginVerify(verify) {
+      stopPolling();
+      img.hidden = true;
+      modal.classList.add("zh-qr-modal-wide");
+      verifyWrap.hidden = false;
+      verifyStatusRow.hidden = false;
+      verifyHelp.hidden = false;
+      verifyState = { token: "", descriptor: verify };
+      resuming = false;
+      verifyManualBtn.disabled = true;
+      var originText = "安全验证";
+      try {
+        if (verify.origin) originText = String(new URL(String(verify.origin)).host);
+      } catch (e) {
+        /* 非法 origin 只显示兜底文案 */
+      }
+      verifyOriginLabel.textContent = originText + " · 安全验证";
+      hint.textContent = "请先完成安全验证。验证通过后会自动生成新的二维码，直接扫码即可登录，不需要刷新页面。";
+      statusText.hidden = true;
+      setVerifyStatus("正在加载安全验证…", false);
+      if (!krss.loginVerify || typeof krss.loginVerify.createSession !== "function") {
+        setVerifyStatus("当前版本不支持内嵌安全验证，请升级 Krss 后重试，或手动粘贴 Cookie。", true);
+        return;
+      }
+      krss.loginVerify
+        .createSession(verify)
+        .then(function (session) {
+          if (stopped || !verifyState) return;
+          var url = session && session.url ? String(session.url) : "";
+          if (!url) throw new Error("验证会话地址为空");
+          verifyState.token = session.token ? String(session.token) : "";
+          verifyFrame.src = url;
+          verifyManualBtn.disabled = false;
+          setVerifyStatus("等待完成验证…", false);
+        })
+        .catch(function (err) {
+          if (stopped || !verifyState) return;
+          setVerifyStatus(
+            "安全验证页加载失败：" + (err && err.message ? err.message : "未知错误"),
+            true,
+          );
+        });
+    }
+
+    function doResume() {
+      if (stopped || !verifyState || resuming) return;
+      resuming = true;
+      verifyManualBtn.disabled = true;
+      setVerifyStatus("正在确认验证结果并刷新二维码…", false);
+      krss.loginVerify
+        .resume(verifyState.token)
+        .then(function (res) {
+          if (stopped || !verifyState) return;
+          var result = res && res.result ? res.result : res;
+          var qr = (result && result.payload) || {};
+          if (!qr.image) throw new Error("二维码获取失败");
+          pollSpec = qr.poll || { actionId: "login.poll", params: {}, intervalMs: 1500 };
+          verifyState = null;
+          verifyWrapperReset();
+          img.src = String(qr.image);
+          statusText.hidden = false;
+          statusText.textContent = "等待扫码…";
+          fails = 0;
+          resuming = false;
+          schedule();
+        })
+        .catch(function (err) {
+          if (stopped) return;
+          resuming = false;
+          verifyManualBtn.disabled = false;
+          setVerifyStatus(
+            "继续登录失败：" +
+              (err && err.message ? err.message : "未知错误") +
+              "。完成验证后可再次点击「我已完成验证，继续扫码」。",
+            true,
+          );
+        });
+    }
+
+    function verifyWrapperReset() {
+      modal.classList.remove("zh-qr-modal-wide");
+      verifyWrap.hidden = true;
+      verifyStatusRow.hidden = true;
+      verifyHelp.hidden = true;
+      verifyFrame.removeAttribute("src");
+      img.hidden = false;
+      hint.textContent = "请用知乎 App 扫码，扫码后在手机上确认。";
+    }
+
     function pollTick() {
-      if (stopped || !pollSpec) return;
+      if (stopped || !pollSpec || verifyState) return;
       krss.actions
         .invoke({ actionId: pollSpec.actionId || "login.poll", params: pollSpec.params || {} })
         .then(function (res) {
-          if (stopped) return;
+          if (stopped || verifyState) return;
           fails = 0;
           var payload = (res && res.payload) || {};
           var status = payload.status ? String(payload.status) : "";
@@ -1016,20 +1167,12 @@
           }
           if (status === "risk_control") {
             statusText.textContent =
-              payload.message ||
-              "知乎风控拦截：当前网络环境需要安全验证，完成验证后本二维码会继续等待扫码。";
-            if (payload.redirect) {
-              var secLink = document.createElement("a");
-              secLink.href = String(payload.redirect);
-              secLink.target = "_blank";
-              secLink.rel = "noopener noreferrer";
-              secLink.textContent = "打开安全验证";
-              secLink.className = "zh-qr-link";
-              statusText.appendChild(document.createTextNode(" "));
-              statusText.appendChild(secLink);
+              payload.message || "知乎风控拦截：当前网络环境需要安全验证。";
+            if (payload.verify) {
+              beginVerify(payload.verify);
+              return;
             }
-            // 风控不是终态：用户在新窗口完成安全验证后，同一个二维码继续轮询仍可登录。
-            schedule();
+            statusText.textContent += " 当前版本不支持内嵌安全验证，请手动粘贴 Cookie 完成登录。";
             return;
           }
           if (status === "error") {
@@ -1055,6 +1198,7 @@
     }
 
     closeBtn.addEventListener("click", cleanup);
+    verifyManualBtn.addEventListener("click", doResume);
 
     krss.actions
       .invoke({ actionId: "login.start" })
