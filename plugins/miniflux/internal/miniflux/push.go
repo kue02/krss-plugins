@@ -30,6 +30,7 @@ func (p *Plugin) Push(ctx context.Context, changes []plugin.SyncChange) (*plugin
 				EntryKey: ch.EntryKey, Action: ch.Action,
 				Error:     "条目 ID 非法：" + ch.EntryKey,
 				Retryable: false,
+				Code:      plugin.SyncErrorCodeInvalid,
 			})
 			continue
 		}
@@ -44,6 +45,7 @@ func (p *Plugin) Push(ctx context.Context, changes []plugin.SyncChange) (*plugin
 				EntryKey: ch.EntryKey, Action: ch.Action,
 				Error:     "未知回写动作：" + ch.Action,
 				Retryable: false,
+				Code:      plugin.SyncErrorCodeInvalid,
 			})
 		}
 	}
@@ -76,9 +78,9 @@ func (p *Plugin) applyStatusChunk(ctx context.Context, client *Client, ids []int
 		}
 		return
 	}
-	retryable, msg := classifyPushError(err)
+	retryable, code, msg := classifyPushError(err)
 	for _, id := range ids {
-		res.Failed = append(res.Failed, failureFor(id, action, msg, retryable))
+		res.Failed = append(res.Failed, failureFor(id, action, msg, code, retryable))
 	}
 }
 
@@ -100,9 +102,9 @@ func (p *Plugin) applyStarredChunk(ctx context.Context, client *Client, ids []in
 		if apiErr, ok := asAPIError(err); ok && (apiErr.Status == 400 || apiErr.Status == 422) {
 			p.noBatchStarred = true // 记住该服务器不支持批量 starred，后续不再试批量
 		} else {
-			retryable, msg := classifyPushError(err)
+			retryable, code, msg := classifyPushError(err)
 			for _, id := range ids {
-				res.Failed = append(res.Failed, failureFor(id, action, msg, retryable))
+				res.Failed = append(res.Failed, failureFor(id, action, msg, code, retryable))
 			}
 			return
 		}
@@ -119,11 +121,11 @@ func (p *Plugin) applyOneStar(ctx context.Context, client *Client, id int64, sta
 	if err != nil {
 		apiErr, ok := asAPIError(err)
 		if ok && apiErr.Status == 404 {
-			res.Failed = append(res.Failed, failureFor(id, action, "条目已被远端删除", false))
+			res.Failed = append(res.Failed, failureFor(id, action, "条目已被远端删除", plugin.SyncErrorCodeNotFound, false))
 			return
 		}
-		retryable, msg := classifyPushError(err)
-		res.Failed = append(res.Failed, failureFor(id, action, msg, retryable))
+		retryable, code, msg := classifyPushError(err)
+		res.Failed = append(res.Failed, failureFor(id, action, msg, code, retryable))
 		return
 	}
 	if entry.Starred == starred {
@@ -132,27 +134,30 @@ func (p *Plugin) applyOneStar(ctx context.Context, client *Client, id int64, sta
 		return
 	}
 	if err := client.Bookmark(ctx, id); err != nil {
-		retryable, msg := classifyPushError(err)
-		res.Failed = append(res.Failed, failureFor(id, action, msg, retryable))
+		retryable, code, msg := classifyPushError(err)
+		res.Failed = append(res.Failed, failureFor(id, action, msg, code, retryable))
 		return
 	}
 	res.Accepted = append(res.Accepted, plugin.SyncChange{EntryKey: strconv.FormatInt(id, 10), Action: action})
 }
 
 // classifyPushError 回写失败分类：401/403 不可重试（token 无效）；429/5xx 可重试；其他 4xx 不可重试；传输错误可重试。
-func classifyPushError(err error) (retryable bool, message string) {
+// code 取 SDK 通用错误码：404=not_found，401/403=unauthorized，429/5xx/传输错误=upstream，其余 4xx=invalid。
+func classifyPushError(err error) (retryable bool, code, message string) {
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
 		switch {
 		case apiErr.Status == 401 || apiErr.Status == 403:
-			return false, "API Token 无效或无权回写：" + apiErr.Message
+			return false, plugin.SyncErrorCodeUnauthorized, "API Token 无效或无权回写：" + apiErr.Message
+		case apiErr.Status == 404:
+			return false, plugin.SyncErrorCodeNotFound, apiErr.Error()
 		case apiErr.Status == 429 || apiErr.Status >= 500:
-			return true, apiErr.Error()
+			return true, plugin.SyncErrorCodeUpstream, apiErr.Error()
 		default:
-			return false, apiErr.Error()
+			return false, plugin.SyncErrorCodeInvalid, apiErr.Error()
 		}
 	}
-	return true, err.Error()
+	return true, plugin.SyncErrorCodeUpstream, err.Error()
 }
 
 func asAPIError(err error) (*APIError, bool) {
@@ -163,12 +168,13 @@ func asAPIError(err error) (*APIError, bool) {
 	return nil, false
 }
 
-func failureFor(id int64, action, msg string, retryable bool) plugin.SyncPushFailure {
+func failureFor(id int64, action, msg, code string, retryable bool) plugin.SyncPushFailure {
 	return plugin.SyncPushFailure{
 		EntryKey:  strconv.FormatInt(id, 10),
 		Action:    action,
 		Error:     msg,
 		Retryable: retryable,
+		Code:      code,
 	}
 }
 

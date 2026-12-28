@@ -129,20 +129,22 @@ func TestPush_LegacyStarredFallback(t *testing.T) {
 	require.Equal(t, 1, batchStarred, "旧版只试一次批量 starred")
 }
 
-// TestPush_RetryClassification 失败分类：401/403 不可重试；5xx/429 可重试；404 已删除不可重试。
+// TestPush_RetryClassification 失败分类：401/403 不可重试；5xx/429 可重试；404 已删除不可重试；Code 与分类对齐。
 func TestPush_RetryClassification(t *testing.T) {
 	cases := []struct {
 		name       string
 		status     int
 		retryable  bool
 		wantMsg    string
+		wantCode   string
 		fallback44 bool
 	}{
-		{name: "401 token 无效", status: 401, retryable: false, wantMsg: "Token 无效"},
-		{name: "403 无权", status: 403, retryable: false, wantMsg: "无权"},
-		{name: "500 可重试", status: 500, retryable: true},
-		{name: "429 可重试", status: 429, retryable: true},
-		{name: "404 已删除", status: 404, retryable: false, wantMsg: "已被远端删除", fallback44: true},
+		{name: "401 token 无效", status: 401, retryable: false, wantMsg: "Token 无效", wantCode: plugin.SyncErrorCodeUnauthorized},
+		{name: "403 无权", status: 403, retryable: false, wantMsg: "无权", wantCode: plugin.SyncErrorCodeUnauthorized},
+		{name: "500 可重试", status: 500, retryable: true, wantCode: plugin.SyncErrorCodeUpstream},
+		{name: "429 可重试", status: 429, retryable: true, wantCode: plugin.SyncErrorCodeUpstream},
+		{name: "404 批量条目不存在", status: 404, retryable: false, wantCode: plugin.SyncErrorCodeNotFound},
+		{name: "404 回退分支已删除", status: 404, retryable: false, wantMsg: "已被远端删除", wantCode: plugin.SyncErrorCodeNotFound, fallback44: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -166,6 +168,7 @@ func TestPush_RetryClassification(t *testing.T) {
 			require.Len(t, res.Failed, 1)
 			require.Empty(t, res.Accepted)
 			require.Equal(t, tc.retryable, res.Failed[0].Retryable)
+			require.Equal(t, tc.wantCode, res.Failed[0].Code)
 			if tc.wantMsg != "" {
 				require.Contains(t, res.Failed[0].Error, tc.wantMsg)
 			}
@@ -185,6 +188,7 @@ func TestPush_TransportErrorRetryable(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, res.Failed, 1)
 	require.True(t, res.Failed[0].Retryable)
+	require.Equal(t, plugin.SyncErrorCodeUpstream, res.Failed[0].Code)
 }
 
 // TestPush_InvalidEntryKey 非法 ID / 未知动作不可重试。
@@ -198,6 +202,7 @@ func TestPush_InvalidEntryKey(t *testing.T) {
 	require.Len(t, res.Failed, 2)
 	for _, f := range res.Failed {
 		require.False(t, f.Retryable)
+		require.Equal(t, plugin.SyncErrorCodeInvalid, f.Code)
 	}
 }
 
@@ -280,6 +285,7 @@ func TestPush_AcceptedAndFailedCoexist(t *testing.T) {
 	require.Equal(t, "1", res.Accepted[0].EntryKey)
 	require.Equal(t, "2", res.Failed[0].EntryKey)
 	require.True(t, res.Failed[0].Retryable, "5xx 应可重试")
+	require.Equal(t, plugin.SyncErrorCodeUpstream, res.Failed[0].Code)
 }
 
 func readBody(r *http.Request) string {
