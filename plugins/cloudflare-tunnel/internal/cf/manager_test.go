@@ -317,3 +317,42 @@ func TestManager_StatusConcurrentSafe(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// exitErrRunner 发完预置日志行后立即返回固定错误（模拟 cloudflared 在 429 限流时退出）。
+type exitErrRunner struct {
+	emit []string
+	err  error
+}
+
+func (r exitErrRunner) Run(_ context.Context, _ Config, sink LogSink) error {
+	for _, line := range r.emit {
+		sink.Line(line)
+	}
+	return r.err
+}
+
+// TestManager_RunnerExitPrefersClassifiedLogError：日志行已归类为 429 限流时，退出错误
+// 即使只是底层 JSON 解析错误，状态文案也应给人话中文限流提示，而不是把英文原始错误丢给用户。
+func TestManager_RunnerExitPrefersClassifiedLogError(t *testing.T) {
+	store := newStore(map[string]string{"plugin.cloudflare-tunnel.mode": "quick"})
+	runner := exitErrRunner{
+		emit: []string{
+			`ERR Error unmarshaling QuickTunnel response: error code: 1015`,
+			`error="invalid character 'e' looking for beginning of value" status_code="429 Too Many Requests"`,
+		},
+		err: fmt.Errorf("failed to unmarshal quick Tunnel: invalid character 'e' looking for beginning of value"),
+	}
+	logBuf := &strings.Builder{}
+	mgr := newTestManager(store, runner, logBuf)
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go mgr.Run(ctx)
+
+	require.Eventually(t, func() bool {
+		st := mgr.Status()
+		return st.State == plugin.RemoteAccessStateError && strings.Contains(st.Message, "429")
+	}, 2*time.Second, 20*time.Millisecond)
+	require.NotContains(t, mgr.Status().Message, "invalid character")
+}
