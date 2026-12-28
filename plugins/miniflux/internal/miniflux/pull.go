@@ -243,9 +243,20 @@ func mapFeeds(feeds []feed, cats map[int64]string) []plugin.SyncFeed {
 			Title:   f.Title,
 			Folder:  folder,
 			IconURL: "",
+			Fields:  ruleFieldsMap(f),
 		})
 	}
 	return out
+}
+
+// ruleFieldsMap 把远端四项规则原样装进 Fields；四个 key 始终出现，空值也带空串。
+func ruleFieldsMap(f feed) map[string]string {
+	return map[string]string{
+		"scraper_rules":   f.ScraperRules,
+		"keeplist_rules":  f.KeeplistRules,
+		"blocklist_rules": f.BlocklistRules,
+		"rewrite_rules":   f.RewriteRules,
+	}
 }
 
 func mapEntries(list []entry) []plugin.SyncEntry {

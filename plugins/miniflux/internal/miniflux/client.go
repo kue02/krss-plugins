@@ -7,6 +7,7 @@ package miniflux
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -109,12 +110,22 @@ type category struct {
 }
 
 type feed struct {
-	ID       int64     `json:"id"`
-	FeedURL  string    `json:"feed_url"`
-	SiteURL  string    `json:"site_url"`
-	Title    string    `json:"title"`
-	Category *category `json:"category"`
-	Icon     *feedIcon `json:"icon"`
+	ID             int64     `json:"id"`
+	FeedURL        string    `json:"feed_url"`
+	SiteURL        string    `json:"site_url"`
+	Title          string    `json:"title"`
+	Description    string    `json:"description"`
+	Category       *category `json:"category"`
+	Icon           *feedIcon `json:"icon"`
+	ScraperRules   string    `json:"scraper_rules"`
+	KeeplistRules  string    `json:"keeplist_rules"`
+	BlocklistRules string    `json:"blocklist_rules"`
+	RewriteRules   string    `json:"rewrite_rules"`
+}
+
+// feedRuleFields 插件声明的四项额外规则字段 id，顺序与 manifest feedFields 一致。
+var feedRuleFields = []string{
+	"scraper_rules", "keeplist_rules", "blocklist_rules", "rewrite_rules",
 }
 
 // feedIcon 订阅在 Miniflux 库里绑定的图标引用；icon_id>0 表示远端有图标。
@@ -197,6 +208,51 @@ func (c *Client) Categories(ctx context.Context) ([]category, error) {
 	return out, nil
 }
 
+// CreateCategory POST /v1/categories {title}；返回新建分类。
+func (c *Client) CreateCategory(ctx context.Context, title string) (*category, error) {
+	payload := map[string]any{"title": title}
+	raw, _, err := c.do(ctx, http.MethodPost, "/v1/categories", nil, payload)
+	if err != nil {
+		return nil, err
+	}
+	var out category
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("解析 Miniflux 分类失败: %w", err)
+	}
+	return &out, nil
+}
+
+// EnsureCategory 按标题精确匹配（trim 后忽略大小写）已有分类；无则创建，撞 409 再取一次匹配。
+func (c *Client) EnsureCategory(ctx context.Context, title string) (*category, error) {
+	want := strings.TrimSpace(title)
+	cats, err := c.Categories(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, cat := range cats {
+		if strings.EqualFold(strings.TrimSpace(cat.Title), want) {
+			return &cat, nil
+		}
+	}
+	created, err := c.CreateCategory(ctx, want)
+	if err != nil {
+		var apiErr *APIError
+		if errors.As(err, &apiErr) && apiErr.Status == http.StatusConflict {
+			cats, reErr := c.Categories(ctx)
+			if reErr != nil {
+				return nil, reErr
+			}
+			for _, cat := range cats {
+				if strings.EqualFold(strings.TrimSpace(cat.Title), want) {
+					return &cat, nil
+				}
+			}
+		}
+		return nil, err
+	}
+	return created, nil
+}
+
 // Feeds GET /v1/feeds。
 func (c *Client) Feeds(ctx context.Context) ([]feed, error) {
 	raw, _, err := c.do(ctx, http.MethodGet, "/v1/feeds", nil, nil)
@@ -208,6 +264,66 @@ func (c *Client) Feeds(ctx context.Context) ([]feed, error) {
 		return nil, fmt.Errorf("解析 Miniflux 订阅列表失败: %w", err)
 	}
 	return out, nil
+}
+
+// GetFeed GET /v1/feeds/<id>。
+func (c *Client) GetFeed(ctx context.Context, id int64) (*feed, error) {
+	raw, _, err := c.do(ctx, http.MethodGet, fmt.Sprintf("/v1/feeds/%d", id), nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var out feed
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("解析 Miniflux 订阅失败: %w", err)
+	}
+	return &out, nil
+}
+
+// CreateFeed POST /v1/feeds：先解析 {feed_id}，再 GET 完整订阅；GET 失败时回落带已知字段的最小对象。
+func (c *Client) CreateFeed(ctx context.Context, payload map[string]any) (*feed, error) {
+	raw, _, err := c.do(ctx, http.MethodPost, "/v1/feeds", nil, payload)
+	if err != nil {
+		return nil, err
+	}
+	var created struct {
+		FeedID int64 `json:"feed_id"`
+	}
+	_ = json.Unmarshal(raw, &created)
+	if created.FeedID > 0 {
+		if full, err := c.GetFeed(ctx, created.FeedID); err == nil {
+			return full, nil
+		}
+	}
+	fallback := &feed{}
+	if v, ok := payload["title"].(string); ok {
+		fallback.Title = v
+	}
+	if v, ok := payload["feed_url"].(string); ok {
+		fallback.FeedURL = v
+	}
+	if created.FeedID > 0 {
+		fallback.ID = created.FeedID
+	}
+	return fallback, nil
+}
+
+// UpdateFeed PUT /v1/feeds/<id>，返回更新后的完整订阅。
+func (c *Client) UpdateFeed(ctx context.Context, id int64, payload map[string]any) (*feed, error) {
+	raw, _, err := c.do(ctx, http.MethodPut, fmt.Sprintf("/v1/feeds/%d", id), nil, payload)
+	if err != nil {
+		return nil, err
+	}
+	var out feed
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("解析 Miniflux 订阅失败: %w", err)
+	}
+	return &out, nil
+}
+
+// DeleteFeed DELETE /v1/feeds/<id>；204 成功；404 由调用方按 AlreadyGone 归类。
+func (c *Client) DeleteFeed(ctx context.Context, id int64) error {
+	_, _, err := c.do(ctx, http.MethodDelete, fmt.Sprintf("/v1/feeds/%d", id), nil, nil)
+	return err
 }
 
 // FeedIcon GET /v1/feeds/<id>/icon：拉取该订阅的图标字节（JSON 封装）。

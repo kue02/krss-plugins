@@ -59,8 +59,8 @@ func (Plugin) Meta() plugin.Meta {
 	return plugin.Meta{
 		ID:          "miniflux",
 		Name:        "Miniflux 同步",
-		Description: "把 Miniflux 实例的订阅与条目只读同步到 Krss，并回写已读/未读与星标状态。",
-		Version:     "0.1.1",
+		Description: "把 Miniflux 实例的订阅与条目双向同步到 Krss：拉取订阅与条目，回写已读/未读与星标，并支持在 Krss 侧新建、修改、删除订阅。",
+		Version:     "0.1.2",
 		Icon:        "miniflux",
 		Builtin:     false,
 		Permissions: []string{plugin.PermissionNetwork, plugin.PermissionSyncSource},
@@ -121,9 +121,19 @@ func (p *Plugin) client(ctx context.Context) (*Client, error) {
 	return NewClient(host, base, token), nil
 }
 
-// handleSync 通用能力派发入口：载荷是不透明 JSON（SyncRequest），按 op 分发 pull/push。
-func (p *Plugin) handleSync(ctx context.Context, req plugin.CapabilityRequest) (plugin.CapabilityResult, error) {
+// handleSync 通用能力派发入口：载荷是不透明 JSON（SyncRequest），按 op 分发 pull/push 与订阅写操作。
+func (p *Plugin) handleSync(ctx context.Context, req plugin.CapabilityRequest) (result plugin.CapabilityResult, err error) {
 	var in plugin.SyncRequest
+	defer func() {
+		if r := recover(); r != nil {
+			resp := plugin.SyncResponse{Op: in.Op}
+			resp.Error = syncError(plugin.SyncErrorCodeUpstream, "插件内部错误: "+fmt.Sprint(r), 0, false)
+			raw, _ := json.Marshal(resp)
+			result = plugin.CapabilityResult{Payload: raw}
+			err = nil
+		}
+	}()
+
 	if len(req.Payload) > 0 {
 		if err := json.Unmarshal(req.Payload, &in); err != nil {
 			return plugin.CapabilityResult{}, fmt.Errorf("解析同步请求失败: %w", err)
@@ -143,6 +153,12 @@ func (p *Plugin) handleSync(ctx context.Context, req plugin.CapabilityRequest) (
 			return plugin.CapabilityResult{}, err
 		}
 		resp.Push = push
+	case plugin.SyncOpFeedCreate:
+		p.handleFeedCreate(ctx, &in, &resp)
+	case plugin.SyncOpFeedUpdate:
+		p.handleFeedUpdate(ctx, &in, &resp)
+	case plugin.SyncOpFeedDelete:
+		p.handleFeedDelete(ctx, &in, &resp)
 	default:
 		return plugin.CapabilityResult{}, fmt.Errorf("未知同步操作：%s", in.Op)
 	}
