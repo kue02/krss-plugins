@@ -1,18 +1,25 @@
 package tailscale
 
 import (
+	"regexp"
 	"strings"
 )
+
+// tskeyRe 匹配 Tailscale 凭据形态（tskey-auth-xxxx / tskey-node-xxxx 等）。
+var tskeyRe = regexp.MustCompile(`tskey-[a-z]+-[A-Za-z0-9]+`)
+
+// secretQueryRe 匹配 URL 查询串里的敏感参数（key/token/auth 等）。
+var secretQueryRe = regexp.MustCompile(`([?&](?:key|token|auth|authkey|api_key))=[^&\s]+`)
 
 // classifyError 把 tsnet / 控制面英文错误归一成中文可操作提示。
 //
 // 红线：message 会下发到前端，不许包含 authKey 等凭据；这里只做类别映射，
-// 不把原始错误整体回吐给用户。
-func classifyError(err error) string {
+// 不把原始错误整体回吐给用户，兜底文案也先做凭据脱敏。
+func classifyError(err error, secret string) string {
 	if err == nil {
 		return ""
 	}
-	msg := strings.TrimSpace(err.Error())
+	msg := scrubSecrets(err.Error(), secret)
 	lower := strings.ToLower(msg)
 
 	switch {
@@ -43,6 +50,19 @@ func classifyError(err error) string {
 	default:
 		return "Tailscale 连接失败：" + truncateForUser(msg)
 	}
+}
+
+// scrubSecrets 兜底脱敏：即使原始错误里意外带出 authKey 或凭据形态的串，也不透出给前端。
+func scrubSecrets(msg, secret string) string {
+	if msg == "" {
+		return msg
+	}
+	if secret = strings.TrimSpace(secret); secret != "" && len(secret) >= 4 {
+		msg = strings.ReplaceAll(msg, secret, "••••")
+	}
+	msg = tskeyRe.ReplaceAllString(msg, "tskey-••••")
+	msg = secretQueryRe.ReplaceAllString(msg, "$1=••••")
+	return msg
 }
 
 // truncateForUser 兜底错误文案截断，避免长堆栈 / 大段英文进前端。

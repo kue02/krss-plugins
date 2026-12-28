@@ -85,8 +85,11 @@ Funnel 模式默认同时在 Tailnet 内监听；不需要公网暴露时请切�
 - 反向代理到宿主注入的本机 Krss 地址（`KRSS_PLUGIN_API`）：保留原始 `Host`，修正
   `X-Forwarded-Proto: https`，`FlushInterval=-1` 保证 SSE 流式即时刷新；WebSocket / 协议升级头由
   标准库反向代理在检测到 `Upgrade` 时回传上游。
-- Auth Key 只用于启动后端，**不写进日志、状态文案或上报端点**。
+- Auth Key 只用于启动后端，**不写进日志、状态文案或上报端点**；兜底错误文案会再做一轮凭据脱敏
+  （Auth Key 值、`tskey-*` 凭据形态与 URL 敏感查询参数都会被掩掉）。
+- 后端失败后按指数退避自动重试（2s 起步、30s 封顶），避免无限快速重启；改配置或关停时立即退出重试。
 - 状态目录：`<插件目录>/tsnet`；不调用 `Loopback()`；如需本机控制可经 `LocalClient()` 内存通道（当前未使用）。
 
-> SDK 备注：本插件基于 SDK `v0.1.4` 构建；该版本 tag 尚未发布前，本地开发由 `go.work` 指向宿主仓的
-> `sdk/` 目录。合并发版前需先发 SDK `v0.1.4` tag，krss-plugins CI 才能脱离本地路径独立构建。
+> SDK 备注：本插件基于 SDK `v0.1.6` 构建。`sdk/v0.1.6` tag 尚未发布前，本地开发由仓库根目录的
+> `go.work`（不提交）指向宿主仓的 `sdk/` 目录；插件 `go.mod` 里**不含**本地路径 replace。
+> 合并发版前需先发 `sdk/v0.1.6` tag，krss-plugins CI / 独立构建才能解析到该版本。

@@ -1,6 +1,7 @@
 package tailscale
 
 import (
+	"bufio"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -47,29 +48,33 @@ func TestProxy_HostProtoHeadersPassthrough(t *testing.T) {
 }
 
 func TestProxy_SSEFlushedImmediately(t *testing.T) {
+	// 上游写完首块并 flush 后挂住连接：首块必须在 handler 结束前就经代理到达客户端，
+	// 以此验证 FlushInterval=-1 不缓冲；用真实 server/client，避免与响应记录器并发读写。
+	release := make(chan struct{})
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		flusher := w.(http.Flusher)
 		_, _ = w.Write([]byte("event: hello\n\n"))
 		flusher.Flush()
+		<-release
 	}))
 	defer upstream.Close()
 
 	proxy, err := newProxy(upstream.URL)
 	require.NoError(t, err)
+	proxyServer := httptest.NewServer(proxy)
+	defer proxyServer.Close()
 
-	req := httptest.NewRequest(http.MethodGet, "/stream", nil)
-	rec := httptest.NewRecorder()
+	client := &http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Get(proxyServer.URL + "/stream")
+	require.NoError(t, err)
+	defer resp.Body.Close()
 
-	// 代理 handler 在另一个 goroutine 跑：SSE 不应缓冲到响应结束才吐出。
-	done := make(chan struct{})
-	go func() { proxy.ServeHTTP(rec, req); close(done) }()
-
-	// 首块必须在短时间内到达（FlushInterval=-1 不缓冲）。
-	require.Eventually(t, func() bool {
-		return rec.Body.String() != ""
-	}, 2*time.Second, 10*time.Millisecond)
-	require.Contains(t, rec.Body.String(), "event: hello")
+	reader := bufio.NewReader(resp.Body)
+	line, err := reader.ReadString('\n')
+	require.NoError(t, err)
+	require.Contains(t, line, "event: hello")
+	close(release)
 }
 
 func TestProxy_UpgradeHeadersForwarded(t *testing.T) {

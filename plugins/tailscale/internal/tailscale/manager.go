@@ -32,6 +32,10 @@ type Manager struct {
 	pluginDir string
 	upstream  string
 
+	// 失败重试退避：首次间隔 retryBase，指数退避到 retryMax 封顶。
+	retryBase time.Duration
+	retryMax  time.Duration
+
 	mu      sync.Mutex
 	status  plugin.RemoteAccessStatus
 	session *session
@@ -42,12 +46,33 @@ type Manager struct {
 }
 
 // session 一次后端运行实例：后端、监听器与反代 http.Server 绑定在一起，关停时一起释放。
+// mu 保护可变字段读写；once 保证关停逻辑只执行一次，避免双重关闭与并发写竞争。
 type session struct {
-	backend  Backend
+	mu       sync.Mutex
+	once     sync.Once
 	cancel   context.CancelFunc
+	backend  Backend
 	listener net.Listener
 	httpSrv  *http.Server
 	done     chan struct{}
+}
+
+func (s *session) setBackend(b Backend) {
+	s.mu.Lock()
+	s.backend = b
+	s.mu.Unlock()
+}
+
+func (s *session) setListener(ln net.Listener) {
+	s.mu.Lock()
+	s.listener = ln
+	s.mu.Unlock()
+}
+
+func (s *session) setHTTP(h *http.Server) {
+	s.mu.Lock()
+	s.httpSrv = h
+	s.mu.Unlock()
 }
 
 // NewManager 构造后台管理器。factory 为 nil 时用生产 tsnet 后端。
@@ -58,11 +83,13 @@ func NewManager(pluginID string, store plugin.SettingsStore, factory func(Config
 		}
 	}
 	return &Manager{
-		pluginID: pluginID,
-		store:    store,
-		factory:  factory,
+		pluginID:  pluginID,
+		store:     store,
+		factory:   factory,
 		pluginDir: pluginDir,
-		upstream: upstream,
+		upstream:  upstream,
+		retryBase: 2 * time.Second,
+		retryMax:  30 * time.Second,
 	}
 }
 
@@ -134,21 +161,15 @@ func (m *Manager) apply() {
 	m.startSession(cfg)
 }
 
-// startSession 起后台 goroutine 跑一次后端生命周期。
+// startSession 起后台 goroutine 跑后端生命周期；失败按指数退避重试，配置变更或关停时退出。
 func (m *Manager) startSession(cfg Config) {
 	if m.upstream == "" {
 		m.setStatus(plugin.RemoteAccessStateError, "宿主未注入 Krss 本机地址（KRSS_PLUGIN_API），无法反代。", nil)
 		return
 	}
 
-	backend, err := m.factory(cfg)
-	if err != nil {
-		m.setStatus(plugin.RemoteAccessStateError, classifyError(err), nil)
-		return
-	}
-
 	sctx, cancel := context.WithCancel(context.Background())
-	sess := &session{backend: backend, cancel: cancel, done: make(chan struct{})}
+	sess := &session{cancel: cancel, done: make(chan struct{})}
 
 	m.mu.Lock()
 	m.session = sess
@@ -157,19 +178,49 @@ func (m *Manager) startSession(cfg Config) {
 	go func() {
 		defer close(sess.done)
 		defer m.stopSession(sess)
+		m.lifecycle(sess, sctx, cfg)
+	}()
+}
+
+// lifecycle 一次 session 的重试主循环：每个尝试新建后端，失败后退避等待再试，直到上线或被取消。
+func (m *Manager) lifecycle(sess *session, sctx context.Context, cfg Config) {
+	attempt := 0
+	for {
+		if sctx.Err() != nil {
+			return
+		}
+
+		backend, err := m.factory(cfg)
+		if err != nil {
+			m.setStatus(plugin.RemoteAccessStateError, classifyError(err, cfg.AuthKey), nil)
+			if !m.waitRetry(sctx, sess, attempt) {
+				return
+			}
+			attempt++
+			continue
+		}
+		sess.setBackend(backend)
 
 		m.setStatus(plugin.RemoteAccessStateStarting, "正在连接 Tailscale…", nil)
-
-		loginLink := func(u string) { m.onLoginLink(u) }
-		if err := backend.Start(sctx, cfg, m.logf, loginLink); err != nil {
-			m.setStatus(plugin.RemoteAccessStateError, classifyError(err), nil)
-			return
+		if err := backend.Start(sctx, cfg, m.logf, m.onLoginLink); err != nil {
+			m.setStatus(plugin.RemoteAccessStateError, classifyError(err, cfg.AuthKey), nil)
+			m.releaseBackend(sess, backend)
+			if !m.waitRetry(sctx, sess, attempt) {
+				return
+			}
+			attempt++
+			continue
 		}
 
 		info, err := backend.Up(sctx)
 		if err != nil {
-			m.setStatus(plugin.RemoteAccessStateError, classifyError(err), nil)
-			return
+			m.setStatus(plugin.RemoteAccessStateError, classifyError(err, cfg.AuthKey), nil)
+			m.releaseBackend(sess, backend)
+			if !m.waitRetry(sctx, sess, attempt) {
+				return
+			}
+			attempt++
+			continue
 		}
 
 		var ln net.Listener
@@ -180,44 +231,100 @@ func (m *Manager) startSession(cfg Config) {
 			ln, err = backend.ListenTLS(sctx)
 		}
 		if err != nil {
-			m.setStatus(plugin.RemoteAccessStateError, classifyError(err), nil)
-			return
+			m.setStatus(plugin.RemoteAccessStateError, classifyError(err, cfg.AuthKey), nil)
+			m.releaseBackend(sess, backend)
+			if !m.waitRetry(sctx, sess, attempt) {
+				return
+			}
+			attempt++
+			continue
 		}
-		sess.listener = ln
+		sess.setListener(ln)
 
 		proxy, err := newProxy(m.upstream)
 		if err != nil {
-			m.setStatus(plugin.RemoteAccessStateError, "反代上游地址无效："+truncateForUser(err.Error()), nil)
-			return
+			m.setStatus(plugin.RemoteAccessStateError, "反代上游地址无效："+
+				truncateForUser(scrubSecrets(err.Error(), cfg.AuthKey)), nil)
+			m.releaseBackend(sess, backend)
+			if !m.waitRetry(sctx, sess, attempt) {
+				return
+			}
+			attempt++
+			continue
 		}
-		sess.httpSrv = &http.Server{Handler: proxy}
-		go func() { _ = sess.httpSrv.Serve(ln) }()
+		srv := &http.Server{Handler: proxy}
+		sess.setHTTP(srv)
+		go func() { _ = srv.Serve(ln) }()
 
 		m.setRunning(info, cfg.Mode)
-
 		<-sctx.Done()
-	}()
+	}
+}
+
+// releaseBackend 关闭本次尝试的后端并清出 session 字段，便于下次重试复用字段。
+func (m *Manager) releaseBackend(sess *session, b Backend) {
+	_ = b.Close()
+	sess.mu.Lock()
+	if sess.backend == b {
+		sess.backend = nil
+	}
+	sess.mu.Unlock()
+}
+
+// waitRetry 退避等待：被取消、session 关停或到退避时间时返回。
+func (m *Manager) waitRetry(sctx context.Context, sess *session, attempt int) bool {
+	t := time.NewTimer(m.retryDelay(attempt))
+	defer t.Stop()
+	select {
+	case <-sctx.Done():
+		return false
+	case <-sess.done:
+		return false
+	case <-t.C:
+		return true
+	}
+}
+
+func (m *Manager) retryDelay(attempt int) time.Duration {
+	d := m.retryBase << attempt
+	if d > m.retryMax {
+		d = m.retryMax
+	}
+	if d <= 0 {
+		d = m.retryBase
+	}
+	return d
 }
 
 // stopSession 优雅关停一个 session：取消 ctx、关监听器与 http.Server、关后端。
+// once 保证重复调用（goroutine 退出、配置变更、整体关停）只关闭一次。
 func (m *Manager) stopSession(sess *session) {
 	if sess == nil {
 		return
 	}
-	sess.cancel()
-	if sess.httpSrv != nil {
-		_ = sess.httpSrv.Close()
-	}
-	if sess.listener != nil {
-		_ = sess.listener.Close()
-	}
-	_ = sess.backend.Close()
+	sess.once.Do(func() {
+		sess.cancel()
 
-	m.mu.Lock()
-	if m.session == sess {
-		m.session = nil
-	}
-	m.mu.Unlock()
+		sess.mu.Lock()
+		backend, ln, srv := sess.backend, sess.listener, sess.httpSrv
+		sess.mu.Unlock()
+
+		if srv != nil {
+			_ = srv.Close()
+		}
+		if ln != nil {
+			_ = ln.Close()
+		}
+		if backend != nil {
+			_ = backend.Close()
+		}
+
+		m.mu.Lock()
+		if m.session == sess {
+			m.session = nil
+		}
+		m.mu.Unlock()
+	})
 }
 
 // shutdown 关停全部 session 并置 stopped。
