@@ -1,0 +1,101 @@
+{
+  "id": "cloudflare-tunnel",
+  "name": "Cloudflare 隧道",
+  "version": "0.0.1",
+  "transport": "http",
+  "entrypoint": "./cloudflare-tunnel",
+  "capabilities": [
+    "settings"
+  ],
+  "permissions": [
+    "remote.access"
+  ],
+  "description": "通过 Cloudflare Tunnel 把本机 Krss 开放到外网（临时隧道或自有域名）。",
+  "author": "Krss",
+  "icon": "network",
+  "network": {
+    "hosts": [
+      "*"
+    ]
+  },
+  "settings": {
+    "version": 1,
+    "groups": [
+      {
+        "id": "cf.tunnel",
+        "title": "Cloudflare 隧道",
+        "description": "选择临时隧道（无需账号，地址每次变化）或使用自己域名的命名隧道。",
+        "fields": [
+          {
+            "type": "select",
+            "key": "mode",
+            "label": "隧道模式",
+            "default": "quick",
+            "options": [
+              {
+                "value": "quick",
+                "label": "临时隧道（trycloudflare.com）"
+              },
+              {
+                "value": "token",
+                "label": "自有域名（命名隧道 Token）"
+              }
+            ]
+          },
+          {
+            "type": "password",
+            "key": "token",
+            "label": "Tunnel token",
+            "secret": true,
+            "required": true,
+            "placeholder": "粘贴 Cloudflare Zero Trust 里的 Tunnel token",
+            "visibleWhen": {
+              "key": "mode",
+              "eq": "token"
+            }
+          },
+          {
+            "type": "url",
+            "key": "url",
+            "label": "访问地址",
+            "placeholder": "https://krss.example.com",
+            "visibleWhen": {
+              "key": "mode",
+              "eq": "token"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "i18n": {
+    "zh": {
+      "name": "Cloudflare 隧道",
+      "description": "通过 Cloudflare Tunnel 把本机 Krss 开放到外网（临时隧道或自有域名）。",
+      "group_title": "Cloudflare 隧道",
+      "group_description": "选择临时隧道（无需账号，地址每次变化）或使用自己域名的命名隧道。",
+      "mode_label": "隧道模式",
+      "mode_quick": "临时隧道（trycloudflare.com）",
+      "mode_token": "自有域名（命名隧道 Token）",
+      "token_label": "Tunnel token",
+      "token_placeholder": "粘贴 Cloudflare Zero Trust 里的 Tunnel token",
+      "url_label": "访问地址",
+      "url_placeholder": "https://krss.example.com"
+    },
+    "en": {
+      "name": "Cloudflare Tunnel",
+      "description": "Expose local Krss to the internet via Cloudflare Tunnel (quick tunnel or your own domain).",
+      "group_title": "Cloudflare Tunnel",
+      "group_description": "Use a quick tunnel (no account, address changes each time) or a named tunnel with your own domain.",
+      "mode_label": "Tunnel mode",
+      "mode_quick": "Quick tunnel (trycloudflare.com)",
+      "mode_token": "Own domain (named tunnel token)",
+      "token_label": "Tunnel token",
+      "token_placeholder": "Paste the tunnel token from Cloudflare Zero Trust",
+      "url_label": "Public URL",
+      "url_placeholder": "https://krss.example.com"
+    }
+  },
+  "sdkVersion": "0.1.4",
+  "minHostVersion": "1.4.9"
+}

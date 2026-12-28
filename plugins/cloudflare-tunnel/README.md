@@ -1,0 +1,47 @@
+# cloudflare-tunnel
+
+Krss 官方外部插件：通过 **Cloudflare Tunnel** 把本机 Krss 开放到外网。支持两种模式：
+
+| 模式 | 用途 | 地址 | 前置条件 |
+| --- | --- | --- | --- |
+| 临时隧道（quick） | 临时体验 / 应急分享 | `https://<随机>.trycloudflare.com`，每次启动都会变 | 无需 Cloudflare 账号 |
+| 自有域名（token） | 日常使用、稳定访问 | 自己域名下的子域名（如 `https://krss.example.com`） | 域名托管在 Cloudflare，Zero Trust 里建好命名隧道 |
+
+## 怎么用
+
+### 一、临时隧道（无需配置）
+
+1. 插件设置里「隧道模式」选 **临时隧道（trycloudflare.com）**，保存。
+2. 状态变为「运行中」后，卡片上会给出临时地址；该地址可能需要片刻才能访问。
+3. 注意：临时隧道没有可用性承诺，受 Cloudflare 风控影响较大，可能遇到 429 限流；重启插件后地址会变。
+
+### 二、自有域名（命名隧道 Token）
+
+1. 登录 [Cloudflare Zero Trust](https://one.dash.cloudflare.com/)，进入 **Networks → Tunnels**。
+2. **创建隧道**：类型选 Cloudflare（agent），起个名字（如 `krss`），保存。
+3. 在隧道详情页复制 **Tunnel token**（安装命令里 `--token` 后面那串）。
+4. 在 **Public Hostnames（公共主机名）** 里添加一条：
+   - 子域名 / 域名：选你托管在 Cloudflare 的域名（如 `krss.example.com`）；
+   - 服务类型：`HTTP`；
+   - 主机：`localhost`；端口：填本机 Krss 的端口（默认 `8090`，以 Krss 设置为准）。
+5. 回到 Krss 插件设置：
+   - 「隧道模式」选 **自有域名（命名隧道 Token）**；
+   - 「Tunnel token」粘贴第 3 步复制的 token；
+   - 「访问地址」填第 4 步配好的公网地址（如 `https://krss.example.com`），仅用于界面展示 / 二维码。
+6. 保存后状态变为「运行中」即可从外网访问。
+
+> 端口与回源：隧道回源到本机 Krss（`KRSS_PLUGIN_API`，宿主注入，形如 `http://127.0.0.1:8090`），公共主机名只需指向本机端口即可。
+
+## 安全说明
+
+- **Tunnel token 是敏感信息**：存在插件设置里（密码框、掩码存储），不会写入插件日志、状态报文或访问地址。
+- 插件把官方 `cloudflared` Go 模块嵌入本进程运行，不派生子进程；连接由后台 Manager 维护，设置变更会自动重启隧道。
+- 临时隧道的公网地址任何人都能打开，分享前确认 Krss 已设置访问密码 / 账号登录。
+
+## 技术备注
+
+- 嵌入版本：`github.com/cloudflare/cloudflared v0.0.0-20260306125340-d2a87e9b9345`（cloudflared tag `2026.3.0`）。
+- 命令行等价于：
+  - 临时隧道：`cloudflared tunnel --no-autoupdate --protocol http2 --metrics 127.0.0.1:0 --url <KRSS_PLUGIN_API>`
+  - 命名隧道：`cloudflared tunnel --no-autoupdate --protocol http2 --metrics 127.0.0.1:0 run --token <token>`
+- 状态枚举：`unconfigured / starting / running / error / stopped`；错误信息给中文人话提示，不回传英文堆栈。

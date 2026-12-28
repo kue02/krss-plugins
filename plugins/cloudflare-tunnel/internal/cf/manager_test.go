@@ -1,0 +1,255 @@
+package cf
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/kue02/krss/sdk/plugin"
+)
+
+// fakeRunner 记录启动次数，启动时回显预置日志行，然后阻塞到 ctx 取消。
+type fakeRunner struct {
+	mu    sync.Mutex
+	runs  int
+	emit  []string
+	sink  LogSink
+	runCtx context.Context
+}
+
+func (f *fakeRunner) Run(ctx context.Context, cfg Config, sink LogSink) error {
+	f.mu.Lock()
+	f.runs++
+	f.sink = sink
+	f.runCtx = ctx
+	emit := f.emit
+	f.mu.Unlock()
+
+	for _, line := range emit {
+		sink.Line(line)
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func (f *fakeRunner) runCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.runs
+}
+
+func newTestManager(store plugin.SettingsStore, runner Runner, logBuf *strings.Builder) *Manager {
+	return NewManager(Options{
+		Runner:       runner,
+		PollInterval: 30 * time.Millisecond,
+		Logger:       func(format string, args ...any) { logBuf.WriteString(fmt.Sprintf(format, args...)) },
+	})
+}
+
+func TestManager_QuickTunnelRunning(t *testing.T) {
+	store := newStore(map[string]string{"plugin.cloudflare-tunnel.mode": "quick"})
+	runner := &fakeRunner{emit: []string{"https://magic-pony-1234.trycloudflare.com"}}
+	logBuf := &strings.Builder{}
+	mgr := newTestManager(store, runner, logBuf)
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go mgr.Run(ctx)
+
+	require.Eventually(t, func() bool {
+		st := mgr.Status()
+		return st.State == plugin.RemoteAccessStateRunning &&
+			len(st.Endpoints) == 1 &&
+			st.Endpoints[0].URL == "https://magic-pony-1234.trycloudflare.com"
+	}, 2*time.Second, 20*time.Millisecond)
+
+	st := mgr.Status()
+	require.Equal(t, "临时隧道", st.Endpoints[0].Label)
+	require.Equal(t, plugin.RemoteAccessKindPublic, st.Endpoints[0].Kind)
+}
+
+func TestManager_TokenRegisteredWithURL(t *testing.T) {
+	store := newStore(map[string]string{
+		"plugin.cloudflare-tunnel.mode":  "token",
+		"plugin.cloudflare-tunnel.token": "t-abc-secret",
+		"plugin.cloudflare-tunnel.url":    "https://krss.example.com",
+	})
+	runner := &fakeRunner{emit: []string{"Registered tunnel connection connIndex=0"}}
+	logBuf := &strings.Builder{}
+	mgr := newTestManager(store, runner, logBuf)
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go mgr.Run(ctx)
+
+	require.Eventually(t, func() bool {
+		st := mgr.Status()
+		return st.State == plugin.RemoteAccessStateRunning &&
+			len(st.Endpoints) == 1 &&
+			st.Endpoints[0].URL == "https://krss.example.com"
+	}, 2*time.Second, 20*time.Millisecond)
+
+	st := mgr.Status()
+	require.Equal(t, "自有域名", st.Endpoints[0].Label)
+	require.Empty(t, st.Message)
+}
+
+func TestManager_TokenRegisteredEmptyURL(t *testing.T) {
+	store := newStore(map[string]string{
+		"plugin.cloudflare-tunnel.mode":  "token",
+		"plugin.cloudflare-tunnel.token": "t-abc-secret",
+	})
+	runner := &fakeRunner{emit: []string{"Registered tunnel connection"}}
+	logBuf := &strings.Builder{}
+	mgr := newTestManager(store, runner, logBuf)
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go mgr.Run(ctx)
+
+	require.Eventually(t, func() bool {
+		st := mgr.Status()
+		return st.State == plugin.RemoteAccessStateRunning && len(st.Endpoints) == 0
+	}, 2*time.Second, 20*time.Millisecond)
+
+	st := mgr.Status()
+	require.Contains(t, st.Message, "访问地址")
+}
+
+func TestManager_UnconfiguredTokenMissing(t *testing.T) {
+	store := newStore(map[string]string{
+		"plugin.cloudflare-tunnel.mode": "token",
+	})
+	runner := &fakeRunner{}
+	logBuf := &strings.Builder{}
+	mgr := newTestManager(store, runner, logBuf)
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go mgr.Run(ctx)
+
+	require.Eventually(t, func() bool {
+		return mgr.Status().State == plugin.RemoteAccessStateUnconfigured
+	}, 2*time.Second, 20*time.Millisecond)
+	require.Equal(t, 0, runner.runCount())
+}
+
+func TestManager_RestartOnConfigChange(t *testing.T) {
+	store := newStore(map[string]string{"plugin.cloudflare-tunnel.mode": "quick"})
+	runner := &fakeRunner{}
+	logBuf := &strings.Builder{}
+	mgr := newTestManager(store, runner, logBuf)
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go mgr.Run(ctx)
+
+	require.Eventually(t, func() bool { return runner.runCount() == 1 }, 2*time.Second, 20*time.Millisecond)
+
+	store.vals["plugin.cloudflare-tunnel.mode"] = "token"
+	store.vals["plugin.cloudflare-tunnel.token"] = "t-abc-secret"
+
+	require.Eventually(t, func() bool { return runner.runCount() == 2 }, 2*time.Second, 20*time.Millisecond)
+}
+
+func TestManager_TokenNeverLeaked(t *testing.T) {
+	const secret = "t-abc-secret-token"
+	store := newStore(map[string]string{
+		"plugin.cloudflare-tunnel.mode":  "token",
+		"plugin.cloudflare-tunnel.token": secret,
+	})
+	runner := &fakeRunner{emit: []string{"connecting with token " + secret, "Registered tunnel connection"}}
+	logBuf := &strings.Builder{}
+	mgr := newTestManager(store, runner, logBuf)
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go mgr.Run(ctx)
+
+	require.Eventually(t, func() bool {
+		return mgr.Status().State == plugin.RemoteAccessStateRunning
+	}, 2*time.Second, 20*time.Millisecond)
+
+	// 日志与状态快照都不得包含 token 原值。
+	require.NotContains(t, logBuf.String(), secret)
+	st := mgr.Status()
+	require.NotContains(t, st.Message, secret)
+	for _, ep := range st.Endpoints {
+		require.NotContains(t, ep.URL, secret)
+	}
+}
+
+func TestManager_ErrorLineRateLimited(t *testing.T) {
+	store := newStore(map[string]string{"plugin.cloudflare-tunnel.mode": "quick"})
+	runner := &fakeRunner{emit: []string{"error: 429 Too Many Requests"}}
+	logBuf := &strings.Builder{}
+	mgr := newTestManager(store, runner, logBuf)
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go mgr.Run(ctx)
+
+	require.Eventually(t, func() bool {
+		st := mgr.Status()
+		return st.State == plugin.RemoteAccessStateError
+	}, 2*time.Second, 20*time.Millisecond)
+
+	require.Contains(t, mgr.Status().Message, "429")
+}
+
+func TestManager_CancelStopsRunner(t *testing.T) {
+	store := newStore(map[string]string{"plugin.cloudflare-tunnel.mode": "quick"})
+	runner := &fakeRunner{}
+	logBuf := &strings.Builder{}
+	mgr := newTestManager(store, runner, logBuf)
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { mgr.Run(ctx); close(done) }()
+
+	require.Eventually(t, func() bool { return runner.runCount() == 1 }, 2*time.Second, 20*time.Millisecond)
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("ctx 取消后 Manager 未退出")
+	}
+}
+
+func TestManager_StatusConcurrentSafe(t *testing.T) {
+	store := newStore(map[string]string{"plugin.cloudflare-tunnel.mode": "quick"})
+	runner := &fakeRunner{}
+	logBuf := &strings.Builder{}
+	mgr := newTestManager(store, runner, logBuf)
+	mgr.SetStore(store)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go mgr.Run(ctx)
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 50; j++ {
+				_ = mgr.Status()
+			}
+		}()
+	}
+	wg.Wait()
+}
