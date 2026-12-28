@@ -1,0 +1,91 @@
+{
+  "id": "tailscale",
+  "name": "Tailscale",
+  "version": "0.0.1",
+  "transport": "http",
+  "entrypoint": "./tailscale",
+  "capabilities": [
+    "settings"
+  ],
+  "permissions": [
+    "remote.access"
+  ],
+  "description": "通过 Tailscale 内网 HTTPS 或 Funnel 公网访问 Krss",
+  "author": "Krss",
+  "icon": "network",
+  "settings": {
+    "version": 1,
+    "groups": [
+      {
+        "id": "tailscale",
+        "title": "Tailscale 远程访问",
+        "description": "通过 Tailscale 把本机 Krss 开放到 Tailnet 或公网 Funnel。",
+        "layout": "stack",
+        "fields": [
+          {
+            "type": "select",
+            "key": "mode",
+            "label": "访问模式",
+            "default": "tailnet",
+            "help": "「公网访问（Funnel）」会把 Krss 暴露到公网，仅在已启用登录鉴权、内容受信任时使用；需在管理后台为节点开通 Funnel。",
+            "options": [
+              {
+                "value": "tailnet",
+                "label": "仅 Tailnet 内访问"
+              },
+              {
+                "value": "funnel",
+                "label": "公网访问（Funnel）"
+              }
+            ]
+          },
+          {
+            "type": "password",
+            "key": "authKey",
+            "label": "Auth Key（可选）",
+            "secret": true,
+            "placeholder": "首次登录用，已有节点状态可留空",
+            "help": "在 Tailscale 管理后台 → Keys 创建；已有本机节点状态时可留空，走浏览器登录链接。"
+          },
+          {
+            "type": "text",
+            "key": "hostname",
+            "label": "机器名",
+            "default": "krss",
+            "placeholder": "krss"
+          }
+        ]
+      }
+    ]
+  },
+  "i18n": {
+    "zh": {
+      "settings.group.title": "Tailscale 远程访问",
+      "settings.group.description": "通过 Tailscale 把本机 Krss 开放到 Tailnet 或公网 Funnel。",
+      "settings.mode.label": "访问模式",
+      "settings.mode.help": "「公网访问（Funnel）」会把 Krss 暴露到公网，仅在已启用登录鉴权、内容受信任时使用；需在管理后台为节点开通 Funnel。",
+      "settings.mode.tailnet": "仅 Tailnet 内访问",
+      "settings.mode.funnel": "公网访问（Funnel）",
+      "settings.authKey.label": "Auth Key（可选）",
+      "settings.authKey.placeholder": "首次登录用，已有节点状态可留空",
+      "settings.authKey.help": "在 Tailscale 管理后台 → Keys 创建；已有本机节点状态时可留空，走浏览器登录链接。",
+      "settings.hostname.label": "机器名",
+      "settings.hostname.placeholder": "krss"
+    },
+    "en": {
+      "settings.group.title": "Tailscale Remote Access",
+      "settings.group.description": "Expose Krss on your Tailnet or to the public Tailscale Funnel.",
+      "settings.mode.label": "Access mode",
+      "settings.mode.help": "“Public (Funnel)” exposes Krss to the public internet; only use it when authentication is enabled and the content is trusted. Funnel must be enabled for this node in the admin console.",
+      "settings.mode.tailnet": "Tailnet only",
+      "settings.mode.funnel": "Public (Funnel)",
+      "settings.authKey.label": "Auth Key (optional)",
+      "settings.authKey.placeholder": "Used for first login; leave empty if a node state already exists",
+      "settings.authKey.help": "Create one in Tailscale admin console → Keys. Leave empty to sign in via the browser link when a local node state exists.",
+      "settings.hostname.label": "Hostname",
+      "settings.hostname.placeholder": "krss"
+    }
+  },
+  "sdkVersion": "0.1.4",
+  "minHostVersion": "1.4.8"
+}
