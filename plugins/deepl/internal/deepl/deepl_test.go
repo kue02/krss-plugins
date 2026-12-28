@@ -143,6 +143,37 @@ func TestTranslate_ProPlanUsesProEndpointAndChunks(t *testing.T) {
 	require.Equal(t, 2, calls, "51 条按 50 条上限拆成两次请求")
 }
 
+func TestTranslate_LanguageCodeMapping(t *testing.T) {
+	srv, calls := fakeDeepL(t, http.StatusOK, `{"translations":[{"text":"ok"}]}`)
+	deepl.Configure(srv.Client(), newStore("key", "free"))
+	deepl.SetAPIEndpoints(srv.URL+"/v2/translate", "")
+	t.Cleanup(func() { deepl.SetAPIEndpoints("", "") })
+
+	cases := []struct {
+		target, source         string
+		wantTarget, wantSource string
+	}{
+		{"zh-CN", "", "ZH-HANS", ""},
+		{"zh-TW", "en-GB", "ZH-HANT", "EN"},
+		{"en-GB", "zh-CN", "EN-GB", "ZH"},
+		{"en-US", "en", "EN-US", "EN"},
+		{"pt-BR", "pt-PT", "PT-BR", "PT"},
+		{"pt-PT", "", "PT-PT", ""},
+		{"pt", "pt", "PT-BR", "PT"},
+		{"no", "nb", "NB", "NB"},
+		{"ja", "fr", "JA", "FR"},
+	}
+	for _, tc := range cases {
+		_, err := deepl.Translate(context.Background(), plugin.TranslateRequest{
+			Texts: []string{"hello"}, TargetLang: tc.target, SourceLang: tc.source,
+		})
+		require.NoError(t, err, "target=%s source=%s", tc.target, tc.source)
+		got := (*calls)[len(*calls)-1]
+		require.Equal(t, tc.wantTarget, got.target, "target %s", tc.target)
+		require.Equal(t, tc.wantSource, got.source, "source %s", tc.source)
+	}
+}
+
 func TestTranslate_Errors(t *testing.T) {
 	cases := []struct {
 		status int

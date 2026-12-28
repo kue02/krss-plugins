@@ -279,11 +279,27 @@ func toDeepLLang(raw string, target bool) string {
 		return "ZH"
 	case "en":
 		if target {
+			// DeepL 的目标语言必须落到区域变体：en-GB 与 en-US 是不同枚举，不能一律 EN-US。
+			if strings.Contains(lang, "gb") || strings.Contains(lang, "uk") {
+				return "EN-GB"
+			}
 			return "EN-US"
 		}
 		return "EN"
+	case "pt":
+		if !target {
+			return "PT"
+		}
+		// DeepL target 不接受裸 PT：欧洲葡语用 PT-PT，其余（pt / pt-BR / 未指定）用 PT-BR。
+		if lang == "pt-pt" || strings.Contains(lang, "portugal") {
+			return "PT-PT"
+		}
+		return "PT-BR"
+	case "no", "nb", "nn":
+		// 挪威语在 DeepL 里只认 NB（书面挪威语），NO 会被 400 拒绝。
+		return "NB"
 	}
-	// 其余语言（ja / ko / fr / de / es / it / pt / ru / nl / pl / sv / da / fi / cs / ro / hu / el / tr / id / uk / nb / bg / sk 等）
+	// 其余语言（ja / ko / fr / de / es / it / ru / nl / pl / sv / da / fi / cs / ro / hu / el / tr / id / uk / bg / sk 等）
 	return strings.ToUpper(base)
 }
 
