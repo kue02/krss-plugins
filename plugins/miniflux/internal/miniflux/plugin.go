@@ -53,14 +53,15 @@ var (
 	_ plugin.CapabilityProvider = (*Plugin)(nil)
 	_ plugin.Invoker            = testConnectionAction{}
 	_ plugin.ActionTester       = testConnectionAction{}
+	_ plugin.Invoker            = convertToLocalAction{}
 )
 
 func (Plugin) Meta() plugin.Meta {
 	return plugin.Meta{
 		ID:          "miniflux",
-		Name:        "Miniflux 同步",
-		Description: "把 Miniflux 实例的订阅与条目双向同步到 Krss：拉取订阅与条目，回写已读/未读与星标，并支持在 Krss 侧新建、修改、删除订阅。",
-		Version:     "0.1.3",
+		Name:        "Miniflux适配",
+		Description: "把 Miniflux 实例的订阅与条目双向同步到 Krss：拉取订阅与条目，回写已读/未读与星标，并支持在 Krss 侧新建、修改、删除订阅；也可将托管订阅脱离为普通本地 RSS 订阅（仅解除 Krss 侧同步托管，不取消 Miniflux 里的订阅）。",
+		Version:     "0.2.0",
 		Icon:        "miniflux",
 		Builtin:     false,
 		Permissions: []string{plugin.PermissionNetwork, plugin.PermissionSyncSource},
@@ -76,7 +77,7 @@ func (Plugin) Providers() []plugin.ProviderDescriptor {
 	return []plugin.ProviderDescriptor{{
 		Kind:  plugin.PermissionSyncSource,
 		ID:    "miniflux",
-		Label: "Miniflux",
+		Label: "Miniflux适配",
 	}}
 }
 
@@ -85,9 +86,10 @@ func (p *Plugin) RegisterCapabilities(_ context.Context, r *plugin.CapabilityReg
 	return r.Register(plugin.CapabilityKeySyncSource, p.handleSync)
 }
 
-// Actions 设置页动作：testConnection（测试连接）。不联自动化规则。
+// Actions 对外动作：设置页 testConnection（测试连接）与订阅右键的 convertToLocal（转换为本地订阅）。
+// convertToLocal 只返回通用 hostOps（feed.convertToLocal），由宿主校验归属并做本地事务；插件不访问远端。
 func (p *Plugin) Actions() []plugin.Action {
-	return []plugin.Action{testConnectionAction{p: p}}
+	return []plugin.Action{testConnectionAction{p: p}, convertToLocalAction{}}
 }
 
 func (Plugin) SettingsSections() []plugin.SettingsSection { return nil }
@@ -211,4 +213,42 @@ func (a testConnectionAction) Invoke(ctx context.Context, _ plugin.InvokeRequest
 func (a testConnectionAction) Test(ctx context.Context) error {
 	_, err := a.Invoke(ctx, plugin.InvokeRequest{})
 	return err
+}
+
+// ---- 订阅右键动作：转换为本地订阅（只声明 hostOps，不动远端） ----
+
+type convertToLocalAction struct{}
+
+func (convertToLocalAction) ID() string    { return "convertToLocal" }
+func (convertToLocalAction) Label() string { return "转换为订阅" }
+func (convertToLocalAction) Fields() []plugin.Field {
+	return nil
+}
+
+// Execute 仅满足 plugin.Action 接口；该动作只由订阅右键菜单直调。
+func (convertToLocalAction) Execute(context.Context, plugin.ActionRequest) error {
+	return errors.New("该动作仅用于订阅右键菜单，不能配进自动化规则")
+}
+
+// Invoke 把单个选中订阅映射为通用 hostOps（feed.convertToLocal）。
+// 插件不发远端请求、不取消 Miniflux 订阅；实际脱离（本地事务 + durable exclusion）由宿主执行。
+func (convertToLocalAction) Invoke(_ context.Context, req plugin.InvokeRequest) (plugin.InvokeResult, error) {
+	if len(req.Selection.FeedIDs) != 1 || req.Selection.FeedIDs[0] <= 0 {
+		return plugin.InvokeResult{}, errors.New("请选择一个订阅")
+	}
+	payload, err := json.Marshal(map[string]any{
+		"ops": []map[string]any{{
+			"op":     "feed.convertToLocal",
+			"feedId": req.Selection.FeedIDs[0],
+		}},
+	})
+	if err != nil {
+		return plugin.InvokeResult{}, fmt.Errorf("构造转换请求失败: %w", err)
+	}
+	return plugin.InvokeResult{
+		Kind:    plugin.ResultKindHostOps,
+		Payload: payload,
+		Message: "已转换为本地订阅",
+		Level:   "success",
+	}, nil
 }

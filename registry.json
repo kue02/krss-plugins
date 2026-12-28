@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-27T05:55:19Z",
+  "generatedAt": "2026-12-28T09:27:18Z",
   "plugins": [
     {
       "id": "bark",
@@ -193,6 +193,52 @@
       "minHostVersion": "1.4.8",
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/githubavatar",
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/githubavatar/README.md"
+    },
+    {
+      "id": "miniflux",
+      "name": "Miniflux适配",
+      "description": "把 Miniflux 实例的订阅与条目双向同步到 Krss：拉取订阅与条目，回写已读/未读与星标，并支持在 Krss 侧新建、修改、删除订阅；也可将托管订阅脱离为普通本地 RSS 订阅（仅解除 Krss 侧同步托管，不取消 Miniflux 里的订阅）。",
+      "version": "0.2.0",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.2.0/miniflux-0.2.0-darwin_amd64.zip",
+          "sha256": "ca30f79133e2a6f6cb457d5730a5c22ac11e24c4d67bff801e53618c2f549937",
+          "size": 3288996
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.2.0/miniflux-0.2.0-darwin_arm64.zip",
+          "sha256": "f7fd46a84906fd1fe28ca5516481f99319432417a1e46fbe0df8c89e54724a5c",
+          "size": 3019833
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.2.0/miniflux-0.2.0-linux_amd64.zip",
+          "sha256": "0823659839b15c97dd6c0d5856232d2910cfb79979b5af1955561845e61fee1a",
+          "size": 3235554
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.2.0/miniflux-0.2.0-linux_arm64.zip",
+          "sha256": "454827ec959e1a9528ca30890ca74245f526b433d6a41b268eac045235ac5755",
+          "size": 2908000
+        }
+      },
+      "icon": "miniflux",
+      "permissions": [
+        "network",
+        "sync.source"
+      ],
+      "network": {
+        "hosts": [
+          "*"
+        ],
+        "requestHeaders": [
+          "x-auth-token"
+        ]
+      },
+      "sdkVersion": "0.1.5",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/miniflux",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/miniflux/README.md"
     },
     {
       "id": "rsshub",
