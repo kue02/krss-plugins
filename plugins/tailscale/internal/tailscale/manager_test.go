@@ -65,6 +65,9 @@ type fakeBackend struct {
 	upRelease  chan struct{}
 	ln         net.Listener
 
+	failUp    int // 前 N 次 Up 失败（模拟瞬时故障，用于退避重试测试）
+	upAttempt int // Up 调用次数
+
 	started bool
 	upDone  bool
 	tls     bool
@@ -84,13 +87,24 @@ func (b *fakeBackend) Start(_ context.Context, cfg Config, _ Logf, loginLink fun
 func (b *fakeBackend) Up(_ context.Context) (*UpInfo, error) {
 	b.mu.Lock()
 	b.upDone = true
+	b.upAttempt++
 	release := b.upRelease
+	failUp := b.failUp
+	upErr := b.upErr
 	b.mu.Unlock()
 	if release != nil {
 		<-release
 	}
-	if b.upErr != nil {
-		return nil, b.upErr
+	b.mu.Lock()
+	if b.failUp > 0 {
+		b.failUp--
+	}
+	b.mu.Unlock()
+	if failUp > 0 {
+		return nil, errors.New("transient up failure")
+	}
+	if upErr != nil {
+		return nil, upErr
 	}
 	return b.info, nil
 }
@@ -145,7 +159,10 @@ func waitFor(t *testing.T, cond func() bool, msg string) {
 }
 
 func newTestManager(t *testing.T, store plugin.SettingsStore, factory func(Config) (Backend, error), upstream string) *Manager {
-	return NewManager("tailscale", store, factory, t.TempDir(), upstream)
+	m := NewManager("tailscale", store, factory, t.TempDir(), upstream)
+	m.retryBase = 30 * time.Millisecond
+	m.retryMax = 100 * time.Millisecond
+	return m
 }
 
 // ---- 用例 ----
@@ -275,7 +292,7 @@ func TestManager_ErrorMapsKnownCauses(t *testing.T) {
 		"permission denied: state dir":             "目录",
 	}
 	for raw, want := range cases {
-		require.Contains(t, classifyError(errors.New(raw)), want)
+		require.Contains(t, classifyError(errors.New(raw), ""), want)
 	}
 }
 
@@ -347,6 +364,50 @@ func TestManager_AuthKeyNotLeaked(t *testing.T) {
 	for _, ep := range st.Endpoints {
 		require.NotContains(t, ep.URL, secret)
 	}
+}
+
+func TestManager_RetriesAfterTransientFailure(t *testing.T) {
+	restoreTimers := fastTimers()
+	defer restoreTimers()
+
+	store := &memStore{}
+	store.set("mode", ModeTailnet)
+
+	fake := &fakeBackend{
+		info:    &UpInfo{DNSName: "krss.tailnet.ts.net"},
+		failUp:  1, // 第一次 Up 瞬时失败，退避后第二次成功
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	fake.ln = ln
+
+	m := newTestManager(t, store, func(Config) (Backend, error) { return fake, nil }, "http://127.0.0.1:1")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go m.Run(ctx)
+
+	waitFor(t, func() bool { return m.RemoteAccess(ctx).State == plugin.RemoteAccessStateRunning }, "退避重试后应回到 running")
+
+	fake.mu.Lock()
+	require.Equal(t, 2, fake.upAttempt, "应在重试后完成第二次 Up")
+	fake.mu.Unlock()
+}
+
+func TestClassifyErrorScrubsSecrets(t *testing.T) {
+	const secret = "tskey-secret-1234567890"
+
+	// 原始错误直接带出了 Auth Key 值。
+	msg := classifyError(errors.New("control: boom "+secret+" also tskey-auth-ABCdef123456789"), secret)
+	require.NotContains(t, msg, secret)
+	require.NotContains(t, msg, "tskey-auth-ABCdef123456789")
+
+	// URL 敏感查询参数被掩掉。
+	scrubbed := scrubSecrets("dial https://example.com/up?token=zzzz-secret&mode=tailnet", "")
+	require.NotContains(t, scrubbed, "zzzz-secret")
+	require.Contains(t, scrubbed, "mode=tailnet")
+
+	// 已知类别映射不受脱敏影响。
+	require.Contains(t, classifyError(errors.New("invalid auth key: unauthorized"), secret), "Auth Key")
 }
 
 func TestManager_UnconfiguredUpstream(t *testing.T) {

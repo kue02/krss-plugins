@@ -86,6 +86,6 @@
       "settings.hostname.placeholder": "krss"
     }
   },
-  "sdkVersion": "0.1.4",
+  "sdkVersion": "0.1.6",
   "minHostVersion": "1.4.8"
 }
