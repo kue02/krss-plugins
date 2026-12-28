@@ -2,6 +2,7 @@ package cf
 
 import (
 	"context"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -11,10 +12,13 @@ import (
 )
 
 type fakeStore struct {
+	mu   sync.Mutex
 	vals map[string]string
 }
 
 func (f *fakeStore) Get(_ context.Context, key string) (*model.Setting, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	v, ok := f.vals[key]
 	if !ok {
 		return nil, nil
@@ -23,11 +27,15 @@ func (f *fakeStore) Get(_ context.Context, key string) (*model.Setting, error) {
 }
 
 func (f *fakeStore) Set(_ context.Context, key, value string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.vals[key] = value
 	return nil
 }
 
 func (f *fakeStore) Delete(_ context.Context, key string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	delete(f.vals, key)
 	return nil
 }
@@ -54,7 +62,7 @@ func TestReadConfig_TokenModeRequiresToken(t *testing.T) {
 	require.Equal(t, ModeToken, cfg.Mode)
 	require.False(t, cfg.Configured())
 
-	store.vals["plugin.cloudflare-tunnel.token"] = "t-abc"
+	_ = store.Set(context.Background(), "plugin.cloudflare-tunnel.token", "t-abc")
 	cfg = ReadConfig(context.Background(), store)
 	require.True(t, cfg.Configured())
 	require.Equal(t, "t-abc", cfg.Token)
