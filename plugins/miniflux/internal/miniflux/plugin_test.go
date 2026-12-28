@@ -162,13 +162,13 @@ func TestTestConnection_MissingSettings(t *testing.T) {
 }
 
 // TestPlugin_MetaAndManifestNameAndVersion 插件改名 Miniflux适配 / Miniflux Adapter；
-// 0.4.0 补全 Miniflux 2.3 七项规则字段（新增 3 项，SemVer minor）。
+// 0.5.0 新增轻量订阅元数据同步（op=feeds / sync.metadataSync），SDK 0.1.6。
 func TestPlugin_MetaAndManifestNameAndVersion(t *testing.T) {
 	p, _ := newHarness(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(`{}`)) })
 	meta := p.Meta()
 	require.Equal(t, "miniflux", meta.ID)
 	require.Equal(t, "Miniflux适配", meta.Name)
-	require.Equal(t, "0.4.0", meta.Version)
+	require.Equal(t, "0.5.0", meta.Version)
 
 	raw, err := os.ReadFile("../../plugin.json")
 	require.NoError(t, err)
@@ -179,6 +179,7 @@ func TestPlugin_MetaAndManifestNameAndVersion(t *testing.T) {
 			T string `json:"$t"`
 		} `json:"title"`
 		Version       string                       `json:"version"`
+		SDKVersion    string                       `json:"sdkVersion"`
 		I18n          map[string]map[string]string `json:"i18n"`
 		Contributions []struct {
 			ID      string `json:"id"`
@@ -186,7 +187,8 @@ func TestPlugin_MetaAndManifestNameAndVersion(t *testing.T) {
 			Action  string `json:"action"`
 		} `json:"contributions"`
 		Sync struct {
-			FeedFields []struct {
+			MetadataSync bool `json:"metadataSync"`
+			FeedFields   []struct {
 				ID       string   `json:"id"`
 				Label    string   `json:"label"`
 				Type     string   `json:"type"`
@@ -198,7 +200,9 @@ func TestPlugin_MetaAndManifestNameAndVersion(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &manifest))
 	require.Equal(t, "miniflux", manifest.ID, "插件 id 不变，设置/授权/映射不丢")
 	require.Equal(t, "Miniflux适配", manifest.Name)
-	require.Equal(t, "0.4.0", manifest.Version)
+	require.Equal(t, "0.5.0", manifest.Version)
+	require.Equal(t, "0.1.6", manifest.SDKVersion)
+	require.True(t, manifest.Sync.MetadataSync, "必须声明 sync.metadataSync 以支持 op=feeds")
 	require.Equal(t, "Miniflux适配", manifest.I18n["zh"]["title"])
 	require.Equal(t, "Miniflux Adapter", manifest.I18n["en"]["title"])
 	require.Empty(t, manifest.Contributions, "转换入口已收敛为宿主原生，插件不得再声明 feed.contextmenu 贡献")
@@ -219,6 +223,55 @@ func TestPlugin_MetaAndManifestNameAndVersion(t *testing.T) {
 		require.Equal(t, []string{"edit"}, field.Contexts)
 		require.Contains(t, field.Help, field.ID)
 		require.Contains(t, field.Help, "原样提交、不在 Krss 执行")
+	}
+}
+
+// TestPlugin_RegistryEntry 商店清单里 miniflux 条目版本/SDK 与四平台产物与 manifest 一致。
+func TestPlugin_RegistryEntry(t *testing.T) {
+	raw, err := os.ReadFile("../../../../registry.json")
+	require.NoError(t, err)
+	var registry struct {
+		Plugins []struct {
+			ID         string `json:"id"`
+			Version    string `json:"version"`
+			SDKVersion string `json:"sdkVersion"`
+			Platforms  map[string]struct {
+				URL    string `json:"url"`
+				SHA256 string `json:"sha256"`
+				Size   int64  `json:"size"`
+			} `json:"platforms"`
+		} `json:"plugins"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &registry))
+
+	var entry *struct {
+		ID         string `json:"id"`
+		Version    string `json:"version"`
+		SDKVersion string `json:"sdkVersion"`
+		Platforms  map[string]struct {
+			URL    string `json:"url"`
+			SHA256 string `json:"sha256"`
+			Size   int64  `json:"size"`
+		} `json:"platforms"`
+	}
+	for i := range registry.Plugins {
+		if registry.Plugins[i].ID == "miniflux" {
+			entry = &registry.Plugins[i]
+			break
+		}
+	}
+	require.NotNil(t, entry, "registry 必须包含 miniflux 条目")
+	require.Equal(t, "0.5.0", entry.Version)
+	require.Equal(t, "0.1.6", entry.SDKVersion)
+
+	wantPlatforms := []string{"darwin-amd64", "darwin-arm64", "linux-amd64", "linux-arm64"}
+	require.Len(t, entry.Platforms, len(wantPlatforms))
+	for _, p := range wantPlatforms {
+		platform, ok := entry.Platforms[p]
+		require.True(t, ok, "缺少平台 %s", p)
+		require.Contains(t, platform.URL, "miniflux-0.5.0-")
+		require.NotEmpty(t, platform.SHA256)
+		require.Greater(t, platform.Size, int64(0))
 	}
 }
 

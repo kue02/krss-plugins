@@ -198,29 +198,29 @@
       "id": "miniflux",
       "name": "Miniflux适配",
       "description": "把 Miniflux 实例的订阅与条目双向同步到 Krss：拉取订阅与条目，回写已读/未读与星标，并支持在 Krss 侧新建、修改、删除订阅。",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "author": "Krss",
       "tier": "official",
       "platforms": {
         "darwin-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.4.0/miniflux-0.4.0-darwin_amd64.zip",
-          "sha256": "273d5836569f7cc7dbb31ef3c79dfb0a5bbfa03f29f8d98e9f51233b59ad1ea4",
-          "size": 3287581
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.5.0/miniflux-0.5.0-darwin_amd64.zip",
+          "sha256": "56688a759a68e01c2269d454490ad80ee495aab330d0d838913e4047177234fd",
+          "size": 3288407
         },
         "darwin-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.4.0/miniflux-0.4.0-darwin_arm64.zip",
-          "sha256": "786b4add2a027539fa6153536d32a407632d22adb79b227adbeee445617b995c",
-          "size": 3017083
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.5.0/miniflux-0.5.0-darwin_arm64.zip",
+          "sha256": "96539f3acc76d7124f4253eaa3f1c8a10a7e7238bade5481690699e71f16dae1",
+          "size": 3019002
         },
         "linux-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.4.0/miniflux-0.4.0-linux_amd64.zip",
-          "sha256": "9973fc51309c5748caf29bca68038bb6444f7c1f9c198a00da6b1d576b525562",
-          "size": 3233605
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.5.0/miniflux-0.5.0-linux_amd64.zip",
+          "sha256": "cb630682367cb969573490198e4fa7c6570c6345a288b92a1bbb981ee1797957",
+          "size": 3233602
         },
         "linux-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.4.0/miniflux-0.4.0-linux_arm64.zip",
-          "sha256": "c4d792639639ce9e6daf4c687860e4fa7291cee49e7e874024338772da5454cc",
-          "size": 2905937
+          "url": "https://github.com/kue02/krss-plugins/releases/download/v0.5.0/miniflux-0.5.0-linux_arm64.zip",
+          "sha256": "cf28594397c93a9dc110a55435a577d6269c12778adacc2af14d7d19a27b4927",
+          "size": 2906131
         }
       },
       "icon": "miniflux",
@@ -236,7 +236,7 @@
           "x-auth-token"
         ]
       },
-      "sdkVersion": "0.1.5",
+      "sdkVersion": "0.1.6",
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/miniflux",
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/miniflux/README.md"
     },

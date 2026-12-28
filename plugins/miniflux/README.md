@@ -4,7 +4,7 @@ Miniflux 官方同步源插件：把自托管 Miniflux 实例的订阅与条目�
 
 ## 安装
 
-1. 在 Krss 插件市场 / 本地导入本插件包（`miniflux-0.4.0-<os>_<arch>.zip`）。
+1. 在 Krss 插件市场 / 本地导入本插件包（`miniflux-0.5.0-<os>_<arch>.zip`）。
 2. 进入插件设置，填写：
    - **服务器地址**：Miniflux 实例根地址，如 `https://reader.example.org`（不带尾斜杠），需含 `http://` 或 `https://` scheme。
    - **API Token**：在 Miniflux 里生成的 API Key（见下节）。
@@ -32,6 +32,14 @@ Token 只用于请求头 `X-Auth-Token`，插件不打印、不外泄；错误�
 - **重叠窗口**：增量基线取「当前时间 − 24 小时」，重叠 24h 用于规避时钟偏差与遗漏变更。
 - 条目字段：标题、作者、正文 HTML、发布时间、已读/星标状态、附件链接与类型；无 URL 的条目跳过。
 - **订阅图标**：只在携带订阅清单的页（首轮 init、增量第一页）处理。按 Miniflux `icon.icon_id`（含 `external_icon_id`）构建远端签名，插件在自有数据通道缓存「签名 + 内容指纹」（不存图标字节）。仅当签名变化、缓存缺失、或宿主已持有的指纹与缓存不一致时，才 `GET /v1/feeds/<id>/icon` 拉取图标并携带 `IconHash/IconMimeType/IconData`；宿主已持有同一指纹时只回 `IconHash`、不带 data，避免每轮重复放大载荷。图标校验 MIME 以 `image/` 开头、base64 可解码、解码后 ≤2MiB；单个图标请求/解析失败吞掉继续，不阻断整轮同步；远端图标移除（`icon_id=0`）时清掉缓存并留空指纹，由宿主回落 favicon 兜底。
+
+### 轻量元数据同步（op=feeds）
+
+除完整的 pull/push 轮询外，插件在 manifest `sync.metadataSync: true` 声明支持轻量订阅元数据快照（`op=feeds`），供宿主按需/低频次刷新订阅清单：
+
+- **只拉分类 + 订阅清单**：复用与首轮相同的分类、订阅列表与图标 enrich 逻辑，返回完整订阅清单（含七项规则字段、标题、文件夹与图标指纹）。
+- **不拉条目**：全程不调用任何 entries 接口；**不消费/推进游标**，不写条目映射，不推 outbox。
+- **失败口径**：取配置、分类或订阅任一步失败直接返回 RPC 错误，宿主独立记录 LastFeedsError，不对账、不删本地；成功但远端无订阅时返回显式空数组 `[]`，不返回缺省或 null 清单。
 
 ### 回写（Push）
 

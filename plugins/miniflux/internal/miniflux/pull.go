@@ -168,6 +168,29 @@ func (p *Plugin) pullIncremental(ctx context.Context, cur pullCursor, iconHashes
 	return nil, nil
 }
 
+// Feeds 轻量订阅元数据快照（op=feeds，manifest sync.metadataSync=true）：只拉分类+订阅清单
+// （含七项规则字段与图标 enrich），绝不调用任何 entries 接口；不消费/推进游标，不写条目映射、
+// 不推 outbox。client()/categories/feeds 任一步失败直接返回 RPC error（宿主独立记录 LastFeedsError，
+// 不对账、不删本地），不得退化成空清单；成功时 Feeds 必为非 nil 显式数组，远端无订阅返回 []。
+func (p *Plugin) Feeds(ctx context.Context, iconHashes ...map[string]string) (*plugin.SyncFeedsResult, error) {
+	var heldIcons map[string]string
+	if len(iconHashes) > 0 {
+		heldIcons = iconHashes[0]
+	}
+	client, err := p.client(ctx)
+	if err != nil {
+		return nil, err
+	}
+	feeds, err := fetchFeedList(ctx, client, p, heldIcons)
+	if err != nil {
+		return nil, err
+	}
+	if feeds == nil {
+		feeds = []plugin.SyncFeed{}
+	}
+	return &plugin.SyncFeedsResult{Feeds: feeds}, nil
+}
+
 // fetchFeedList 拉分类+订阅并映射成完整清单，随后补齐图标契约；任一步列表失败即报错，
 // 绝不返回空清单让宿主误删远端订阅；图标级失败在 enrichIcons 内部吞掉，不影响清单。
 func fetchFeedList(ctx context.Context, client *Client, p *Plugin, iconHashes map[string]string) ([]plugin.SyncFeed, error) {

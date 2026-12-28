@@ -4,7 +4,7 @@
   "title": {
     "$t": "title"
   },
-  "version": "0.4.0",
+  "version": "0.5.0",
   "transport": "http",
   "entrypoint": "./miniflux",
   "capabilities": [
@@ -27,6 +27,7 @@
     ]
   },
   "sync": {
+    "metadataSync": true,
     "feedOperations": [
       "create",
       "update",
@@ -155,5 +156,5 @@
       "title": "Miniflux Adapter"
     }
   },
-  "sdkVersion": "0.1.5"
+  "sdkVersion": "0.1.6"
 }

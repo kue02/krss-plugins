@@ -60,7 +60,7 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          "miniflux",
 		Name:        "Miniflux适配",
 		Description: "把 Miniflux 实例的订阅与条目双向同步到 Krss：拉取订阅与条目，回写已读/未读与星标，并支持在 Krss 侧新建、修改、删除订阅。",
-		Version:     "0.4.0",
+		Version:     "0.5.0",
 		Icon:        "miniflux",
 		Builtin:     false,
 		Permissions: []string{plugin.PermissionNetwork, plugin.PermissionSyncSource},
@@ -155,6 +155,12 @@ func (p *Plugin) handleSync(ctx context.Context, req plugin.CapabilityRequest) (
 			return plugin.CapabilityResult{}, err
 		}
 		resp.Push = push
+	case plugin.SyncOpFeeds:
+		feeds, err := p.Feeds(ctx, in.IconHashes)
+		if err != nil {
+			return plugin.CapabilityResult{}, err
+		}
+		resp.Feeds = feeds
 	case plugin.SyncOpFeedCreate:
 		p.handleFeedCreate(ctx, &in, &resp)
 	case plugin.SyncOpFeedUpdate:
