@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
 	"sync"
 	"testing"
 	"time"
@@ -60,19 +61,24 @@ type fakeBackend struct {
 	startErr   error
 	upErr      error
 	listenErr  error
+	httpErr    error
+	warmErr    error
 	info       *UpInfo
 	loginLink  func(string)
 	upRelease  chan struct{}
 	ln         net.Listener
+	httpLn     net.Listener
 
 	failUp    int // 前 N 次 Up 失败（模拟瞬时故障，用于退避重试测试）
 	upAttempt int // Up 调用次数
+	warmCalls int // WarmCertificate 调用次数
 
-	started bool
-	upDone  bool
-	tls     bool
-	funnel  bool
-	closed  bool
+	started  bool
+	upDone   bool
+	tls      bool
+	funnel   bool
+	httpOpen bool
+	closed   bool
 }
 
 func (b *fakeBackend) Start(_ context.Context, cfg Config, _ Logf, loginLink func(string)) error {
@@ -125,6 +131,23 @@ func (b *fakeBackend) ListenFunnel(_ context.Context) (net.Listener, error) {
 	return ln, b.listenErr
 }
 
+func (b *fakeBackend) WarmCertificate(_ context.Context, _ string) error {
+	b.mu.Lock()
+	b.warmCalls++
+	err := b.warmErr
+	b.mu.Unlock()
+	return err
+}
+
+func (b *fakeBackend) ListenHTTP(_ context.Context) (net.Listener, error) {
+	b.mu.Lock()
+	b.httpOpen = true
+	ln := b.httpLn
+	err := b.httpErr
+	b.mu.Unlock()
+	return ln, err
+}
+
 func (b *fakeBackend) Close() error {
 	b.mu.Lock()
 	b.closed = true
@@ -136,6 +159,12 @@ func (b *fakeBackend) status() (started, upDone, tls, funnel, closed bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.started, b.upDone, b.tls, b.funnel, b.closed
+}
+
+func (b *fakeBackend) warmCount() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.warmCalls
 }
 
 // ---- 测试辅助 ----
@@ -162,6 +191,7 @@ func newTestManager(t *testing.T, store plugin.SettingsStore, factory func(Confi
 	m := NewManager("tailscale", store, factory, t.TempDir(), upstream)
 	m.retryBase = 30 * time.Millisecond
 	m.retryMax = 100 * time.Millisecond
+	m.certWarmTimeout = 100 * time.Millisecond
 	return m
 }
 
@@ -175,7 +205,7 @@ func TestManager_RunningTailnet(t *testing.T) {
 	store.set("mode", ModeTailnet)
 	store.set("hostname", "krss")
 
-	fake := &fakeBackend{info: &UpInfo{DNSName: "krss.tailnet.ts.net"}}
+	fake := &fakeBackend{info: &UpInfo{DNSName: "krss.tailnet.ts.net", CertDomains: []string{"krss.tailnet.ts.net"}}}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	fake.ln = ln
@@ -203,7 +233,7 @@ func TestManager_RunningFunnel(t *testing.T) {
 	store := &memStore{}
 	store.set("mode", ModeFunnel)
 
-	fake := &fakeBackend{info: &UpInfo{DNSName: "krss.tailnet.ts.net"}}
+	fake := &fakeBackend{info: &UpInfo{DNSName: "krss.tailnet.ts.net", CertDomains: []string{"krss.tailnet.ts.net"}}}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	fake.ln = ln
@@ -231,7 +261,7 @@ func TestManager_NeedsLogin(t *testing.T) {
 	store.set("mode", ModeTailnet)
 
 	fake := &fakeBackend{
-		info:      &UpInfo{DNSName: "krss.tailnet.ts.net"},
+		info:      &UpInfo{DNSName: "krss.tailnet.ts.net", CertDomains: []string{"krss.tailnet.ts.net"}},
 		upRelease: make(chan struct{}),
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -306,7 +336,7 @@ func TestManager_RestartOnConfigChange(t *testing.T) {
 	var mu sync.Mutex
 	var backends []*fakeBackend
 	mk := func(cfg Config) (Backend, error) {
-		b := &fakeBackend{info: &UpInfo{DNSName: "krss.tailnet.ts.net"}}
+		b := &fakeBackend{info: &UpInfo{DNSName: "krss.tailnet.ts.net", CertDomains: []string{"krss.tailnet.ts.net"}}}
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
 		require.NoError(t, err)
 		b.ln = ln
@@ -374,7 +404,7 @@ func TestManager_RetriesAfterTransientFailure(t *testing.T) {
 	store.set("mode", ModeTailnet)
 
 	fake := &fakeBackend{
-		info:    &UpInfo{DNSName: "krss.tailnet.ts.net"},
+		info:    &UpInfo{DNSName: "krss.tailnet.ts.net", CertDomains: []string{"krss.tailnet.ts.net"}},
 		failUp:  1, // 第一次 Up 瞬时失败，退避后第二次成功
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -408,6 +438,109 @@ func TestClassifyErrorScrubsSecrets(t *testing.T) {
 
 	// 已知类别映射不受脱敏影响。
 	require.Contains(t, classifyError(errors.New("invalid auth key: unauthorized"), secret), "Auth Key")
+}
+
+func TestManager_WarmCertificateCalledBeforeRunning(t *testing.T) {
+	restoreTimers := fastTimers()
+	defer restoreTimers()
+
+	store := &memStore{}
+	store.set("mode", ModeTailnet)
+
+	fake := &fakeBackend{info: &UpInfo{DNSName: "krss.tailnet.ts.net", CertDomains: []string{"krss.tailnet.ts.net"}}}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	fake.ln = ln
+
+	m := newTestManager(t, store, func(Config) (Backend, error) { return fake, nil }, "http://127.0.0.1:1")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go m.Run(ctx)
+
+	waitFor(t, func() bool { return m.RemoteAccess(ctx).State == plugin.RemoteAccessStateRunning }, "应进入 running")
+	require.Equal(t, 1, fake.warmCount(), "宣布 running 前应先预热证书")
+	fake.mu.Lock()
+	require.True(t, fake.httpOpen, "应在 tailnet 内网开 :80 跳转监听")
+	fake.mu.Unlock()
+}
+
+func TestManager_RedirectPreservesPathQuery(t *testing.T) {
+	restoreTimers := fastTimers()
+	defer restoreTimers()
+
+	store := &memStore{}
+	store.set("mode", ModeTailnet)
+
+	fake := &fakeBackend{info: &UpInfo{DNSName: "krss.tailnet.ts.net", CertDomains: []string{"krss.tailnet.ts.net"}}}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	fake.ln = ln
+	httpLn, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	fake.httpLn = httpLn
+
+	m := newTestManager(t, store, func(Config) (Backend, error) { return fake, nil }, "http://127.0.0.1:1")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go m.Run(ctx)
+
+	waitFor(t, func() bool { return m.RemoteAccess(ctx).State == plugin.RemoteAccessStateRunning }, "应进入 running")
+
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	req, err := http.NewRequest(http.MethodGet, "http://"+httpLn.Addr().String()+"/feed?x=1", nil)
+	require.NoError(t, err)
+	req.Host = "krss.tailnet.ts.net"
+	resp, err := client.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+
+	require.Equal(t, http.StatusMovedPermanently, resp.StatusCode)
+	require.Equal(t, "https://krss.tailnet.ts.net/feed?x=1", resp.Header.Get("Location"))
+}
+
+func TestManager_WarmCertificateFails(t *testing.T) {
+	restoreTimers := fastTimers()
+	defer restoreTimers()
+
+	store := &memStore{}
+	store.set("mode", ModeTailnet)
+
+	fake := &fakeBackend{
+		info:    &UpInfo{DNSName: "krss.tailnet.ts.net", CertDomains: []string{"krss.tailnet.ts.net"}},
+		warmErr: errors.New("control: cert issuance failed"),
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	fake.ln = ln
+
+	m := newTestManager(t, store, func(Config) (Backend, error) { return fake, nil }, "http://127.0.0.1:1")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go m.Run(ctx)
+
+	waitFor(t, func() bool { return m.RemoteAccess(ctx).State == plugin.RemoteAccessStateError }, "预热失败应进入 error")
+	require.Contains(t, m.RemoteAccess(ctx).Message, "证书")
+}
+
+func TestManager_EmptyCertDomains(t *testing.T) {
+	restoreTimers := fastTimers()
+	defer restoreTimers()
+
+	store := &memStore{}
+	store.set("mode", ModeTailnet)
+
+	fake := &fakeBackend{info: &UpInfo{DNSName: "krss.tailnet.ts.net"}}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	fake.ln = ln
+
+	m := newTestManager(t, store, func(Config) (Backend, error) { return fake, nil }, "http://127.0.0.1:1")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go m.Run(ctx)
+
+	waitFor(t, func() bool { return m.RemoteAccess(ctx).State == plugin.RemoteAccessStateError }, "CertDomains 为空应进入 error")
+	require.Contains(t, m.RemoteAccess(ctx).Message, "HTTPS 证书域名")
 }
 
 func TestManager_UnconfiguredUpstream(t *testing.T) {

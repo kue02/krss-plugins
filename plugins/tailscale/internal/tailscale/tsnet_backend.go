@@ -2,6 +2,7 @@ package tailscale
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -66,12 +67,30 @@ func (b *tsnetBackend) Up(ctx context.Context) (*UpInfo, error) {
 	return info, nil
 }
 
+// WarmCertificate 经 LocalClient 取证书（命中缓存或触发 ACME 签发），把首访等待提前到后台。
+func (b *tsnetBackend) WarmCertificate(ctx context.Context, dnsName string) error {
+	if dnsName == "" {
+		return errors.New("tsnet: no DNS name available for certificate")
+	}
+	lc, err := b.server.LocalClient()
+	if err != nil {
+		return err
+	}
+	_, _, err = lc.CertPair(ctx, dnsName)
+	return err
+}
+
 func (b *tsnetBackend) ListenTLS(_ context.Context) (net.Listener, error) {
 	return b.server.ListenTLS("tcp", ":443")
 }
 
 func (b *tsnetBackend) ListenFunnel(_ context.Context) (net.Listener, error) {
 	return b.server.ListenFunnel("tcp", ":443")
+}
+
+// ListenHTTP 只在 tailnet 内网开 :80 做 http→https 跳转；Funnel 模式同样不在公网开 80。
+func (b *tsnetBackend) ListenHTTP(_ context.Context) (net.Listener, error) {
+	return b.server.Listen("tcp", ":80")
 }
 
 func (b *tsnetBackend) Close() error {

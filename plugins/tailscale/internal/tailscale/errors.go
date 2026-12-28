@@ -1,6 +1,8 @@
 package tailscale
 
 import (
+	"context"
+	"errors"
 	"regexp"
 	"strings"
 )
@@ -50,6 +52,22 @@ func classifyError(err error, secret string) string {
 	default:
 		return "Tailscale 连接失败：" + truncateForUser(msg)
 	}
+}
+
+// classifyWarmError 证书预热失败归类：超时与网络问题给出可操作的证书开通提示。
+func classifyWarmError(err error, secret string) string {
+	if err == nil {
+		return ""
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "HTTPS 证书签发超时：请确认 Tailscale 管理后台已启用 MagicDNS 与 HTTPS 证书（CertDomains），稍后自动重试。"
+	}
+	base := classifyError(err, secret)
+	if strings.Contains(base, "连接失败") {
+		return "HTTPS 证书签发失败：请确认管理后台已启用 MagicDNS 与 HTTPS 证书（CertDomains）；" +
+			truncateForUser(scrubSecrets(err.Error(), secret))
+	}
+	return base
 }
 
 // scrubSecrets 兜底脱敏：即使原始错误里意外带出 authKey 或凭据形态的串，也不透出给前端。
