@@ -21,10 +21,15 @@ type Backend interface {
 	Start(ctx context.Context, cfg Config, logf Logf, loginLink func(url string)) error
 	// Up 等待节点上线；返回节点 DNS 名与证书域名。
 	Up(ctx context.Context) (*UpInfo, error)
+	// WarmCertificate 预热 HTTPS 证书：Up 之后、宣布 running 之前触发签发/取缓存，
+	// 避免首个访客触发 ACME 等待 30–60 秒。
+	WarmCertificate(ctx context.Context, dnsName string) error
 	// ListenTLS 仅在 Tailnet 内监听 TLS。
 	ListenTLS(ctx context.Context) (net.Listener, error)
 	// ListenFunnel 公网 Funnel 监听（默认同时在 Tailnet 与 Funnel 监听）。
 	ListenFunnel(ctx context.Context) (net.Listener, error)
+	// ListenHTTP 在 Tailnet 内网监听 :80，仅用于 http→https 跳转（不开 Funnel）。
+	ListenHTTP(ctx context.Context) (net.Listener, error)
 	// Close 停止后端，释放节点状态与监听器。
 	Close() error
 }

@@ -35,6 +35,8 @@ type Manager struct {
 	// 失败重试退避：首次间隔 retryBase，指数退避到 retryMax 封顶。
 	retryBase time.Duration
 	retryMax  time.Duration
+	// certWarmTimeout 预热 HTTPS 证书的最长等待（首次 ACME 签发约 30–60 秒）。
+	certWarmTimeout time.Duration
 
 	mu      sync.Mutex
 	status  plugin.RemoteAccessStatus
@@ -54,6 +56,8 @@ type session struct {
 	backend  Backend
 	listener net.Listener
 	httpSrv  *http.Server
+	httpLn   net.Listener
+	redirect *http.Server
 	done     chan struct{}
 }
 
@@ -75,6 +79,13 @@ func (s *session) setHTTP(h *http.Server) {
 	s.mu.Unlock()
 }
 
+func (s *session) setRedirect(ln net.Listener, h *http.Server) {
+	s.mu.Lock()
+	s.httpLn = ln
+	s.redirect = h
+	s.mu.Unlock()
+}
+
 // NewManager 构造后台管理器。factory 为 nil 时用生产 tsnet 后端。
 func NewManager(pluginID string, store plugin.SettingsStore, factory func(Config) (Backend, error), pluginDir, upstream string) *Manager {
 	if factory == nil {
@@ -88,8 +99,9 @@ func NewManager(pluginID string, store plugin.SettingsStore, factory func(Config
 		factory:   factory,
 		pluginDir: pluginDir,
 		upstream:  upstream,
-		retryBase: 2 * time.Second,
-		retryMax:  30 * time.Second,
+		retryBase:       2 * time.Second,
+		retryMax:        30 * time.Second,
+		certWarmTimeout: 90 * time.Second,
 	}
 }
 
@@ -223,6 +235,32 @@ func (m *Manager) lifecycle(sess *session, sctx context.Context, cfg Config) {
 			continue
 		}
 
+		if len(info.CertDomains) == 0 {
+			m.setStatus(plugin.RemoteAccessStateError,
+				"HTTPS 证书域名未开放：请确认 Tailscale 管理后台已启用 MagicDNS 与 HTTPS 证书（CertDomains）后重试。", nil)
+			m.releaseBackend(sess, backend)
+			if !m.waitRetry(sctx, sess, attempt) {
+				return
+			}
+			attempt++
+			continue
+		}
+
+		// 预热 HTTPS 证书：把首访触发的 ACME 签发等待提前到后台，避免浏览器先超时。
+		m.setStatus(plugin.RemoteAccessStateStarting, "Tailscale 已连接，正在签发 HTTPS 证书（首次约需 30–60 秒）…", nil)
+		warmCtx, warmCancel := context.WithTimeout(sctx, m.certWarmTimeout)
+		if err := backend.WarmCertificate(warmCtx, info.DNSName); err != nil {
+			warmCancel()
+			m.setStatus(plugin.RemoteAccessStateError, classifyWarmError(err, cfg.AuthKey), nil)
+			m.releaseBackend(sess, backend)
+			if !m.waitRetry(sctx, sess, attempt) {
+				return
+			}
+			attempt++
+			continue
+		}
+		warmCancel()
+
 		var ln net.Listener
 		switch cfg.Mode {
 		case ModeFunnel:
@@ -240,6 +278,23 @@ func (m *Manager) lifecycle(sess *session, sctx context.Context, cfg Config) {
 			continue
 		}
 		sess.setListener(ln)
+
+		// tailnet 内网 :80 http→https 跳转；Funnel 模式同样不在公网开 80。
+		httpLn, err := backend.ListenHTTP(sctx)
+		if err != nil {
+			m.setStatus(plugin.RemoteAccessStateError, classifyError(err, cfg.AuthKey), nil)
+			m.releaseBackend(sess, backend)
+			if !m.waitRetry(sctx, sess, attempt) {
+				return
+			}
+			attempt++
+			continue
+		}
+		if httpLn != nil {
+			redirectSrv := &http.Server{Handler: httpsRedirectHandler()}
+			sess.setRedirect(httpLn, redirectSrv)
+			go func() { _ = redirectSrv.Serve(httpLn) }()
+		}
 
 		proxy, err := newProxy(m.upstream)
 		if err != nil {
@@ -306,9 +361,15 @@ func (m *Manager) stopSession(sess *session) {
 		sess.cancel()
 
 		sess.mu.Lock()
-		backend, ln, srv := sess.backend, sess.listener, sess.httpSrv
+		backend, ln, srv, httpLn, redirect := sess.backend, sess.listener, sess.httpSrv, sess.httpLn, sess.redirect
 		sess.mu.Unlock()
 
+		if redirect != nil {
+			_ = redirect.Close()
+		}
+		if httpLn != nil {
+			_ = httpLn.Close()
+		}
 		if srv != nil {
 			_ = srv.Close()
 		}
@@ -369,8 +430,18 @@ func (m *Manager) setRunning(info *UpInfo, mode string) {
 	default:
 		label, kind = "Tailnet", plugin.RemoteAccessKindTailnet
 	}
-	m.setStatus(plugin.RemoteAccessStateRunning, "Tailscale 已连接，Krss 可通过以下地址访问。",
+	m.setStatus(plugin.RemoteAccessStateRunning,
+		"Tailscale 已连接，请用 https:// 访问；直接输域名走 http 会自动跳转 https。",
 		[]plugin.RemoteAccessEndpoint{{Label: label, URL: url, Kind: kind}})
+}
+
+// httpsRedirectHandler :80 跳转：保留原始 Host、路径与查询串，301 到 https。
+func httpsRedirectHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		target := "https://" + r.Host + r.URL.RequestURI()
+		w.Header().Set("Location", target)
+		w.WriteHeader(http.StatusMovedPermanently)
+	})
 }
 
 func (m *Manager) onLoginLink(rawURL string) {
