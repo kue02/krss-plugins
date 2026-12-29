@@ -222,6 +222,21 @@ func (c *RemoteClient) Ready(ctx context.Context) error {
 	return c.do(ctx, http.MethodGet, "/ready", nil, nil)
 }
 
+// ServePublic 调插件进程的 POST /public（匿名公开只读请求），超时由调用方 ctx 控制。
+func (c *RemoteClient) ServePublic(ctx context.Context, req PublicHTTPRequest) (PublicHTTPResponse, error) {
+	var out struct {
+		PublicHTTPResponse
+		Error string `json:"error,omitempty"`
+	}
+	if err := c.do(ctx, http.MethodPost, RoutePublic, req, &out); err != nil {
+		return PublicHTTPResponse{}, err
+	}
+	if out.Error != "" {
+		return PublicHTTPResponse{}, errors.New(out.Error)
+	}
+	return out.PublicHTTPResponse, nil
+}
+
 // metaResponse 与 sdk 的 /meta 响应对齐（字段名以 sdk/serve.go 为准）。
 type metaResponse struct {
 	ID               string             `json:"id"`
@@ -444,6 +459,8 @@ type remotePlugin struct {
 	manifestTitle json.RawMessage
 	// manifestIcon 是 manifest 里声明的插件图标名（宿主信任边界，以磁盘为准）。
 	manifestIcon string
+	// manifestPublicRoutes 是 manifest 里声明的匿名公开路由前缀（宿主信任边界，以磁盘为准）。
+	manifestPublicRoutes []PublicRoute
 }
 
 // APIVersion 外部适配器自报的协议版本（供宿主注册时校验；不属于 plugin.Plugin 主契约）。
@@ -490,6 +507,20 @@ func (p *remotePlugin) WithIcon(icon string) *remotePlugin {
 	return p
 }
 
+// WithPublicRoutes 把 manifest 里声明的匿名公开路由前缀挂到适配器上（宿主信任边界，以磁盘为准）。
+func (p *remotePlugin) WithPublicRoutes(routes []PublicRoute) *remotePlugin {
+	p.manifestPublicRoutes = append([]PublicRoute(nil), routes...)
+	return p
+}
+
+// ServePublic 实现 PublicHTTPProvider：把宿主转发来的匿名公开请求送给插件进程的 /public。
+func (p *remotePlugin) ServePublic(ctx context.Context, req PublicHTTPRequest) (PublicHTTPResponse, error) {
+	return p.client.ServePublic(ctx, req)
+}
+
+// ReportsCapability 实现 CapabilityReporter：转达插件 /meta.capabilities 的自报结果。
+func (p *remotePlugin) ReportsCapability(name string) bool { return p.hasCapability(name) }
+
 // CapabilityKeys 实现 CapabilityDispatcher：插件进程登记了哪些能力 key。
 func (p *remotePlugin) CapabilityKeys() []string { return p.capabilityKeys }
 
@@ -531,6 +562,7 @@ func (p *remotePlugin) Meta() Meta {
 		Sync:            p.manifestSync,
 		I18n:            i18n,
 		Title:           p.manifestTitle,
+		PublicRoutes:    p.manifestPublicRoutes,
 	}
 }
 
@@ -773,6 +805,15 @@ func AttachTitle(p Plugin, title json.RawMessage) Plugin {
 func AttachIcon(p Plugin, icon string) Plugin {
 	if remote, ok := p.(*remotePlugin); ok {
 		return remote.WithIcon(icon)
+	}
+	return p
+}
+
+// AttachPublicRoutes 给外部插件适配器挂上 manifest 里声明的匿名公开路由前缀（宿主信任边界，以磁盘为准）。
+// 非外部插件原样返回，不影响。
+func AttachPublicRoutes(p Plugin, routes []PublicRoute) Plugin {
+	if remote, ok := p.(*remotePlugin); ok {
+		return remote.WithPublicRoutes(routes)
 	}
 	return p
 }

@@ -21,5 +21,11 @@ package plugin
 // 插件凭此申请使用统一站点凭证库；旧插件不声明则完全不受影响，向后兼容新增。
 // 0.1.8（未发布）：新增 FeedIconResult 与可选 FeedIconWithBadgeProvider（FeedIconWithBadge 扩展点），
 // 订阅图标可在主图标之外再带一个右下角小徽标 URL；旧插件 / 旧宿主向后兼容。
+// 0.1.9（本批本地版本，未发布）：新增 public:http 权限词 + manifest.publicRoutes + PublicHTTPProvider
+// （POST /public 匿名公开路由契约）；新增通用宿主只读数据 API 客户端 HostFeeds/HostFolders/HostFilters/HostEntries；
+// InvokeRequest 新增 BaseURL；Contribution 新增 Height 与声明式 Panel；Selection 新增 FolderID；
+// 新增 folder/filter contextmenu surface；新增通用声明式宿主 UI 协议（formModal/linkResult/panel）；
+// bridge 注入宿主 context；旧插件 / 旧宿主向后兼容。
+// **等 k 验收通过后再决定是否发布，本批不 tag、不推。**
 // 上一发布 tag：sdk/v0.1.3（本地已备 sdk/v0.1.6 tag）。
-const SDKVersion = "0.1.8"
+const SDKVersion = "0.1.9"

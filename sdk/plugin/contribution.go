@@ -19,6 +19,8 @@ const (
 	SurfaceEntryReaderToolbar Surface = "entry.reader.toolbar"
 	SurfaceEntryReaderBody    Surface = "entry.reader.body"
 	SurfaceFeedContextMenu    Surface = "feed.contextmenu"
+	SurfaceFolderContextMenu  Surface = "folder.contextmenu"
+	SurfaceFilterContextMenu  Surface = "filter.contextmenu"
 	SurfaceFilterEditorFooter Surface = "filter.editor.footer"
 	SurfaceSettingsSection    Surface = "settings.section"
 	SurfaceAppCommand         Surface = "app.command"
@@ -37,6 +39,8 @@ var Surfaces = []Surface{
 	SurfaceEntryReaderToolbar,
 	SurfaceEntryReaderBody,
 	SurfaceFeedContextMenu,
+	SurfaceFolderContextMenu,
+	SurfaceFilterContextMenu,
 	SurfaceFilterEditorFooter,
 	SurfaceSettingsSection,
 	SurfaceAppCommand,
@@ -70,12 +74,13 @@ type Selection struct {
 	EntryIDs  []int64    `json:"entryIds,omitempty"`
 	FeedIDs   []int64    `json:"feedIds,omitempty"`
 	FilterID  *int64     `json:"filterId,omitempty"`
+	FolderID  *int64     `json:"folderId,omitempty"`
 	ViewID    *int64     `json:"viewId,omitempty"`
 	TextRange *TextRange `json:"textRange,omitempty"`
 }
 
 func (s Selection) IsEmpty() bool {
-	return len(s.EntryIDs) == 0 && len(s.FeedIDs) == 0 && s.FilterID == nil && s.ViewID == nil && s.TextRange == nil
+	return len(s.EntryIDs) == 0 && len(s.FeedIDs) == 0 && s.FilterID == nil && s.FolderID == nil && s.ViewID == nil && s.TextRange == nil
 }
 
 // Contribution 是插件声明的一条界面贡献。
@@ -111,6 +116,13 @@ type Contribution struct {
 	MatchSpec *MatchSpec `json:"matchSpec,omitempty"`
 	// Order 同挂点内的排序权重（小的在前，缺省 0）。前端按它稳定升序排列面板。
 	Order int `json:"order,omitempty"`
+	// Height 沙箱富页面（settings.section page）的建议高度（px；0 = 宿主默认 420）。
+	// 只对带 Page 的富面板生效，宿主会收敛到安全区间。
+	Height int `json:"height,omitempty"`
+	// Panel 设置卡片里的宿主渲染声明式面板（settings.section 专用）：该贡献不带 Page，
+	// 宿主在插件授权区下方调用 Action，按返回的 ResultKindPanel（PanelSpec）用原生组件渲染并负责刷新。
+	// 与 Page 互斥；不需要 ui:custom 权限。
+	Panel bool `json:"panel,omitempty"`
 	// Permissions 由宿主在聚合时注入该插件声明的 Meta.Permissions（与 View.Permissions 同口径），
 	// 前端据此建沙箱 bridge（缺了 network / data 之类会 permission denied）。
 	Permissions []string `json:"permissions,omitempty"`
@@ -203,6 +215,9 @@ type InvokeRequest struct {
 	// Lang 当前界面语言（K0 · F1 插件 i18n）：宿主把 zh / en 带给插件，
 	// 插件用它给动态文案选字典（静态文案走 {"$t":"key"} 由宿主解析）。空 = 插件自己回落。
 	Lang string `json:"lang,omitempty"`
+	// BaseURL 当前对外访问的站点 origin（宿主按请求 Host / 代理头注入，尾不带 /），
+	// 供插件拼完整公开链接；不是用户输入，仅宿主填写。
+	BaseURL string `json:"baseUrl,omitempty"`
 	// FeedStats 订阅统计（键 = feed id 字符串）：settings.section 动作声明 feeds:read 时宿主按注入的
 	// 全量 feeds 逐条填条目数 / 星标数，供 RSSHub review detail 展示「源/目标各几条」（与主树合并弹框同口径）。
 	FeedStats map[string]FeedStat `json:"feedStats,omitempty"`
@@ -242,15 +257,28 @@ const (
 	ResultKindData = "data"
 	// ResultKindModal payload 是 ModalSpec：宿主打开模态框（容器与三态都由宿主负责）。
 	ResultKindModal = "modal"
+	// ResultKindPageModal payload 是 PageModalSpec {title,page,size?,context?}：宿主在顶层用插件模态框
+	// 加载插件 ui 目录下的相对页面（沙箱 iframe），并把 context 经 host:init 注入页面。
+	// 适用于右键菜单等触发器一点就卸载的场景（菜单卸载不影响全局模态框）。
+	ResultKindPageModal = "pageModal"
 	// ResultKindHostEffects payload 是 HostEffectsPayload：插件只**请求**宿主执行一串宿主效果
 	// （如 theme.write），真正写宿主状态的是宿主执行器 —— 插件碰不到宿主的状态。
 	ResultKindHostEffects = "hostEffects"
+	// ResultKindFormModal payload 是 FormSpec：宿主在顶层模态框用原生控件渲染动态表单，
+	// 提交后把字段值合并隐藏 params 再调 Submit.Action；成功结果继续交给宿主展示。
+	ResultKindFormModal = "formModal"
+	// ResultKindLinkResult payload 是 LinkResultSpec：宿主在顶层模态框渲染多条 label+URL，
+	// 内置复制与安全打开（只认 http/https）。
+	ResultKindLinkResult = "linkResult"
+	// ResultKindPanel payload 是 PanelSpec：宿主在插件设置卡片内嵌渲染表单/列表与行内动作。
+	ResultKindPanel = "panel"
 )
 
 // ResultKinds 宿主认识的结果种类（排序）。
 var ResultKinds = []string{
-	ResultKindData, ResultKindDialog, ResultKindFiles, ResultKindHostEffects, ResultKindHostOps, ResultKindInline,
-	ResultKindModal, ResultKindPreview, ResultKindQR, ResultKindReview, ResultKindToast,
+	ResultKindData, ResultKindDialog, ResultKindFiles, ResultKindFormModal, ResultKindHostEffects, ResultKindHostOps,
+	ResultKindInline, ResultKindLinkResult, ResultKindModal, ResultKindPageModal, ResultKindPanel, ResultKindPreview,
+	ResultKindQR, ResultKindReview, ResultKindToast,
 }
 
 // IsResultKind 该 kind 在不在 ResultKinds 名单里。
@@ -298,6 +326,7 @@ func (s *Selection) UnmarshalJSON(data []byte) error {
 		EntryIDs  []json.RawMessage `json:"entryIds"`
 		FeedIDs   []json.RawMessage `json:"feedIds"`
 		FilterID  json.RawMessage   `json:"filterId"`
+		FolderID  json.RawMessage   `json:"folderId"`
 		ViewID    json.RawMessage   `json:"viewId"`
 		TextRange *TextRange        `json:"textRange"`
 	}
@@ -316,6 +345,10 @@ func (s *Selection) UnmarshalJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
+	folderID, err := parseIDPtr(raw.FolderID)
+	if err != nil {
+		return err
+	}
 	viewID, err := parseIDPtr(raw.ViewID)
 	if err != nil {
 		return err
@@ -324,6 +357,7 @@ func (s *Selection) UnmarshalJSON(data []byte) error {
 		EntryIDs:  entryIDs,
 		FeedIDs:   feedIDs,
 		FilterID:  filterID,
+		FolderID:  folderID,
 		ViewID:    viewID,
 		TextRange: raw.TextRange,
 	}

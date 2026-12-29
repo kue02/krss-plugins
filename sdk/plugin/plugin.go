@@ -64,6 +64,8 @@ type Meta struct {
 	// 前端按当前语言查 I18n 解析；缺省（nil）⇒ 回落 Name。
 	// 与界面贡献一样以磁盘上的 plugin.json 为准，不信插件进程自报的 /meta。
 	Title json.RawMessage `json:"title,omitempty"`
+	// PublicRoutes 匿名公开只读路由前缀（manifest 的 publicRoutes；声明后还需 public:http 授权）。
+	PublicRoutes []PublicRoute `json:"publicRoutes,omitempty"`
 }
 
 // NetworkConfig 插件 manifest 的网络策略。插件只能声明「怎么走」（模式），

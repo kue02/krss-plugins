@@ -77,7 +77,6 @@ func IsFieldType(kind string) bool {
 	return false
 }
 
-
 // 组件树规模上限：模态框正文不是递归渲染引擎。
 const (
 	maxComponentDepth = 8

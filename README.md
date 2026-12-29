@@ -73,7 +73,7 @@ go get github.com/kue02/krss/sdk@v0.1.3
 
 当前多数插件基于 SDK `v0.1.3` 构建（Linux `RLIMIT_NPROC` 上调至 4096，避免 Go 插件建线程 `newosproc` 失败）；Miniflux 适配插件基于 SDK `v0.1.6`（新增轻量订阅元数据同步 `op=feeds`）。
 
-有插件依赖尚未打 tag 的 SDK 能力（`cloudflare-tunnel` / `tailscale` 的 `remote.access`，以及 `bilicomments` / `zhihucomments` / `deepl` 的凭证与翻译能力）：仓库根 `sdk/` 是同批 Krss `sdk/` 的源副本（当前 `0.1.7`），这些插件的 `go.mod` 通过相对 `replace github.com/kue02/krss/sdk => ../../sdk` 引用，CI 克隆本仓即可构建、无需本机 Krss 检出，也不依赖新的 SDK tag；待 SDK 对应版本发布后再切回正式模块版本并移除 `replace` 与副本。
+有插件依赖尚未打 tag 的 SDK 能力（`cloudflare-tunnel` / `tailscale` 的 `remote.access`，以及 `bilicomments` / `zhihucomments` / `deepl` 的凭证与翻译能力）：仓库根 `sdk/` 是同批 Krss `sdk/` 的源副本（当前 `0.1.9`），这些插件的 `go.mod` 通过相对 `replace github.com/kue02/krss/sdk => ../../sdk` 引用，CI 克隆本仓即可构建、无需本机 Krss 检出，也不依赖新的 SDK tag；待 SDK 对应版本发布后再切回正式模块版本并移除 `replace` 与副本。
 
 SDK 尚未发对应 tag 时，用 workspace 指向本机 Krss 的 `sdk/` 目录（见 `go.work.example`）：
 
