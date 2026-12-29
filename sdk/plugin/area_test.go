@@ -11,7 +11,7 @@ import (
 
 // 统一形状贡献的契约测试（K1 扩展）。
 //
-// K0 的口径保持不变：入口必须有一个、组件树要合法、未知图标只清图标。
+// K0 口径：入口必须有且只有一个、组件树要合法；图标不做白名单校验，原样保留。
 // K1 只加「补通用 knob」：入口变体、模态框容器、数据源的搜索 / 页脚 / 失败保留旧结果 / 行态、
 // 状态的形状与画法、行内动作的 secondary 样式与过渡态 —— 未知取值一律**丢弃这个取值**，不丢贡献。
 
@@ -188,7 +188,7 @@ func TestDataSource_新增字段归一(t *testing.T) {
 	got = normalizedOne(t, item)
 	require.Empty(t, got.Query.States.Idle.Variant)
 	require.Empty(t, got.Query.States.Loading.Shape)
-	require.Empty(t, got.Query.Actions[0].States.Pending.Icon, "未知图标只清图标")
+	require.Equal(t, "not-an-icon", got.Query.Actions[0].States.Pending.Icon, "图标不做白名单校验，原样保留")
 	require.NotContains(t, got.Query.Item.Props, "variant", "结果行默认 props 的非法变体丢键")
 	require.NotContains(t, got.Query.Item.Props, "avatarText", "结果行默认 props 的非布尔 avatarText 丢键")
 	require.Equal(t, "check", got.Query.Actions[0].States.Done.Icon, "别的过渡态不受影响")
@@ -341,7 +341,7 @@ func TestNormalizeAreaContributions_不改插件传进来的对象(t *testing.T)
 	require.Equal(t, "table", item.Query.Item.Props["variant"], "插件自己的 map 不该被改")
 	require.Equal(t, "not-an-icon", item.Query.Actions[0].States.Pending.Icon, "插件自己的动作不该被改")
 	require.NotContains(t, out[0].Query.Item.Props, "variant")
-	require.Empty(t, out[0].Query.Actions[0].States.Pending.Icon)
+	require.Equal(t, "not-an-icon", out[0].Query.Actions[0].States.Pending.Icon, "插件自定义图标原样下发，由渲染层回落默认图标")
 }
 
 // TestNormalizeAreaContributions_权限词规范化 注入给前端的权限词必须是规范词

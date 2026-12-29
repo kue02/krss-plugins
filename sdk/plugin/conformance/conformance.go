@@ -179,9 +179,6 @@ func (c *checker) checkAreas(meta plugin.Meta, areas []plugin.AreaContribution, 
 			}
 		}
 		c.check()
-		if item.Icon != "" && !plugin.IsIconName(item.Icon) {
-			c.fail("area 贡献 %q 的图标 %q 不在宿主白名单里", item.ID, item.Icon)
-		}
 		for _, perm := range item.RequirePermissions {
 			c.check()
 			word := strings.TrimSpace(perm)
@@ -207,9 +204,6 @@ func (c *checker) checkAreas(meta plugin.Meta, areas []plugin.AreaContribution, 
 		}
 		for _, row := range item.Query.Actions {
 			c.check()
-			if row.Icon != "" && !plugin.IsIconName(row.Icon) {
-				c.fail("area 贡献 %q 的行内动作 %q 图标 %q 不在宿主白名单里", item.ID, row.ID, row.Icon)
-			}
 			for _, perm := range row.RequirePermissions {
 				c.check()
 				word := strings.TrimSpace(perm)

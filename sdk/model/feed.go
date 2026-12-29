@@ -26,7 +26,9 @@ type Feed struct {
 	// 代理覆盖（迁移 26）：nil = 跟随文件夹链 → 全局；ProxyConfig 空 = 用全局那套代理。
 	ProxyMode   *ProxyMode
 	ProxyConfig *ProxyOverrideConfig
-	IconPath    *string
+	IconPath      *string
+	// IconBadgePath 订阅图标右下角小徽标的文件名（由 FeedIconWithBadgeProvider 插件提供，迁移 89）。
+	IconBadgePath *string
 	Type        string // article, picture, video, notification, social
 	// IsR18 R18 内容标记（迁移 43）：true = 该订阅为 R18 内容，默认 false。
 	IsR18 bool

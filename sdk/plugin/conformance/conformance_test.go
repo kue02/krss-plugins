@@ -248,7 +248,6 @@ func TestRun_不合规逐条报出(t *testing.T) {
 	bad.capKey = "comments.read"
 
 	areas := goodAreas()
-	areas[0].Icon = "activity"                                                      // 图标不在白名单
 	areas[0].Query.Actions[0].ID = "nope"                                           // 引用不存在的动作
 	areas[1].Modal.Body[1].Children[0].Props = map[string]any{"title": "<b>粗体</b>"} // 传 HTML
 
@@ -260,7 +259,7 @@ func TestRun_不合规逐条报出(t *testing.T) {
 	require.False(t, report.OK())
 	joined := report.Error()
 	for _, want := range []string{
-		"Meta.ID", "entries:everything", "network.hosts", "comments.read", "activity",
+		"Meta.ID", "entries:everything", "network.hosts", "comments.read",
 		"不存在的动作", "HTML", "state.empty.title", "extra",
 	} {
 		require.Contains(t, joined, want)
