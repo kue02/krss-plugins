@@ -114,3 +114,89 @@ func (h *Host) Net(ctx context.Context, req plugin.NetRequest) (plugin.NetRespon
 	}
 	return out, nil
 }
+
+// hostGet 插件 token 域 GET：按路径取 JSON 出参；4xx/5xx 回 *HostError。
+func (h *Host) hostGet(ctx context.Context, target string, out any) error {
+	if !h.Usable() {
+		return fmt.Errorf("宿主通道不可用：宿主没有注入 KRSS_PLUGIN_API/TOKEN/ID")
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return err
+	}
+	httpReq.Header.Set("X-Krss-Plugin-Token", h.token)
+	resp, err := h.client.Do(httpReq)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+	if resp.StatusCode >= 400 {
+		return hostErrorFromBody("host", resp.StatusCode, body)
+	}
+	return json.Unmarshal(body, out)
+}
+
+// hostDelete 插件 token 域 DELETE；成功无 body。
+func (h *Host) hostDelete(ctx context.Context, target string) error {
+	if !h.Usable() {
+		return fmt.Errorf("宿主通道不可用：宿主没有注入 KRSS_PLUGIN_API/TOKEN/ID")
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, target, nil)
+	if err != nil {
+		return err
+	}
+	httpReq.Header.Set("X-Krss-Plugin-Token", h.token)
+	resp, err := h.client.Do(httpReq)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+	if resp.StatusCode >= 400 {
+		return hostErrorFromBody("host", resp.StatusCode, body)
+	}
+	return nil
+}
+
+// hostErrorFromBody 从失败响应体解出错误说明。
+func hostErrorFromBody(op string, status int, body []byte) error {
+	var failure struct {
+		Error string `json:"error"`
+	}
+	_ = json.Unmarshal(body, &failure)
+	reason := strings.TrimSpace(failure.Error)
+	if reason == "" {
+		reason = strings.TrimSpace(string(body))
+	}
+	return &HostError{Op: op, Status: status, Reason: reason}
+}
+
+// HostThemes 列出宿主主题库条目（需 theme:read 授权）。
+func (h *Host) HostThemes(ctx context.Context) ([]plugin.HostTheme, error) {
+	target := h.api + "/api/plugins/" + url.PathEscape(h.pluginID) + "/host/themes"
+	var resp plugin.HostThemesResponse
+	if err := h.hostGet(ctx, target, &resp); err != nil {
+		return nil, err
+	}
+	if resp.Themes == nil {
+		resp.Themes = []plugin.HostTheme{}
+	}
+	return resp.Themes, nil
+}
+
+// HostTheme 读取一条主题详情（需 theme:read 授权）。
+func (h *Host) HostTheme(ctx context.Context, themeID string) (plugin.HostThemeDetail, error) {
+	target := h.api + "/api/plugins/" + url.PathEscape(h.pluginID) + "/host/themes/" + url.PathEscape(themeID)
+	var out plugin.HostThemeDetail
+	if err := h.hostGet(ctx, target, &out); err != nil {
+		return plugin.HostThemeDetail{}, err
+	}
+	return out, nil
+}
+
+// HostDeleteTheme 删除一条导入主题（需 theme.write 授权；内置主题不可删）。
+func (h *Host) HostDeleteTheme(ctx context.Context, themeID string) error {
+	target := h.api + "/api/plugins/" + url.PathEscape(h.pluginID) + "/host/themes/" + url.PathEscape(themeID)
+	return h.hostDelete(ctx, target)
+}

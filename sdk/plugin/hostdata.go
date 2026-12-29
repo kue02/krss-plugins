@@ -41,13 +41,29 @@ type HostEntry struct {
 	Content     string `json:"content,omitempty"`
 }
 
-// HostEntriesQuery 宿主条目查询的目标与上限；四选一：View / FolderID / FilterID / FeedIDs。
+// HostEntriesQuery 宿主条目查询参数。
+//
+// 目标四选一（保持既有兼容）：View / FolderID / FilterID / FeedIDs；其余维度为可叠加的组合筛选，
+// 缺省 = 不限。语义与宿主内容视图列表同口径（文件夹整棵子树、规则仅认 view 智能文件夹等）。
 type HostEntriesQuery struct {
 	View     string
 	FolderID string
 	FilterID string
 	FeedIDs  []string
-	Limit    int
+
+	// UnreadOnly 为 nil = 不限已读状态；true = 仅未读；false = 仅已读。
+	UnreadOnly *bool
+	// StarredOnly 仅取已星标条目。
+	StarredOnly bool
+	// Keyword 关键词检索（标题 / 正文 / 作者 / 链接）；仅在视图 / 订阅范围内组合时生效。
+	Keyword string
+	// Before 只取发布时间早于该 RFC3339 时刻的条目（缺省 = 不限）。
+	Before string
+	// After 只取发布时间晚于该 RFC3339 时刻的条目（与 Before 组成区间，缺省 = 不限）。
+	After string
+	// Offset 分页偏移（缺省 0）。
+	Offset int
+	Limit  int
 }
 
 type HostFeedsResponse struct {

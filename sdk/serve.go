@@ -138,6 +138,7 @@ func (s *server) routes() *http.ServeMux {
 	mux.HandleFunc(plugin.RouteTasks, s.task)
 	mux.HandleFunc(plugin.RouteRemoteAccess, s.remoteAccess)
 	mux.HandleFunc(plugin.RoutePublic, s.publicHTTP)
+	mux.HandleFunc(plugin.RouteEvents, s.event)
 	return mux
 }
 
@@ -223,6 +224,35 @@ func (s *server) task(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, result)
 }
 
+// event 宿主事件投递入口：POST /events。宿主只推送 manifest 里订阅的事件；
+// 插件没实现 EventHandler 回 404。事件处理出错由宿主隔离，这里只回传 error。
+func (s *server) event(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	handler, ok := s.plugin.(plugin.EventHandler)
+	if !ok {
+		writeError(w, http.StatusNotFound, errors.New("插件未实现事件处理器"))
+		return
+	}
+	var ev plugin.Event
+	if r.ContentLength > 0 {
+		if err := json.NewDecoder(r.Body).Decode(&ev); err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+	}
+	if ev.PluginID == "" {
+		ev.PluginID = s.pluginID()
+	}
+	if err := handler.HandleEvent(r.Context(), ev); err != nil {
+		writeJSON(w, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, map[string]string{})
+}
+
 type metaResponse struct {
 	ID               string                   `json:"id"`
 	Name             string                   `json:"name"`
@@ -243,6 +273,12 @@ type metaResponse struct {
 	TaskHandlers []plugin.TaskHandlerMeta `json:"taskHandlers,omitempty"`
 	// PipelineStages 流水线阶段清单（P4-5）：阶段名列表。
 	PipelineStages []stageOnly `json:"pipelineStages,omitempty"`
+	// FavoriteSources 收藏来源清单（favorites.sync / favorites.write 扩展点）。
+	FavoriteSources []plugin.FavoriteSourceDescriptor `json:"favoriteSources,omitempty"`
+	// MCPTools MCP 出站工具清单（mcp.tool 扩展点）。
+	MCPTools []plugin.MCPToolDescriptor `json:"mcpTools,omitempty"`
+	// SearchProviders 搜索扩展来源清单（search.provider 扩展点）。
+	SearchProviders []plugin.SearchProviderInfo `json:"searchProviders,omitempty"`
 	// I18n 插件自带字典（K0 · F1）；manifest 里有则以 manifest 为准（宿主信任边界在磁盘）。
 	I18n map[string]map[string]string `json:"i18n,omitempty"`
 	// RemoteAccess 插件实现了 RemoteAccessProvider（远程访问状态可查）。
@@ -315,6 +351,15 @@ func (s *server) meta(w http.ResponseWriter, _ *http.Request) {
 				out.PipelineStages = append(out.PipelineStages, stageOnly{Name: st.StageName()})
 			}
 		}
+	}
+	if fs, ok := s.plugin.(plugin.FavoriteSourceProvider); ok {
+		out.FavoriteSources = fs.FavoriteSources()
+	}
+	if mt, ok := s.plugin.(plugin.MCPToolProvider); ok {
+		out.MCPTools = mt.MCPTools()
+	}
+	if sp, ok := s.plugin.(plugin.SearchProvider); ok {
+		out.SearchProviders = sp.SearchProviders()
 	}
 	writeJSON(w, out)
 }

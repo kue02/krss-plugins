@@ -21,6 +21,13 @@ func TestSurfaces(t *testing.T) {
 	require.True(t, plugin.IsSupportedSurface(plugin.SurfaceFolderContextMenu))
 	require.True(t, plugin.IsSupportedSurface(plugin.SurfaceFilterContextMenu))
 	require.True(t, plugin.IsSupportedSurface(plugin.SurfaceFeedContextMenu))
+	require.True(t, plugin.IsSupportedSurface(plugin.SurfaceAddFeedSource))
+	require.True(t, plugin.IsSupportedSurface(plugin.SurfaceReaderSidebar))
+	require.True(t, plugin.IsSupportedSurface(plugin.SurfaceEntryDetailSidebar))
+	// 新挂点都在 Surfaces 名单里，且取值与前端 surfaces.ts 对齐。
+	require.Contains(t, plugin.Surfaces, plugin.SurfaceAddFeedSource)
+	require.Contains(t, plugin.Surfaces, plugin.SurfaceReaderSidebar)
+	require.Contains(t, plugin.Surfaces, plugin.SurfaceEntryDetailSidebar)
 }
 
 // TestSurfaces_UnknownRejected 名单外的一律不认（插件不能自造插入位置）。

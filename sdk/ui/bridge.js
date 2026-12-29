@@ -193,6 +193,14 @@
       waiter.resolve(Array.isArray(payload.panels) ? payload.panels : []);
       return;
     }
+    if (type === "host:tasks.result") {
+      // 任务回执：list 回 {tasks: Task[]}，submit/get/cancel 回 {task: Task}；
+      // 出错已在上面按 payload.error reject 掉。
+      waiter.resolve(payload.tasks !== undefined
+        ? (Array.isArray(payload.tasks) ? payload.tasks : [])
+        : payload.task);
+      return;
+    }
     if (type === "host:actions.result") {
       // 动作回执：成功 {kind, message, payload}、失败走上面的 payload.error。
       // payload 必须原样带回：扫码登录的二维码在 payload.image 里，丢了插件就拿不到图。
@@ -405,6 +413,32 @@
         return request("plugin:panels.list", {
           entryId: requireText("entryId", opts.entryId)
         });
+      }
+    },
+
+    /**
+     * 后台任务通道：提交 / 查询 / 取消 / 列任务。
+     * 复用宿主既有插件任务接口，归属校验与状态轮询在后端；bridge 只做 postMessage 转发。
+     *   submit(handler, input?) → Promise<Task>
+     *   get(taskId)             → Promise<Task>
+     *   cancel(taskId)          → Promise<Task>
+     *   list()                  → Promise<Task[]>
+     */
+    tasks: {
+      submit: function (handler, input) {
+        return request("plugin:tasks.submit", {
+          handler: requireText("handler", handler),
+          input: input === undefined || input === null ? null : input
+        });
+      },
+      get: function (taskId) {
+        return request("plugin:tasks.get", { taskId: requireText("taskId", taskId) });
+      },
+      cancel: function (taskId) {
+        return request("plugin:tasks.cancel", { taskId: requireText("taskId", taskId) });
+      },
+      list: function () {
+        return request("plugin:tasks.list", {});
       }
     },
 

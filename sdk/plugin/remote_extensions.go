@@ -9,6 +9,106 @@ import (
 	"github.com/kue02/krss/sdk/model"
 )
 
+// ---------------------------------------------------------------------------
+// 收藏来源 / MCP 工具 / 搜索扩展点的外部轨实现：清单来自 /meta，调用体走既有能力派发
+// （/capabilities/<permission>），与内置轨同形。载荷里的 op 区分动作：
+//   favorites.sync  → {op:"pull", sourceId, cursor}     → {items, nextCursor, done}
+//   favorites.write  → {op:"remove", sourceId, ref}
+//   mcp.tool         → {op:"call", toolId, args}         → {content, error}
+//   search.provider  → {op:"search", query}              → {hits}
+// ---------------------------------------------------------------------------
+
+// FavoriteSources 实现 FavoriteSourceProvider：清单来自 /meta.favoriteSources。
+func (p *remotePlugin) FavoriteSources() []FavoriteSourceDescriptor {
+	return p.meta.FavoriteSources
+}
+
+// PullFavorites 经 favorites.sync 能力分页拉取收藏。
+func (p *remotePlugin) PullFavorites(ctx context.Context, sourceID, cursor string) (FavoriteList, error) {
+	raw, _ := json.Marshal(map[string]any{"op": "pull", "sourceId": sourceID, "cursor": cursor})
+	res, err := p.client.capability(ctx, PermissionFavoritesSync, CapabilityRequest{Payload: raw})
+	if err != nil {
+		return FavoriteList{}, err
+	}
+	var out struct {
+		Items      []FavoriteItem `json:"items"`
+		NextCursor string         `json:"nextCursor"`
+		Done       bool           `json:"done"`
+	}
+	if len(res.Payload) > 0 {
+		if err := json.Unmarshal(res.Payload, &out); err != nil {
+			return FavoriteList{}, err
+		}
+	}
+	if out.Items == nil {
+		out.Items = []FavoriteItem{}
+	}
+	return FavoriteList{Items: out.Items, NextCursor: out.NextCursor, Done: out.Done}, nil
+}
+
+// RemoveFavorite 经 favorites.write 能力取消收藏。
+func (p *remotePlugin) RemoveFavorite(ctx context.Context, sourceID string, ref FavoriteRef) error {
+	raw, _ := json.Marshal(map[string]any{"op": "remove", "sourceId": sourceID, "ref": ref})
+	res, err := p.client.capability(ctx, PermissionFavoritesWrite, CapabilityRequest{Payload: raw})
+	if err != nil {
+		return err
+	}
+	var back struct {
+		Error string `json:"error"`
+	}
+	if len(res.Payload) > 0 {
+		_ = json.Unmarshal(res.Payload, &back)
+	}
+	if back.Error != "" {
+		return errors.New(back.Error)
+	}
+	return nil
+}
+
+// MCPTools 实现 MCPToolProvider：清单来自 /meta.mcpTools。
+func (p *remotePlugin) MCPTools() []MCPToolDescriptor {
+	return p.meta.MCPTools
+}
+
+// CallMCPTool 经 mcp.tool 能力调用插件工具。
+func (p *remotePlugin) CallMCPTool(ctx context.Context, toolID string, args map[string]any) (MCPToolResult, error) {
+	raw, _ := json.Marshal(map[string]any{"op": "call", "toolId": toolID, "args": args})
+	res, err := p.client.capability(ctx, PermissionMCPTool, CapabilityRequest{Payload: raw})
+	if err != nil {
+		return MCPToolResult{}, err
+	}
+	var out MCPToolResult
+	if len(res.Payload) > 0 {
+		if err := json.Unmarshal(res.Payload, &out); err != nil {
+			return MCPToolResult{}, err
+		}
+	}
+	return out, nil
+}
+
+// SearchProviders 实现 SearchProvider：清单来自 /meta.searchProviders。
+func (p *remotePlugin) SearchProviders() []SearchProviderInfo {
+	return p.meta.SearchProviders
+}
+
+// Search 经 search.provider 能力补充搜索结果。
+func (p *remotePlugin) Search(ctx context.Context, query string) ([]SearchHit, error) {
+	raw, _ := json.Marshal(map[string]any{"op": "search", "query": query})
+	res, err := p.client.capability(ctx, PermissionSearchProvider, CapabilityRequest{Payload: raw})
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Hits []SearchHit `json:"hits"`
+	}
+	if len(res.Payload) > 0 {
+		if err := json.Unmarshal(res.Payload, &out); err != nil {
+			return nil, err
+		}
+	}
+	return out.Hits, nil
+}
+
 // 外部插件适配器的 P4-3 / P4-4 / P4-5 扩展点实现：与内置轨同一组可选接口，
 // 方法体走 Unix socket RPC。宿主注册表分不清对面是内置还是外部。
 
@@ -37,6 +137,25 @@ func (p *remotePlugin) PipelineStages() []PipelineStage {
 		}
 	}
 	return out
+}
+
+// HandleEvent 实现 EventHandler：把宿主事件经 RPC 推给插件进程（外部轨与内置轨同形）。
+func (p *remotePlugin) HandleEvent(ctx context.Context, ev Event) error {
+	return p.client.deliverEvent(ctx, ev)
+}
+
+// deliverEvent 把一次宿主事件 POST 给插件进程的 /events。
+func (c *RemoteClient) deliverEvent(ctx context.Context, ev Event) error {
+	var out struct {
+		Error string `json:"error"`
+	}
+	if err := c.do(ctx, http.MethodPost, RouteEvents, ev, &out); err != nil {
+		return err
+	}
+	if out.Error != "" {
+		return errors.New(out.Error)
+	}
+	return nil
 }
 
 // remoteTaskHandler 把一个外部插件任务处理器包成进程内 TaskHandler。
@@ -91,8 +210,11 @@ func (s *remotePipelineStage) Process(ctx context.Context, req PipelineContext) 
 		return req, err
 	}
 	var back struct {
-		Entry *model.Entry `json:"entry"`
-		Feed  *model.Feed  `json:"feed"`
+		Entry         *model.Entry           `json:"entry"`
+		Feed          *model.Feed            `json:"feed"`
+		FetchRequest  *FetchRequestOverride  `json:"fetchRequest"`
+		FetchResponse *FetchResponseDecision `json:"fetchResponse"`
+		RankWeight    *float64               `json:"rankWeight"`
 	}
 	if len(res.Payload) > 0 {
 		if err := json.Unmarshal(res.Payload, &back); err != nil {
@@ -104,6 +226,15 @@ func (s *remotePipelineStage) Process(ctx context.Context, req PipelineContext) 
 	}
 	if back.Feed != nil {
 		req.Feed = *back.Feed
+	}
+	if back.FetchRequest != nil {
+		req.FetchRequest = back.FetchRequest
+	}
+	if back.FetchResponse != nil {
+		req.FetchResponse = back.FetchResponse
+	}
+	if back.RankWeight != nil {
+		req.RankWeight = back.RankWeight
 	}
 	return req, nil
 }

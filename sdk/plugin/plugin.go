@@ -56,6 +56,9 @@ type Meta struct {
 	// Sync 同步源插件声明的通用订阅能力（manifest 的 "sync" 段）：订阅写操作、额外编辑字段、
 	// 文件夹约束、新增订阅路由。nil = 旧插件只读行为。宿主只按声明通用路由，不写死具体同步源语义。
 	Sync *SyncCapabilities `json:"sync,omitempty"`
+	// Events 插件在 manifest 里声明订阅的宿主事件名（见 events.go）；缺省 = 不订阅任何事件，
+	// 向后兼容。宿主只向已启用且声明了对应事件的插件投递。
+	Events []string `json:"events,omitempty"`
 	// I18n 插件自带的多语言字典（K0 · F1）：lang（zh / en）→ key → 文案。
 	// 界面贡献里用 {"$t":"key"} 引用；宿主把字典下发给前端，缺失键回落成 key 本身。
 	// 中英必须同步（契约测试会查两边的键集合是否一致）。
@@ -95,12 +98,15 @@ const (
 // 宿主才允许该 settings 动作执行 feed 写（hostOps：feed.updateUrl / feed.merge）。
 // 与 feeds:read 并列，不隐含 reads —— 写动作要显式声明。
 const (
-	PermissionEntriesRead = "entries:read"
-	PermissionEntriesFull = "entries:full"
-	PermissionFeedsRead   = "feeds:read"
-	PermissionFeedsWrite  = "feeds:write"
-	PermissionFiltersRead = "filters:read"
-	PermissionExport      = "export"
+	PermissionEntriesRead  = "entries:read"
+	PermissionEntriesFull  = "entries:full"
+	PermissionEntriesWrite = "entries:write"
+	PermissionFeedsRead    = "feeds:read"
+	PermissionFeedsWrite   = "feeds:write"
+	PermissionFiltersRead  = "filters:read"
+	PermissionFiltersWrite = "filters:write"
+	PermissionFoldersWrite = "folders:write"
+	PermissionExport       = "export"
 )
 
 // IsValidPermission / PermissionWords / PermissionDescription 的词表与中英说明

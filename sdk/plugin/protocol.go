@@ -33,6 +33,8 @@ const (
 	RouteRemoteAccess = "/remote-access"
 	// RoutePublic 匿名公开只读请求入口：POST /public（PublicHTTPRequest → PublicHTTPResponse）。
 	RoutePublic = "/public"
+	// RouteEvents 宿主事件投递入口：POST /events，宿主把已订阅的事件推给插件进程。
+	RouteEvents = "/events"
 )
 
 // 动作路由的第三段（/actions/<actionId>/<mode>）。
@@ -80,4 +82,5 @@ var ProtocolRoutes = []string{
 	RouteTasks,
 	RouteRemoteAccess,
 	RoutePublic,
+	RouteEvents,
 }

@@ -259,6 +259,12 @@ type metaResponse struct {
 	TaskHandlers []TaskHandlerMeta `json:"taskHandlers,omitempty"`
 	// PipelineStages 流水线阶段清单（P4-5）。
 	PipelineStages []remoteStage `json:"pipelineStages,omitempty"`
+	// FavoriteSources 收藏来源清单（favorites 扩展点）。
+	FavoriteSources []FavoriteSourceDescriptor `json:"favoriteSources,omitempty"`
+	// MCPTools MCP 出站工具清单（mcp.tool 扩展点）。
+	MCPTools []MCPToolDescriptor `json:"mcpTools,omitempty"`
+	// SearchProviders 搜索扩展来源清单（search.provider 扩展点）。
+	SearchProviders []SearchProviderInfo `json:"searchProviders,omitempty"`
 	// I18n 插件自报的字典（K0 · F1）；宿主 manifest 里有则以 manifest 为准。
 	I18n map[string]map[string]string `json:"i18n,omitempty"`
 	// RemoteAccess 插件实现了 RemoteAccessProvider（/meta.capabilities 含 "remote-access"）。
@@ -459,6 +465,8 @@ type remotePlugin struct {
 	manifestTitle json.RawMessage
 	// manifestIcon 是 manifest 里声明的插件图标名（宿主信任边界，以磁盘为准）。
 	manifestIcon string
+	// manifestEvents 是 manifest 里声明订阅的宿主事件（宿主信任边界，以磁盘为准）。
+	manifestEvents []string
 	// manifestPublicRoutes 是 manifest 里声明的匿名公开路由前缀（宿主信任边界，以磁盘为准）。
 	manifestPublicRoutes []PublicRoute
 }
@@ -504,6 +512,12 @@ func (p *remotePlugin) WithTitle(title json.RawMessage) *remotePlugin {
 // WithIcon 把 manifest 里声明的图标名挂到适配器上。
 func (p *remotePlugin) WithIcon(icon string) *remotePlugin {
 	p.manifestIcon = icon
+	return p
+}
+
+// WithEvents 把 manifest 里声明订阅的宿主事件挂到适配器上。
+func (p *remotePlugin) WithEvents(events []string) *remotePlugin {
+	p.manifestEvents = append([]string(nil), events...)
 	return p
 }
 
@@ -563,6 +577,7 @@ func (p *remotePlugin) Meta() Meta {
 		I18n:            i18n,
 		Title:           p.manifestTitle,
 		PublicRoutes:    p.manifestPublicRoutes,
+		Events:          p.manifestEvents,
 	}
 }
 
@@ -805,6 +820,15 @@ func AttachTitle(p Plugin, title json.RawMessage) Plugin {
 func AttachIcon(p Plugin, icon string) Plugin {
 	if remote, ok := p.(*remotePlugin); ok {
 		return remote.WithIcon(icon)
+	}
+	return p
+}
+
+// AttachEvents 给外部插件适配器挂上 manifest 里声明订阅的宿主事件。
+// 非外部插件原样返回，不影响。
+func AttachEvents(p Plugin, events []string) Plugin {
+	if remote, ok := p.(*remotePlugin); ok {
+		return remote.WithEvents(events)
 	}
 	return p
 }

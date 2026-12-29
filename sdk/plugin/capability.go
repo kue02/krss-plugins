@@ -44,9 +44,18 @@ const (
 // entry.process / render.decorate 这类内部 key 不在里面 —— 它们由宿主在固定时机调用，
 // 不该被前端当成通用能力随便打。
 var capabilityWords = map[string]bool{
-	PermissionThemeWrite:    true,
-	PermissionSyncSource:    true,
-	PermissionTranslateText: true,
+	PermissionThemeWrite:      true,
+	PermissionSyncSource:      true,
+	PermissionTranslateText:   true,
+	PermissionSummaryGenerate: true,
+	PermissionQualityJudge:    true,
+	PermissionClassifyTag:     true,
+	PermissionASRTranscribe:   true,
+	PermissionNotifySend:      true,
+	PermissionFavoritesSync:   true,
+	PermissionFavoritesWrite:  true,
+	PermissionMCPTool:         true,
+	PermissionSearchProvider:  true,
 }
 
 // IsCapabilityWord 该词是不是一个「按 key 派发」的能力词。

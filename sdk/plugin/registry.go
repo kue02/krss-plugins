@@ -669,11 +669,13 @@ func (r *Registry) AllContributions() map[Surface][]Contribution {
 // 不许带协议）。没声明 Page 的旧贡献行为不变。
 // permissions / customAllowed 由调用方在锁内从插件 Meta 取出传入。
 // 丢弃一律留一条 warn（插件作者的错要能在日志里查到，不能静默少一个按钮）。
-// isPanelSurface 允许带 Page 的挂点：详情页脚、设置分区、订阅编辑弹窗（沙箱 HTML 面板）。
+// isPanelSurface 允许带 Page 的挂点：详情页脚、设置分区、订阅编辑弹窗，以及新增的
+// 添加来源入口、阅读器侧栏、详情页侧栏（沙箱 HTML 面板）。
 // view.toolbar 是 app 级动作挂点，前端只渲染 action、不承载 iframe，故不在此列。
 func isPanelSurface(surface Surface) bool {
 	switch surface {
-	case SurfaceEntryDetailFooter, SurfaceSettingsSection, SurfaceFeedEdit:
+	case SurfaceEntryDetailFooter, SurfaceSettingsSection, SurfaceFeedEdit,
+		SurfaceAddFeedSource, SurfaceReaderSidebar, SurfaceEntryDetailSidebar:
 		return true
 	default:
 		return false

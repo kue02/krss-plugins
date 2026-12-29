@@ -116,6 +116,24 @@ func (h *Host) HostEntries(ctx context.Context, q plugin.HostEntriesQuery) ([]pl
 			query.Set("feedIds", strings.Join(ids, ","))
 		}
 	}
+	if q.UnreadOnly != nil {
+		query.Set("unread", strconv.FormatBool(*q.UnreadOnly))
+	}
+	if q.StarredOnly {
+		query.Set("starred", "true")
+	}
+	if v := strings.TrimSpace(q.Keyword); v != "" {
+		query.Set("q", v)
+	}
+	if v := strings.TrimSpace(q.Before); v != "" {
+		query.Set("before", v)
+	}
+	if v := strings.TrimSpace(q.After); v != "" {
+		query.Set("after", v)
+	}
+	if q.Offset > 0 {
+		query.Set("offset", strconv.Itoa(q.Offset))
+	}
 	if q.Limit > 0 {
 		query.Set("limit", strconv.Itoa(q.Limit))
 	}
