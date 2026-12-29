@@ -237,6 +237,21 @@ func (c *RemoteClient) ServePublic(ctx context.Context, req PublicHTTPRequest) (
 	return out.PublicHTTPResponse, nil
 }
 
+// ServeAPI 调插件进程的 POST /api（需鉴权的对外 API 请求），超时由调用方 ctx 控制。
+func (c *RemoteClient) ServeAPI(ctx context.Context, req APIHTTPRequest) (APIHTTPResponse, error) {
+	var out struct {
+		APIHTTPResponse
+		Error string `json:"error,omitempty"`
+	}
+	if err := c.do(ctx, http.MethodPost, RouteAPI, req, &out); err != nil {
+		return APIHTTPResponse{}, err
+	}
+	if out.Error != "" {
+		return APIHTTPResponse{}, errors.New(out.Error)
+	}
+	return out.APIHTTPResponse, nil
+}
+
 // metaResponse 与 sdk 的 /meta 响应对齐（字段名以 sdk/serve.go 为准）。
 type metaResponse struct {
 	ID               string             `json:"id"`
@@ -263,6 +278,8 @@ type metaResponse struct {
 	I18n map[string]map[string]string `json:"i18n,omitempty"`
 	// RemoteAccess 插件实现了 RemoteAccessProvider（/meta.capabilities 含 "remote-access"）。
 	RemoteAccess bool `json:"remoteAccess,omitempty"`
+	// APIRoutes 插件声明的需鉴权 API 路由前缀（manifest 的 apiRoutes）。
+	APIRoutes []APIRoute `json:"apiRoutes,omitempty"`
 }
 
 type remoteStage struct {
@@ -461,6 +478,8 @@ type remotePlugin struct {
 	manifestIcon string
 	// manifestPublicRoutes 是 manifest 里声明的匿名公开路由前缀（宿主信任边界，以磁盘为准）。
 	manifestPublicRoutes []PublicRoute
+	// manifestAPIRoutes 是 manifest 里声明的需鉴权 API 路由前缀（宿主信任边界，以磁盘为准）。
+	manifestAPIRoutes []APIRoute
 }
 
 // APIVersion 外部适配器自报的协议版本（供宿主注册时校验；不属于 plugin.Plugin 主契约）。
@@ -518,6 +537,17 @@ func (p *remotePlugin) ServePublic(ctx context.Context, req PublicHTTPRequest) (
 	return p.client.ServePublic(ctx, req)
 }
 
+// WithAPIRoutes 把 manifest 里声明的需鉴权 API 路由前缀挂到适配器上（宿主信任边界，以磁盘为准）。
+func (p *remotePlugin) WithAPIRoutes(routes []APIRoute) *remotePlugin {
+	p.manifestAPIRoutes = append([]APIRoute(nil), routes...)
+	return p
+}
+
+// ServeAPI 实现 APIHTTPProvider：把宿主转发来的 API 请求送给插件进程的 /api。
+func (p *remotePlugin) ServeAPI(ctx context.Context, req APIHTTPRequest) (APIHTTPResponse, error) {
+	return p.client.ServeAPI(ctx, req)
+}
+
 // ReportsCapability 实现 CapabilityReporter：转达插件 /meta.capabilities 的自报结果。
 func (p *remotePlugin) ReportsCapability(name string) bool { return p.hasCapability(name) }
 
@@ -563,6 +593,7 @@ func (p *remotePlugin) Meta() Meta {
 		I18n:            i18n,
 		Title:           p.manifestTitle,
 		PublicRoutes:    p.manifestPublicRoutes,
+		APIRoutes:       p.manifestAPIRoutes,
 	}
 }
 
@@ -814,6 +845,15 @@ func AttachIcon(p Plugin, icon string) Plugin {
 func AttachPublicRoutes(p Plugin, routes []PublicRoute) Plugin {
 	if remote, ok := p.(*remotePlugin); ok {
 		return remote.WithPublicRoutes(routes)
+	}
+	return p
+}
+
+// AttachAPIRoutes 给外部插件适配器挂上 manifest 里声明的需鉴权 API 路由前缀（宿主信任边界，以磁盘为准）。
+// 非外部插件原样返回，不影响。
+func AttachAPIRoutes(p Plugin, routes []APIRoute) Plugin {
+	if remote, ok := p.(*remotePlugin); ok {
+		return remote.WithAPIRoutes(routes)
 	}
 	return p
 }
