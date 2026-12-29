@@ -2,7 +2,7 @@
 :root {
   color-scheme: light dark;
   /* 设置页嵌在插件卡里：底色跟随卡片表面色，iframe 才能与插件卡融合 */
-  --sl-bg: var(--card, var(--surface, #fffdf9));
+  --sl-bg: var(--card, var(--surface, #ffffff));
   --sl-fg: var(--foreground, #201b15);
   --sl-card: var(--card, var(--surface, #fffdf9));
   --sl-card-fg: var(--card-foreground, var(--sl-fg));
