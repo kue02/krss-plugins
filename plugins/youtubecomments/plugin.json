@@ -1,7 +1,7 @@
 {
   "id": "youtubecomments",
   "name": "YouTube 评论",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "transport": "http",
   "entrypoint": "./youtubecomments",
   "capabilities": [
@@ -26,7 +26,7 @@
   ],
   "description": "在条目页展示 YouTube 视频评论",
   "author": "Krss",
-  "icon": "youtube",
+  "icon": "icon.svg",
   "network": {
     "hosts": [
       "youtube.com",
@@ -36,6 +36,6 @@
       "googleapis.com"
     ]
   },
-  "sdkVersion": "0.1.3",
+  "sdkVersion": "0.1.7",
   "minHostVersion": "1.4.8"
 }

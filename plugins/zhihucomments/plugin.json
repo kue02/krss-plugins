@@ -1,7 +1,7 @@
 {
   "id": "zhihucomments",
   "name": "知乎评论",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "transport": "http",
   "entrypoint": "./zhihucomments",
   "capabilities": [
@@ -28,7 +28,7 @@
   ],
   "description": "在条目页展示知乎回答评论",
   "author": "Krss",
-  "icon": "message-circle",
+  "icon": "icon.svg",
   "network": {
     "hosts": [
       "zhihu.com",
@@ -88,5 +88,5 @@
     ]
   },
   "sdkVersion": "0.1.7",
-  "minHostVersion": "1.4.8"
+  "minHostVersion": "1.4.9-dev.54"
 }

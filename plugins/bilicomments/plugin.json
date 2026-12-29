@@ -1,7 +1,7 @@
 {
   "id": "bilicomments",
   "name": "B 站评论",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "transport": "http",
   "entrypoint": "./bilicomments",
   "capabilities": [
@@ -28,7 +28,7 @@
   ],
   "description": "在条目页展示 B 站视频评论",
   "author": "Krss",
-  "icon": "messages-square",
+  "icon": "icon.svg",
   "network": {
     "hosts": [
       "bilibili.com",
@@ -86,5 +86,5 @@
     ]
   },
   "sdkVersion": "0.1.7",
-  "minHostVersion": "1.4.8"
+  "minHostVersion": "1.4.9-dev.54"
 }

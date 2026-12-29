@@ -1,7 +1,7 @@
 {
   "id": "cloudflare-tunnel",
   "name": "Cloudflare 隧道",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "transport": "http",
   "entrypoint": "./cloudflare-tunnel",
   "capabilities": [
@@ -12,7 +12,7 @@
   ],
   "description": "通过 Cloudflare Tunnel 把本机 Krss 开放到外网（临时隧道或自有域名）。",
   "author": "Krss",
-  "icon": "network",
+  "icon": "icon.svg",
   "network": {
     "hosts": [
       "*"
@@ -96,6 +96,6 @@
       "url_placeholder": "https://krss.example.com"
     }
   },
-  "sdkVersion": "0.1.6",
-  "minHostVersion": "1.4.9"
+  "sdkVersion": "0.1.7",
+  "minHostVersion": "1.4.9-dev.54"
 }

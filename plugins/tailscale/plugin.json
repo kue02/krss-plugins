@@ -1,7 +1,7 @@
 {
   "id": "tailscale",
   "name": "Tailscale",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "transport": "http",
   "entrypoint": "./tailscale",
   "capabilities": [
@@ -12,7 +12,7 @@
   ],
   "description": "通过 Tailscale 内网 HTTPS 或 Funnel 公网访问 Krss",
   "author": "Krss",
-  "icon": "network",
+  "icon": "icon.svg",
   "settings": {
     "version": 1,
     "groups": [
@@ -86,6 +86,6 @@
       "settings.hostname.placeholder": "krss"
     }
   },
-  "sdkVersion": "0.1.6",
-  "minHostVersion": "1.4.9"
+  "sdkVersion": "0.1.7",
+  "minHostVersion": "1.4.9-dev.54"
 }

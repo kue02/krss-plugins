@@ -70,7 +70,7 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          "deepl",
 		Name:        "DeepL 翻译",
 		Description: "用 DeepL API 作为 Krss 的翻译通道（支持 Free / Pro 套餐）",
-		Version:     "0.0.2",
+		Version:     "0.0.3",
 		Builtin:     false,
 		Permissions: []string{plugin.PermissionTranslateText},
 	}

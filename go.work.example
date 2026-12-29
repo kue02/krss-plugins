@@ -13,4 +13,4 @@ use ./plugins/wechatread
 use ../krss/sdk
 
 // SDK 尚未发布到仓库对应版本时，用 replace 指向本地 sdk，让 go test 能离线跑。
-replace github.com/kue02/krss/sdk v0.1.3 => ../krss/sdk
+replace github.com/kue02/krss/sdk v0.1.7 => ../krss/sdk
