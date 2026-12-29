@@ -22,6 +22,8 @@
  *               plugin:net.get                    {id, url, method?, headers?, body?}
  *               plugin:credentials.get            {id, site}
  *               plugin:credentials.set            {id, site, values}（只限本插件声明过的站点）
+ *               plugin:loginVerify.createSession  {id, descriptor}（扫码风控内嵌安全验证）
+ *               plugin:loginVerify.resume         {id, token}（验证完成后续扫，token 来自 createSession）
  *   宿主 → 插件  host:init                         {version, pluginId, permissions, locale, theme, entry?, feed?, view?}
  *               host:theme                        {theme}（主题变化时主动推送，theme 与 host:init 的 theme 同形）
  *               host:data.result                  {id, value?, error?}
@@ -34,6 +36,7 @@
  *               host:settings.result              {id, values?, error?}
  *               host:net.result                   {id, status?, headers?, body?, error?}
  *               host:credentials.result           {id, values?, error?}
+ *               host:loginVerify.result           {id, session? | result?, error?}
  *               host:export.result                {id, error?}
  *               host:event                        {type:"theme", theme, locale} 等（主题/语言变化；selection 等主动事件预留）
  *
@@ -204,6 +207,15 @@
       });
       return;
     }
+    if (type === "host:loginVerify.result") {
+      // 内嵌安全验证回执：createSession 回 {token,url,expiresAt}；resume 回 InvokeResult
+      if (payload.session !== undefined) {
+        waiter.resolve(payload.session);
+        return;
+      }
+      waiter.resolve(payload.result);
+      return;
+    }
     waiter.resolve(payload.value);
   }
 
@@ -263,7 +275,13 @@
   }
 
   function credentialsRequest(action, payload) {
-    return request("plugin:credentials." + action, payload);
+    // 读凭证时宿主可能在多账号站点上弹「选择账号」弹层，等用户操作的时间远超默认 10s；
+    // 用与大载荷请求一致的 5 分钟超时，避免弹层还开着插件就先超时放弃。
+    return request(
+      "plugin:credentials." + action,
+      payload,
+      action === "get" ? HEAVY_TIMEOUT_MS : TIMEOUT_MS
+    );
   }
 
   function requireText(name, value) {
@@ -439,6 +457,26 @@
           site: requireSite(site),
           values: values || {}
         });
+      }
+    },
+
+    /**
+     * 内嵌登录安全验证（扫码遇到风控时用）：
+     *   createSession(descriptor) → Promise<{token, url, expiresAt}>（宿主签发短期代理会话，iframe 加载 url）
+     *   resume(token) → Promise<InvokeResult>（验证完成后凭 createSession 返回的 token 续扫，重新拉起二维码）
+     * 需要 credentials 权限；descriptor 结构由插件 manifest 的二维码轮询结果给出。
+     */
+    loginVerify: {
+      createSession: function (descriptor) {
+        var d = descriptor && typeof descriptor === "object" && !Array.isArray(descriptor) ? descriptor : {};
+        return request("plugin:loginVerify.createSession", { descriptor: d });
+      },
+      resume: function (token) {
+        return request(
+          "plugin:loginVerify.resume",
+          { token: requireText("token", token) },
+          HEAVY_TIMEOUT_MS
+        );
       }
     },
 

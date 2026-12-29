@@ -44,6 +44,11 @@ const PermissionData = "data"
 // 沙箱 iframe（opaque origin + CSP connect-src 'none'）自己不能联网，评论插件靠这条让宿主代抓。
 const PermissionNetwork = "network"
 
+// PermissionCredentials 声明「我要使用站点凭证库」（plugin:credentials.get/set 与
+// /api/plugins/:id/credentials*）。宿主凭证库按站点一对多保存账号；没有这条能力的插件
+// 读写站点凭证一律 403，且插件页不会把已有账号暴露给它。
+const PermissionCredentials = "credentials"
+
 // UISandboxCSP 沙箱界面的内容安全策略。
 //
 // 为什么这里**不绑定 origin**（不用 'self'，也不写死某个 host）：

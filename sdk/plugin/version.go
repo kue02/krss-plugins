@@ -16,5 +16,8 @@ package plugin
 // 0.1.5（未发布）：SyncPushFailure 增加可选 Code（not_found 供宿主清理远端已删除条目的映射），向后兼容新增。
 // 0.1.6（未发布）：新增 sync.source op=feeds 轻量订阅元数据同步（SyncOpFeeds/SyncFeedsResult）与
 // manifest sync.metadataSync 可选能力声明；旧插件缺省不支持时宿主自动回退跳过，向后兼容新增。
-// 上一发布 tag：sdk/v0.1.3。
-const SDKVersion = "0.1.6"
+// 0.1.7（未发布）：新增 translate.text 权限词、ProviderKindTranslate 与 TranslateRequest/TranslateResponse，
+// 支持外部插件提供翻译通道；新增 credentials 权限词（PermissionCredentials / 宿主凭证库能力），
+// 插件凭此申请使用统一站点凭证库；旧插件不声明则完全不受影响，向后兼容新增。
+// 上一发布 tag：sdk/v0.1.3（本地已备 sdk/v0.1.6 tag）。
+const SDKVersion = "0.1.7"
