@@ -9,7 +9,9 @@
     "contributions",
     "settings"
   ],
-  "permissions": [],
+  "permissions": [
+    "credentials"
+  ],
   "description": "把订阅条目推送到手机（Bark）",
   "author": "Krss",
   "icon": "bell",
@@ -50,5 +52,6 @@
     }
   },
   "sdkVersion": "0.1.3",
-  "minHostVersion": "1.4.8"
+  "minHostVersion": "1.4.8",
+  "credentialSiteFrom": "url"
 }

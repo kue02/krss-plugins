@@ -8,7 +8,8 @@
     "settings"
   ],
   "permissions": [
-    "translate.text"
+    "translate.text",
+    "credentials"
   ],
   "description": "用 DeepL API 作为 Krss 的翻译通道（支持 Free / Pro 套餐）",
   "author": "Krss",

@@ -8,7 +8,8 @@
     "settings"
   ],
   "permissions": [
-    "remote.access"
+    "remote.access",
+    "credentials"
   ],
   "description": "通过 Tailscale 内网 HTTPS 或 Funnel 公网访问 Krss",
   "author": "Krss",
@@ -87,5 +88,10 @@
     }
   },
   "sdkVersion": "0.1.6",
-  "minHostVersion": "1.4.9"
+  "minHostVersion": "1.4.9",
+  "network": {
+    "hosts": [
+      "tailscale.com"
+    ]
+  }
 }
