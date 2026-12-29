@@ -161,6 +161,25 @@ func TestRegistry_Contributions_PanelSurfaces(t *testing.T) {
 	require.Empty(t, surfaces[plugin.SurfaceEntryContextMenu], "按钮类 surface 带 Page 仍丢")
 }
 
+// TestRegistry_Contributions_HostPanel settings.section 的 panel 声明式面板：
+// 不需要 ui:custom；只能挂在 settings.section；带 Page 的 panel 声明冲突丢弃；无 action 丢弃。
+func TestRegistry_Contributions_HostPanel(t *testing.T) {
+	r := plugin.NewRegistry()
+	require.NoError(t, r.Register(contributionPlugin{id: "host-panel", items: []plugin.Contribution{
+		{ID: "panel", Surface: plugin.SurfaceSettingsSection, Action: "settingsPanel", Panel: true, Selection: plugin.SelectionNone},
+		// 以下都该被丢：
+		{ID: "wrong-surface", Surface: plugin.SurfaceFolderContextMenu, Action: "open", Panel: true, Label: "分享"},
+		{ID: "page-conflict", Surface: plugin.SurfaceSettingsSection, Action: "settingsPanel", Panel: true, Page: "x.html"},
+		{ID: "no-action", Surface: plugin.SurfaceSettingsSection, Panel: true, Selection: plugin.SelectionNone},
+	}}))
+	kept := r.AllContributions()[plugin.SurfaceSettingsSection]
+	require.Len(t, kept, 1)
+	require.Equal(t, "panel", kept[0].ID)
+	require.True(t, kept[0].Panel)
+	require.Equal(t, "settingsPanel", kept[0].Action)
+	require.Empty(t, r.AllContributions()[plugin.SurfaceFolderContextMenu])
+}
+
 // TestRegistry_Contributions_FeedEditSurface feed.edit 是订阅编辑弹窗的富面板挂点：
 // 只接受带 Page（且安全相对路径、声明 ui:custom）的贡献；不带 Page 的动作类贡献丢弃并留 warn。
 func TestRegistry_Contributions_FeedEditSurface(t *testing.T) {

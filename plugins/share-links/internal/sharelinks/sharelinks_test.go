@@ -4,9 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"io/fs"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -180,40 +179,58 @@ func invokeAction(t *testing.T, p *Plugin, id string, req plugin.InvokeRequest) 
 func decodePayload(t *testing.T, res plugin.InvokeResult, out any) {
 	t.Helper()
 	require.NotEmpty(t, res.Payload)
+	// 复用同一个目标结构体解码时先清零，避免 JSON 省略字段残留上一次的旧值。
+	rv := reflect.ValueOf(out)
+	if rv.Kind() == reflect.Pointer && !rv.IsNil() {
+		rv.Elem().Set(reflect.Zero(rv.Elem().Type()))
+	}
 	require.NoError(t, json.Unmarshal(res.Payload, out))
 }
 
 func TestShareModalFolderAndFilter(t *testing.T) {
 	p, _, store := newTestPlugin()
 
-	// 文件夹右键：返回 pageModal，context 带目标类型 / ID / 名称，不在此创建链接。
+	// 文件夹右键：返回宿主原生 formModal（FormSpec），不在此创建链接。
 	folderID := int64(7)
 	res := invokeAction(t, p, "shareFolder", plugin.InvokeRequest{
 		Selection: plugin.Selection{FolderID: &folderID},
 	})
-	require.Equal(t, plugin.ResultKindPageModal, res.Kind)
-	var spec pageModalSpec
+	require.Equal(t, plugin.ResultKindFormModal, res.Kind)
+	var spec plugin.FormSpec
 	decodePayload(t, res, &spec)
-	require.Equal(t, "dialog.html", spec.Page)
+	require.Contains(t, spec.Title.Literal, "技术")
 	require.Equal(t, "md", spec.Size)
-	require.Equal(t, targetFolder, spec.Context.TargetType)
-	require.Equal(t, int64(7), spec.Context.TargetID)
-	require.Equal(t, "技术", spec.Context.TargetName)
-	require.Contains(t, spec.Title, "技术")
+	require.Equal(t, "createLink", spec.Submit.Action)
+	require.Equal(t, plugin.SurfaceSettingsSection, spec.Submit.Surface)
+	require.Equal(t, targetFolder, spec.Submit.Params["targetType"])
+	require.Equal(t, "7", spec.Submit.Params["targetId"])
+	require.Len(t, spec.Fields, 2)
+	require.Equal(t, "expiryDays", spec.Fields[0].Key)
+	require.Equal(t, "select", spec.Fields[0].Type)
+	require.Equal(t, "30", spec.Fields[0].Default)
+	require.Equal(t, []plugin.DeclarativeOption{
+		{Value: "1", Label: plugin.Plain("1 天")},
+		{Value: "7", Label: plugin.Plain("7 天")},
+		{Value: "30", Label: plugin.Plain("30 天")},
+		{Value: "0", Label: plugin.Plain("永久")},
+	}, spec.Fields[0].Options)
+	require.Equal(t, "webEnabled", spec.Fields[1].Key)
+	require.Equal(t, "switch", spec.Fields[1].Type)
+	require.Equal(t, true, spec.Fields[1].Default)
+	require.Equal(t, "取消", spec.CancelLabel.Literal)
 
 	// 智能文件夹右键。
 	filterID := int64(12)
 	res = invokeAction(t, p, "shareFilter", plugin.InvokeRequest{
 		Selection: plugin.Selection{FilterID: &filterID},
 	})
-	require.Equal(t, plugin.ResultKindPageModal, res.Kind)
+	require.Equal(t, plugin.ResultKindFormModal, res.Kind)
 	decodePayload(t, res, &spec)
-	require.Equal(t, targetSmartFolder, spec.Context.TargetType)
-	require.Equal(t, int64(12), spec.Context.TargetID)
-	require.Equal(t, "我的智能视图", spec.Context.TargetName)
-	require.Contains(t, spec.Title, "我的智能视图")
+	require.Contains(t, spec.Title.Literal, "我的智能视图")
+	require.Equal(t, targetSmartFolder, spec.Submit.Params["targetType"])
+	require.Equal(t, "12", spec.Submit.Params["targetId"])
 
-	// 只开弹框，不创建链接记录。
+	// 只开表单，不创建链接记录。
 	values, err := store.List(context.Background(), collectionLinks, "")
 	require.NoError(t, err)
 	require.Len(t, values, 0)
@@ -222,14 +239,24 @@ func TestShareModalFolderAndFilter(t *testing.T) {
 	for _, raw := range []any{"7", float64(7), json.Number("7")} {
 		res = invokeAction(t, p, "shareFolder", plugin.InvokeRequest{Params: map[string]any{"folderId": raw}})
 		decodePayload(t, res, &spec)
-		require.Equal(t, "技术", spec.Context.TargetName)
+		require.Contains(t, spec.Title.Literal, "技术")
+		require.Equal(t, "7", spec.Submit.Params["targetId"])
 	}
 	// req.Filter 兜底。
 	res = invokeAction(t, p, "shareFilter", plugin.InvokeRequest{
 		Filter: &model.Filter{ID: 12, Name: "我的智能视图", Kind: "view"},
 	})
 	decodePayload(t, res, &spec)
-	require.Equal(t, int64(12), spec.Context.TargetID)
+	require.Equal(t, "12", spec.Submit.Params["targetId"])
+
+	// 英文界面：标题/字段/按钮全部英文。
+	res = invokeAction(t, p, "shareFolder", plugin.InvokeRequest{
+		Selection: plugin.Selection{FolderID: &folderID},
+		Lang:      "en-US",
+	})
+	decodePayload(t, res, &spec)
+	require.Equal(t, "Share folder: 技术", spec.Title.Literal)
+	require.Equal(t, "Create link", spec.Submit.Label.Literal)
 
 	// 缺失 / 非法 ID。
 	_, err = invokeActionErr(p, "shareFolder", plugin.InvokeRequest{})
@@ -260,30 +287,40 @@ func invokeActionErr(p *Plugin, id string, req plugin.InvokeRequest) (plugin.Inv
 func TestCreateLinkValidationAndListTargets(t *testing.T) {
 	p, _, _ := newTestPlugin()
 
-	// 默认 webEnabled=true；视图 key 合法。
-	var created struct {
-		Link LinkView `json:"link"`
-	}
-	decodePayload(t, invokeAction(t, p, "createLink", plugin.InvokeRequest{
+	// 默认 webEnabled=true；视图 key 合法。createLink 返回宿主链接结果模态框（LinkResultSpec）。
+	res := invokeAction(t, p, "createLink", plugin.InvokeRequest{
 		BaseURL: "https://krss.example",
 		Params:  map[string]any{"targetType": "view", "targetKey": "article", "expiresAt": fixedNow.Add(24 * time.Hour).Format(time.RFC3339)},
-	}), &created)
-	require.Equal(t, targetView, created.Link.TargetType)
-	require.Equal(t, "article", created.Link.TargetKey)
-	require.Equal(t, "文章", created.Link.TargetName)
-	require.True(t, created.Link.WebEnabled)
-	require.Regexp(t, `^https://krss\.example/share/[A-Za-z0-9_-]{32}$`, created.Link.WebURL)
+	})
+	require.Equal(t, plugin.ResultKindLinkResult, res.Kind)
+	var createdSpec plugin.LinkResultSpec
+	decodePayload(t, res, &createdSpec)
+	require.Len(t, createdSpec.Items, 3)
+	require.Regexp(t, `^https://krss\.example/share/[A-Za-z0-9_-]{32}$`, createdSpec.Items[0].URL)
+	require.True(t, createdSpec.Items[0].Open)
+	require.Equal(t, createdSpec.Items[0].URL+"/json", createdSpec.Items[1].URL)
+	require.Equal(t, createdSpec.Items[0].URL+"/feed.xml", createdSpec.Items[2].URL)
+	createdLink := linkByToken(t, p, strings.TrimPrefix(createdSpec.Items[0].URL, "https://krss.example/share/"))
+	require.Equal(t, targetView, createdLink.TargetType)
+	require.Equal(t, "article", createdLink.TargetKey)
+	require.Equal(t, "文章", createdLink.TargetName)
+	require.True(t, createdLink.WebEnabled)
+	require.Equal(t, fixedNow.Add(24*time.Hour).Format(time.RFC3339), createdLink.ExpiresAt)
 
-	// webEnabled=false 显式关闭。
-	var createdOff struct {
-		Link LinkView `json:"link"`
-	}
-	decodePayload(t, invokeAction(t, p, "createLink", plugin.InvokeRequest{
+	// webEnabled=false 显式关闭：只返回 JSON/Atom 两个链接，不展示网页链接。
+	res = invokeAction(t, p, "createLink", plugin.InvokeRequest{
 		Params: map[string]any{"targetType": "view", "targetKey": "recommended", "webEnabled": false},
-	}), &createdOff)
-	require.False(t, createdOff.Link.WebEnabled)
-	require.Empty(t, createdOff.Link.ExpiresAt)
-	require.Equal(t, "推荐", createdOff.Link.TargetName)
+	})
+	require.Equal(t, plugin.ResultKindLinkResult, res.Kind)
+	decodePayload(t, res, &createdSpec)
+	require.Len(t, createdSpec.Items, 2)
+	require.Equal(t, "JSON", createdSpec.Items[0].Label.Literal)
+	require.Equal(t, "Atom", createdSpec.Items[1].Label.Literal)
+	require.False(t, createdSpec.Items[0].Open)
+	createdOff := linkByToken(t, p, strings.TrimSuffix(strings.TrimPrefix(createdSpec.Items[0].URL, "/share/"), "/json"))
+	require.False(t, createdOff.WebEnabled)
+	require.Empty(t, createdOff.ExpiresAt)
+	require.Equal(t, "推荐", createdOff.TargetName)
 
 	// 视图 key 非白名单。
 	_, err := invokeActionErr(p, "createLink", plugin.InvokeRequest{Params: map[string]any{"targetType": "view", "targetKey": "unknown"}})
@@ -328,10 +365,41 @@ func TestCreateLinkValidationAndListTargets(t *testing.T) {
 	// feeds 去重保序、数字字符串皆可。
 	decodePayload(t, invokeAction(t, p, "createLink", plugin.InvokeRequest{
 		Params: map[string]any{"targetType": "feeds", "feedIds": []any{2, "1", 2, " 3 "}, "webEnabled": true},
-	}), &created)
-	require.Equal(t, targetFeeds, created.Link.TargetType)
-	require.Equal(t, []string{"2", "1", "3"}, created.Link.FeedIDs)
-	require.Equal(t, "少数派、B 站动态、阮一峰", created.Link.TargetName)
+	}), &createdSpec)
+	createdFeeds := linkByToken(t, p, strings.TrimSuffix(strings.TrimPrefix(createdSpec.Items[0].URL, "/share/"), "/json"))
+	require.Equal(t, targetFeeds, createdFeeds.TargetType)
+	require.Equal(t, []string{"2", "1", "3"}, createdFeeds.FeedIDs)
+	require.Equal(t, "少数派、B 站动态、阮一峰", createdFeeds.TargetName)
+
+	// 声明式面板表单字段：target 前缀 + feeds 多选 + expiryDays，互斥且校验。
+	decodePayload(t, invokeAction(t, p, "createLink", plugin.InvokeRequest{
+		BaseURL: "https://krss.example",
+		Params:  map[string]any{"target": "folder:7", "feeds": []any{}, "expiryDays": "7", "webEnabled": true},
+	}), &createdSpec)
+	require.Len(t, createdSpec.Items, 3)
+	fromPanel := linkByToken(t, p, strings.TrimPrefix(createdSpec.Items[0].URL, "https://krss.example/share/"))
+	require.Equal(t, targetFolder, fromPanel.TargetType)
+	require.Equal(t, "7", fromPanel.TargetID)
+	require.Equal(t, fixedNow.Add(7*24*time.Hour).Format(time.RFC3339), fromPanel.ExpiresAt)
+
+	decodePayload(t, invokeAction(t, p, "createLink", plugin.InvokeRequest{
+		Params: map[string]any{"target": "", "feeds": []any{"1", "2"}, "expiryDays": "0", "webEnabled": false},
+	}), &createdSpec)
+	require.Len(t, createdSpec.Items, 2)
+	fromPanelFeeds := linkByToken(t, p, strings.TrimSuffix(strings.TrimPrefix(createdSpec.Items[0].URL, "/share/"), "/json"))
+	require.Equal(t, targetFeeds, fromPanelFeeds.TargetType)
+	require.Equal(t, []string{"1", "2"}, fromPanelFeeds.FeedIDs)
+	require.Empty(t, fromPanelFeeds.ExpiresAt)
+	require.False(t, fromPanelFeeds.WebEnabled)
+
+	_, err = invokeActionErr(p, "createLink", plugin.InvokeRequest{Params: map[string]any{"target": "folder:7", "feeds": []any{"1"}}})
+	require.ErrorContains(t, err, "不能同时选择")
+	_, err = invokeActionErr(p, "createLink", plugin.InvokeRequest{Params: map[string]any{"target": "", "feeds": []any{}}})
+	require.ErrorContains(t, err, "请选择分享目标或至少一个订阅")
+	_, err = invokeActionErr(p, "createLink", plugin.InvokeRequest{Params: map[string]any{"target": "bad:7"}})
+	require.ErrorContains(t, err, "无效的分享目标")
+	_, err = invokeActionErr(p, "createLink", plugin.InvokeRequest{Params: map[string]any{"target": "view:article", "expiryDays": "abc"}})
+	require.ErrorContains(t, err, "无效的有效期")
 
 	// listTargets 分组与排序。
 	var targets targetsPayload
@@ -646,71 +714,16 @@ func TestPublicFeedsAndQueriesAndRecommendUnavailable(t *testing.T) {
 	host.feedsErr = nil
 }
 
-func TestUIAssetsAndManifestConsistency(t *testing.T) {
-	p := New(nil, nil)
-	assets := p.UIAssets()
-	for _, name := range []string{"index.html", "app.js", "style.css", "dialog.html", "dialog.js"} {
-		raw, err := io.ReadAll(mustOpen(t, assets, name))
-		require.NoError(t, err)
-		require.NotEmpty(t, raw)
-	}
-	index, err := io.ReadAll(mustOpen(t, assets, "index.html"))
-	require.NoError(t, err)
-	html := string(index)
-	require.Contains(t, html, `src="./bridge.js"`)
-	require.Contains(t, html, `src="./app.js"`)
-	require.Contains(t, html, `href="./style.css"`)
-	// 沙箱 iframe 可能未放行 allow-forms：生成按钮必须是 type=button 并走 click，
-	// 不能依赖原生 form submit（踩过坑：点击被浏览器静默拦掉）。
-	require.Contains(t, html, `id="create-btn"`)
-	require.Contains(t, html, `class="sl-btn sl-btn-primary sl-create-btn" type="button"`)
-	require.NotContains(t, html, "http://")
-	require.NotContains(t, html, "https://")
-	// 扁平后的设置页：不再有独立页头标题 / 介绍 / 内层卡片。
-	require.NotContains(t, html, `class="sl-head"`)
-	require.NotContains(t, html, `class="sl-title"`)
-	require.NotContains(t, html, `class="sl-intro"`)
-	require.NotContains(t, html, `class="sl-panel"`)
-	require.NotContains(t, html, `sl-subcard`)
-	appJS, err := io.ReadAll(mustOpen(t, assets, "app.js"))
-	require.NoError(t, err)
-	require.Contains(t, string(appJS), `els["create-btn"].addEventListener("click", submitCreate)`)
-	require.NotContains(t, string(appJS), "http://")
-	require.NotContains(t, string(appJS), "https://")
+func TestDeclarativePanelAndManifestConsistency(t *testing.T) {
+	p, _, _ := newTestPlugin()
 
-	// 右键配置弹框页面：bridge 调 createLink、关闭走 krss.close；按钮全是 type=button、不依赖 form submit。
-	dialogHTML, err := io.ReadAll(mustOpen(t, assets, "dialog.html"))
-	require.NoError(t, err)
-	dialog := string(dialogHTML)
-	require.Contains(t, dialog, `src="./bridge.js"`)
-	require.Contains(t, dialog, `src="./dialog.js"`)
-	require.Contains(t, dialog, `id="dialog-target-badge"`)
-	// 标题与关闭由宿主 PluginModal 提供，弹框页内不重复渲染标题/第二个关闭按钮
-	require.NotContains(t, dialog, `id="dialog-target-name"`)
-	require.NotContains(t, dialog, `id="close-btn"`)
-	require.Contains(t, dialog, `id="submit-btn"`)
-	require.Contains(t, dialog, `id="done-btn"`)
-	require.Contains(t, dialog, `id="result-links"`)
-	require.Contains(t, dialog, `type="button"`)
-	require.NotContains(t, dialog, "<form")
-	require.NotContains(t, dialog, "http://")
-	require.NotContains(t, dialog, "https://")
-	dialogJS, err := io.ReadAll(mustOpen(t, assets, "dialog.js"))
-	require.NoError(t, err)
-	dialogScript := string(dialogJS)
-	require.Contains(t, dialogScript, "window.krss")
-	require.Contains(t, dialogScript, `actions.invoke`)
-	require.Contains(t, dialogScript, `"createLink"`)
-	require.Contains(t, dialogScript, "krss.close()")
-	require.NotContains(t, dialogScript, "http://")
-	require.NotContains(t, dialogScript, "https://")
-
-	// 贡献声明：settings.section 富页面（空 label 不渲染标题）+ 隐藏动作 + 两个右键挂点。
+	// 贡献声明：settings.section 宿主声明式面板 + 隐藏动作 + 两个右键挂点；不再有 page/ui 资产。
 	var panel *plugin.Contribution
-	var surfaces = map[string]int{}
+	surfaces := map[string]int{}
 	for _, c := range p.Contributions() {
 		surfaces[string(c.Surface)]++
-		if c.Surface == plugin.SurfaceSettingsSection && c.Page != "" {
+		require.Empty(t, c.Page, "不应再发布沙箱页面贡献")
+		if c.Surface == plugin.SurfaceSettingsSection && c.Panel {
 			panel = &c
 		}
 		if c.Action == "shareFolder" || c.Action == "shareFilter" {
@@ -720,18 +733,146 @@ func TestUIAssetsAndManifestConsistency(t *testing.T) {
 	}
 	require.NotNil(t, panel)
 	require.Equal(t, "", panel.Label)
-	require.Equal(t, "index.html", panel.Page)
-	require.Equal(t, 640, panel.Height)
+	require.Equal(t, "settingsPanel", panel.Action)
+	require.True(t, panel.Panel)
 	require.Equal(t, 1, surfaces[string(plugin.SurfaceFolderContextMenu)])
 	require.Equal(t, 1, surfaces[string(plugin.SurfaceFilterContextMenu)])
+	require.NotContains(t, p.Meta().Permissions, plugin.PermissionUICustom)
+
+	// settingsPanel 动作：无链接时返回 表单 + 空态列表的 PanelSpec（中文）。
+	emptyRes := invokeAction(t, p, "settingsPanel", plugin.InvokeRequest{BaseURL: "https://krss.example"})
+	require.Equal(t, plugin.ResultKindPanel, emptyRes.Kind)
+	var spec plugin.PanelSpec
+	decodePayload(t, emptyRes, &spec)
+	require.Len(t, spec.Sections, 2)
+	form := spec.Sections[0]
+	require.Equal(t, "form", form.Type)
+	require.Equal(t, "新建分享", form.Title.Literal)
+	require.NotNil(t, form.Submit)
+	require.Equal(t, "createLink", form.Submit.Action)
+	require.Equal(t, plugin.SurfaceSettingsSection, form.Submit.Surface)
+	require.Len(t, form.Fields, 4)
+	require.Equal(t, "target", form.Fields[0].Key)
+	require.Equal(t, "select", form.Fields[0].Type)
+	require.Equal(t, "target", form.Fields[0].ExclusiveGroup)
+	require.Len(t, form.Fields[0].Sections, 3)
+	require.Equal(t, "内容视图", form.Fields[0].Sections[0].Label.Literal)
+	require.Len(t, form.Fields[0].Sections[0].Options, 7)
+	require.Equal(t, "view:article", form.Fields[0].Sections[0].Options[0].Value)
+	require.Equal(t, "智能文件夹", form.Fields[0].Sections[1].Label.Literal)
+	require.Equal(t, "smart_folder:12", form.Fields[0].Sections[1].Options[0].Value)
+	require.Equal(t, "订阅文件夹", form.Fields[0].Sections[2].Label.Literal)
+	require.Equal(t, "folder:7", form.Fields[0].Sections[2].Options[0].Value)
+	require.Equal(t, "folder:8", form.Fields[0].Sections[2].Options[1].Value)
+	require.Equal(t, 1, form.Fields[0].Sections[2].Options[1].Depth)
+	require.Equal(t, "feeds", form.Fields[1].Key)
+	require.Equal(t, "multiSelect", form.Fields[1].Type)
+	require.True(t, form.Fields[1].Searchable)
+	require.Equal(t, "target", form.Fields[1].ExclusiveGroup)
+	require.Len(t, form.Fields[1].Options, 4)
+	require.Equal(t, "expiryDays", form.Fields[2].Key)
+	require.Equal(t, "30", form.Fields[2].Default)
+	require.Equal(t, "webEnabled", form.Fields[3].Key)
+	require.Equal(t, "switch", form.Fields[3].Type)
+	require.Equal(t, true, form.Fields[3].Default)
+	require.Len(t, form.Rules, 1)
+	require.Equal(t, "anyOf", form.Rules[0].Type)
+	require.Equal(t, []string{"target", "feeds"}, form.Rules[0].Keys)
+	list := spec.Sections[1]
+	require.Equal(t, "linkList", list.Type)
+	require.Equal(t, "已有链接", list.Title.Literal)
+	require.Equal(t, "0 条", list.Count.Literal)
+	require.Empty(t, list.Rows)
+	require.Equal(t, "还没有分享链接", list.EmptyTitle.Literal)
+	require.NotNil(t, spec.Refresh)
+	require.Equal(t, "settingsPanel", spec.Refresh.Action)
+	require.Equal(t, "刷新", spec.Refresh.Label.Literal)
+
+	// 创建两条链接（一条 web 关闭、一条永久）后：列表行包含徽标/meta/链接/两段撤销。
+	created := createLinkForTest(t, p, createInput{TargetType: targetFolder, TargetID: "7", WebEnabled: true, ExpiresAt: fixedNow.Add(7 * 24 * time.Hour).Format(time.RFC3339)}, "https://krss.example")
+	_ = created
+	_ = createLinkForTest(t, p, createInput{TargetType: targetView, TargetKey: "article", WebEnabled: false}, "https://krss.example")
+	panelRes := invokeAction(t, p, "settingsPanel", plugin.InvokeRequest{BaseURL: "https://krss.example"})
+	decodePayload(t, panelRes, &spec)
+	list = spec.Sections[1]
+	require.Equal(t, "2 条", list.Count.Literal)
+	require.Len(t, list.Rows, 2)
+	var folderRow, viewRow plugin.PanelRow
+	for _, row := range list.Rows {
+		if row.Title.Literal == "技术" {
+			folderRow = row
+		} else {
+			viewRow = row
+		}
+	}
+	require.NotEmpty(t, folderRow.Key)
+	require.Len(t, folderRow.Badges, 2)
+	require.Equal(t, "文件夹", folderRow.Badges[0].Label.Literal)
+	require.Equal(t, "有效", folderRow.Badges[1].Label.Literal)
+	require.Equal(t, "success", folderRow.Badges[1].Tone)
+	require.Len(t, folderRow.Links, 3)
+	require.Equal(t, "网页", folderRow.Links[0].Label.Literal)
+	require.True(t, folderRow.Links[0].Open)
+	require.Equal(t, "JSON", folderRow.Links[1].Label.Literal)
+	require.Equal(t, "Atom", folderRow.Links[2].Label.Literal)
+	require.Contains(t, strings.Join(textStrings(folderRow.Meta), " | "), "创建于")
+	require.Contains(t, strings.Join(textStrings(folderRow.Meta), " | "), "有效期至")
+	require.Len(t, folderRow.Actions, 1)
+	revoke := folderRow.Actions[0]
+	require.Equal(t, "revokeLink", revoke.Action)
+	require.Equal(t, "danger", revoke.Style)
+	require.Equal(t, "settings.section", string(revoke.Surface))
+	require.Equal(t, folderRow.Key, revoke.Params["id"])
+	require.NotEmpty(t, revoke.Confirm.Literal)
+	require.Equal(t, "确认撤销", revoke.ConfirmLabel.Literal)
+
+	// web 关闭：只展示 JSON/Atom 两个链接，meta 提示网页版已关闭，徽标类型为内容视图。
+	require.Equal(t, "文章", viewRow.Title.Literal)
+	require.Equal(t, "内容视图", viewRow.Badges[0].Label.Literal)
+	require.Len(t, viewRow.Links, 2)
+	require.Equal(t, "JSON", viewRow.Links[0].Label.Literal)
+	require.Contains(t, strings.Join(textStrings(viewRow.Meta), " | "), "网页版已关闭")
+	require.Contains(t, strings.Join(textStrings(viewRow.Meta), " | "), "永久有效")
+
+	// 英文界面：静态与动态文案都切英文。
+	enRes := invokeAction(t, p, "settingsPanel", plugin.InvokeRequest{BaseURL: "https://krss.example", Lang: "en"})
+	var enSpec plugin.PanelSpec
+	decodePayload(t, enRes, &enSpec)
+	require.Equal(t, "New share", enSpec.Sections[0].Title.Literal)
+	require.Equal(t, "Existing links", enSpec.Sections[1].Title.Literal)
+	require.Equal(t, "2 links", enSpec.Sections[1].Count.Literal)
+	require.Equal(t, "Share target", enSpec.Sections[0].Fields[0].Label.Literal)
+	require.Equal(t, "Active", enSpec.Sections[1].Rows[0].Badges[1].Label.Literal)
+
+	// 宿主数据接口失败：settingsPanel 返回错误，宿主显示错误 + 重试。
+	p.host.(*fakeHost).feedsErr = &sdk.HostError{Op: "host/feeds", Status: http.StatusForbidden, Reason: "permission denied"}
+	_, err := invokeActionErr(p, "settingsPanel", plugin.InvokeRequest{})
+	require.ErrorContains(t, err, "授权")
+	p.host.(*fakeHost).feedsErr = nil
 }
 
-func mustOpen(t *testing.T, fsys fs.FS, name string) fs.File {
+func textStrings(items []plugin.Text) []string {
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		out = append(out, item.Literal)
+	}
+	return out
+}
+
+// linkByToken 经 listLinks 按 token 找回创建出的 LinkView（createLink 返回的是展示规格，不含内部字段）。
+func linkByToken(t *testing.T, p *Plugin, token string) LinkView {
 	t.Helper()
-	f, err := fsys.Open(name)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = f.Close() })
-	return f
+	var payload struct {
+		Links []LinkView `json:"links"`
+	}
+	decodePayload(t, invokeAction(t, p, "listLinks", plugin.InvokeRequest{}), &payload)
+	for _, link := range payload.Links {
+		if link.Token == token {
+			return link
+		}
+	}
+	t.Fatalf("link token %q not found in listLinks", token)
+	return LinkView{}
 }
 
 func createLinkForTest(t *testing.T, p *Plugin, in createInput, baseURL string) LinkView {

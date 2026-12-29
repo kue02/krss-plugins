@@ -2,11 +2,9 @@ package sharelinks
 
 import (
 	"context"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,9 +12,6 @@ import (
 
 	"github.com/kue02/krss/sdk/plugin"
 )
-
-//go:embed all:ui
-var uiFS embed.FS
 
 // Plugin 只读分享插件本体。依赖通过 New 注入，测试可替换 fake Host / Store 与时钟。
 type Plugin struct {
@@ -29,7 +24,6 @@ var (
 	_ plugin.Plugin                = (*Plugin)(nil)
 	_ plugin.ContributionsProvider = (*Plugin)(nil)
 	_ plugin.PublicHTTPProvider    = (*Plugin)(nil)
-	_ plugin.UIAssets              = (*Plugin)(nil)
 )
 
 // Meta 插件元信息（磁盘 manifest 为外部插件信任边界，这里与 plugin.json 保持一致）。
@@ -48,7 +42,6 @@ func (p *Plugin) Meta() plugin.Meta {
 			plugin.PermissionEntriesFull,
 			plugin.PermissionFeedsRead,
 			plugin.PermissionFiltersRead,
-			plugin.PermissionUICustom,
 			plugin.PermissionPublicHTTP,
 		},
 		PublicRoutes: []plugin.PublicRoute{{Prefix: "/share"}},
@@ -58,6 +51,7 @@ func (p *Plugin) Meta() plugin.Meta {
 // Actions 返回可被界面桥与右键菜单直调的动作（每个动作实现 plugin.Invoker）。
 func (p *Plugin) Actions() []plugin.Action {
 	return []plugin.Action{
+		&action{p: p, id: "settingsPanel", label: "只读分享设置面板"},
 		&action{p: p, id: "listTargets", label: "列出分享目标"},
 		&action{p: p, id: "listLinks", label: "列出分享链接"},
 		&action{p: p, id: "createLink", label: "创建分享链接"},
@@ -68,19 +62,19 @@ func (p *Plugin) Actions() []plugin.Action {
 }
 
 // Contributions 与 plugin.json 的贡献声明一致：
-//   - settings.section 富页面（page=index.html）承载完整管理面板；
-//   - 若干隐藏的 settings.section 动作贡献让沙箱 bridge 能按 actionId 命中并 invoke；
-//   - folder.contextmenu / filter.contextmenu 提供右键「分享」一键生成链接。
+//   - settings.section 的宿主渲染声明式面板（panel=true，action=settingsPanel）承载完整管理界面；
+//   - 若干隐藏的 settings.section 动作贡献让宿主面板/表单能按 actionId 命中并 invoke；
+//   - folder.contextmenu / filter.contextmenu 提供右键「分享」配置表单。
 func (p *Plugin) Contributions() []plugin.Contribution {
 	return []plugin.Contribution{
 		{
 			ID:        "panel",
 			Surface:   plugin.SurfaceSettingsSection,
-			Page:      "index.html",
+			Action:    "settingsPanel",
+			Panel:     true,
 			Label:     "",
 			Icon:      "link",
 			Selection: plugin.SelectionNone,
-			Height:    640,
 		},
 		{ID: "act-list-targets", Surface: plugin.SurfaceSettingsSection, Action: "listTargets", Label: "列出分享目标", Selection: plugin.SelectionNone},
 		{ID: "act-list-links", Surface: plugin.SurfaceSettingsSection, Action: "listLinks", Label: "列出分享链接", Selection: plugin.SelectionNone},
@@ -105,7 +99,7 @@ func (p *Plugin) Contributions() []plugin.Contribution {
 	}
 }
 
-// SettingsSections 无（设置页内容由 settings.section 富页面贡献渲染）。
+// SettingsSections 无（设置页内容由 settings.section 的宿主声明式面板渲染）。
 func (p *Plugin) SettingsSections() []plugin.SettingsSection { return nil }
 
 // EntryProcessors 无。
@@ -113,15 +107,6 @@ func (p *Plugin) EntryProcessors() []plugin.EntryProcessor { return nil }
 
 // FetchClassifiers 无。
 func (p *Plugin) FetchClassifiers() []plugin.FetchClassifier { return nil }
-
-// UIAssets 返回去掉 ui/ 前缀的页面资源（index.html / app.js / style.css）。
-func (p *Plugin) UIAssets() fs.FS {
-	sub, err := fs.Sub(uiFS, "ui")
-	if err != nil {
-		return uiFS
-	}
-	return sub
-}
 
 // action 一个动作同时满足插件自动化 Action 接口与界面 Invoker 接口。
 type action struct {
@@ -154,6 +139,16 @@ func jsonPayload(v any) (json.RawMessage, error) {
 
 func (a *action) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugin.InvokeResult, error) {
 	switch a.id {
+	case "settingsPanel":
+		panel, err := a.p.buildSettingsPanel(ctx, req.BaseURL, req.Lang)
+		if err != nil {
+			return plugin.InvokeResult{}, err
+		}
+		raw, err := jsonPayload(panel)
+		if err != nil {
+			return plugin.InvokeResult{}, err
+		}
+		return plugin.InvokeResult{Kind: plugin.ResultKindPanel, Payload: raw}, nil
 	case "listTargets":
 		payload, err := a.p.listTargets(ctx)
 		if err != nil {
@@ -175,32 +170,33 @@ func (a *action) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugin.I
 		}
 		return plugin.InvokeResult{Kind: plugin.ResultKindData, Payload: raw}, nil
 	case "createLink":
-		webEnabled := true
-		if v, ok := paramBool(req.Params, "webEnabled"); ok {
-			webEnabled = v
-		}
-		view, err := a.p.createLink(ctx, createInput{
-			TargetType: paramString(req.Params, "targetType"),
-			TargetKey:  paramString(req.Params, "targetKey"),
-			TargetID:   paramString(req.Params, "targetId"),
-			FeedIDs:    paramStringSlice(req.Params, "feedIds"),
-			WebEnabled: webEnabled,
-			ExpiresAt:  paramString(req.Params, "expiresAt"),
-		}, req.BaseURL)
+		input, err := a.p.createInputFromParams(req.Params)
 		if err != nil {
 			return plugin.InvokeResult{}, err
 		}
-		raw, err := jsonPayload(map[string]any{"link": view})
+		view, err := a.p.createLink(ctx, input, req.BaseURL)
 		if err != nil {
 			return plugin.InvokeResult{}, err
 		}
-		return plugin.InvokeResult{Kind: plugin.ResultKindData, Payload: raw}, nil
+		raw, err := jsonPayload(buildShareResultSpec(req.Lang, view))
+		if err != nil {
+			return plugin.InvokeResult{}, err
+		}
+		return plugin.InvokeResult{
+			Kind:    plugin.ResultKindLinkResult,
+			Payload: raw,
+			Message: pick(req.Lang, "已生成分享链接", "Share link created"),
+		}, nil
 	case "revokeLink":
 		if err := a.p.revokeLink(ctx, paramString(req.Params, "id")); err != nil {
 			return plugin.InvokeResult{}, err
 		}
 		raw, _ := jsonPayload(map[string]any{"ok": true})
-		return plugin.InvokeResult{Kind: plugin.ResultKindData, Payload: raw}, nil
+		return plugin.InvokeResult{
+			Kind:    plugin.ResultKindData,
+			Payload: raw,
+			Message: pick(req.Lang, "已撤销分享链接", "Share link revoked"),
+		}, nil
 	case "shareFolder":
 		return a.p.openShareModal(ctx, req, targetFolder)
 	case "shareFilter":
@@ -210,23 +206,65 @@ func (a *action) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugin.I
 	}
 }
 
-// pageModalContext 是打开配置弹框时经 host:init.context 注入页面的目标信息。
-type pageModalContext struct {
-	TargetType string `json:"targetType"`
-	TargetID   int64  `json:"targetId"`
-	TargetName string `json:"targetName"`
+// createInputFromParams 把声明式表单字段与旧版隐藏参数统一解析成 createInput。
+//   - 面板表单：fields 是 target（view:/folder:/smart_folder:）或 feeds（string[]）、expiryDays、webEnabled；
+//   - 右键表单：隐藏 targetType/targetId + expiryDays/webEnabled；
+//   - 兼容旧调用：targetType/targetKey/targetId/feedIds/expiresAt 直接透传。
+func (p *Plugin) createInputFromParams(params map[string]any) (createInput, error) {
+	input := createInput{
+		TargetType: paramString(params, "targetType"),
+		TargetKey:  paramString(params, "targetKey"),
+		TargetID:   paramString(params, "targetId"),
+		FeedIDs:    paramStringSlice(params, "feedIds"),
+		WebEnabled: true,
+		ExpiresAt:  paramString(params, "expiresAt"),
+	}
+	if v, ok := paramBool(params, "webEnabled"); ok {
+		input.WebEnabled = v
+	}
+	if target := paramString(params, "target"); target != "" {
+		parts := strings.SplitN(target, ":", 2)
+		if len(parts) != 2 || strings.TrimSpace(parts[1]) == "" {
+			return createInput{}, fmt.Errorf("无效的分享目标：%s", target)
+		}
+		if len(strings.TrimSpace(strings.Join(paramStringSlice(params, "feeds"), ""))) > 0 {
+			return createInput{}, errors.New("分享目标与订阅不能同时选择")
+		}
+		switch parts[0] {
+		case targetView:
+			input.TargetType, input.TargetKey, input.TargetID, input.FeedIDs = targetView, parts[1], "", nil
+		case targetFolder:
+			input.TargetType, input.TargetKey, input.TargetID, input.FeedIDs = targetFolder, "", parts[1], nil
+		case targetSmartFolder:
+			input.TargetType, input.TargetKey, input.TargetID, input.FeedIDs = targetSmartFolder, "", parts[1], nil
+		default:
+			return createInput{}, fmt.Errorf("无效的分享目标：%s", target)
+		}
+	} else if feeds := paramStringSlice(params, "feeds"); len(feeds) > 0 {
+		if input.TargetType == "" && input.TargetKey == "" && input.TargetID == "" && len(input.FeedIDs) == 0 {
+			input.TargetType = targetFeeds
+			input.FeedIDs = feeds
+		}
+	}
+	if input.TargetType == "" && input.TargetKey == "" && input.TargetID == "" && len(input.FeedIDs) == 0 {
+		return createInput{}, errors.New("请选择分享目标或至少一个订阅")
+	}
+	if input.ExpiresAt == "" {
+		if raw := paramString(params, "expiryDays"); raw != "" {
+			days, err := strconv.Atoi(raw)
+			if err != nil || days < 0 || days > 3650 {
+				return createInput{}, fmt.Errorf("无效的有效期：%s", raw)
+			}
+			if days > 0 {
+				input.ExpiresAt = p.nowTime().UTC().Add(time.Duration(days) * 24 * time.Hour).Format(time.RFC3339)
+			}
+		}
+	}
+	return input, nil
 }
 
-// pageModalSpec 对应宿主 PageModalSpec：顶层模态框加载插件 ui 目录下的相对页面。
-type pageModalSpec struct {
-	Title   string           `json:"title"`
-	Page    string           `json:"page"`
-	Size    string           `json:"size"`
-	Context pageModalContext `json:"context"`
-}
-
-// openShareModal 右键「分享」：校验选中目标、经宿主读出目标名，再打开插件内配置弹框（pageModal）。
-// 这里不创建链接；链接由弹框页面调 createLink 动作生成。目标不存在时直接返回错误，不落任何记录。
+// openShareModal 右键「分享」：校验选中目标、经宿主读出目标名，再返回宿主动态表单（formModal）。
+// 这里不创建链接；链接由宿主表单提交 createLink 生成。目标不存在时直接返回错误，不落任何记录。
 func (p *Plugin) openShareModal(ctx context.Context, req plugin.InvokeRequest, targetType string) (plugin.InvokeResult, error) {
 	var (
 		idStr string
@@ -256,30 +294,12 @@ func (p *Plugin) openShareModal(ctx context.Context, req plugin.InvokeRequest, t
 		return plugin.InvokeResult{}, fmt.Errorf("不支持的分享目标：%s", targetType)
 	}
 
-	targetID, _ := strconv.ParseInt(idStr, 10, 64)
-	title := "分享「" + strings.TrimSpace(name) + "」"
-	if strings.TrimSpace(name) == "" {
-		if targetType == targetFolder {
-			title = "分享文件夹"
-		} else {
-			title = "分享智能文件夹"
-		}
-	}
-	spec := pageModalSpec{
-		Title: title,
-		Page:  "dialog.html",
-		Size:  "md",
-		Context: pageModalContext{
-			TargetType: targetType,
-			TargetID:   targetID,
-			TargetName: name,
-		},
-	}
+	spec := buildShareFormSpec(req.Lang, targetType, idStr, name)
 	raw, err := jsonPayload(spec)
 	if err != nil {
 		return plugin.InvokeResult{}, err
 	}
-	return plugin.InvokeResult{Kind: plugin.ResultKindPageModal, Payload: raw}, nil
+	return plugin.InvokeResult{Kind: plugin.ResultKindFormModal, Payload: raw}, nil
 }
 
 // selectionFolderID 取文件夹 ID：优先 Selection.FolderID，兼容 params.folderId（float64 / json.Number / string）。

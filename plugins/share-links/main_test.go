@@ -76,7 +76,7 @@ func TestManifestMatchesPluginDeclaration(t *testing.T) {
 	require.Equal(t, meta.PublicRoutes, m.PublicRoutes)
 	require.Equal(t, p.Contributions(), m.Contributions)
 
-	// 不声明 settings.schema.groups：插件设置页必须落到 settings.section 富页面。
+	// 不声明 settings.schema.groups：插件设置页落到 settings.section 的宿主声明式面板。
 	require.Empty(t, m.Settings)
 	// 官方插件仓发布前保持 publish:false，不让本地插件进入 registry。
 	require.NotNil(t, m.Publish)
@@ -87,16 +87,20 @@ func TestManifestMatchesPluginDeclaration(t *testing.T) {
 	require.Contains(t, m.Permissions, plugin.PermissionPublicHTTP)
 	require.Contains(t, m.Permissions, plugin.PermissionEntriesFull)
 	require.Contains(t, m.Permissions, plugin.PermissionData)
-	require.Contains(t, m.Permissions, plugin.PermissionUICustom)
+	// 界面全部交给宿主声明式 UI 渲染，不再需要 ui:custom 或沙箱页面。
+	require.NotContains(t, m.Permissions, plugin.PermissionUICustom)
 
-	var page *plugin.Contribution
+	var panel *plugin.Contribution
 	for i := range m.Contributions {
-		if m.Contributions[i].Surface == plugin.SurfaceSettingsSection && m.Contributions[i].Page != "" {
-			page = &m.Contributions[i]
+		c := &m.Contributions[i]
+		require.Empty(t, c.Page, "分享插件不应再带沙箱页面贡献")
+		if c.Surface == plugin.SurfaceSettingsSection && c.Panel {
+			panel = c
 		}
 	}
-	require.NotNil(t, page)
-	require.Equal(t, "index.html", page.Page)
-	require.Equal(t, 640, page.Height)
-	require.Equal(t, plugin.SelectionNone, page.Selection)
+	require.NotNil(t, panel)
+	require.Equal(t, "panel", panel.ID)
+	require.Equal(t, "settingsPanel", panel.Action)
+	require.True(t, panel.Panel)
+	require.Equal(t, plugin.SelectionNone, panel.Selection)
 }

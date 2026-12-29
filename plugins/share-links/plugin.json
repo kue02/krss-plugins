@@ -19,7 +19,6 @@
     "entries:full",
     "feeds:read",
     "filters:read",
-    "ui:custom",
     "public:http"
   ],
   "publicRoutes": [
@@ -31,11 +30,11 @@
     {
       "id": "panel",
       "surface": "settings.section",
-      "page": "index.html",
+      "action": "settingsPanel",
+      "panel": true,
       "label": "",
       "icon": "link",
-      "selection": "none",
-      "height": 640
+      "selection": "none"
     },
     {
       "id": "act-list-targets",

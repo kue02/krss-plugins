@@ -727,6 +727,10 @@ func sanitizeContributions(pluginID string, items []Contribution, permissions []
 			reason = "unsafe page path"
 		case isPanel && !customAllowed:
 			reason = "page without ui:custom"
+		case item.Panel && item.Surface != SurfaceSettingsSection:
+			reason = "panel on non-settings surface"
+		case item.Panel && isPanel:
+			reason = "panel cannot have page"
 		case !isPanel && strings.TrimSpace(item.Action) == "":
 			// 富面板不带 Action（点不到动作，直接渲染面板）；其它挂点仍必须有 action。
 			reason = "empty action"

@@ -119,6 +119,10 @@ type Contribution struct {
 	// Height 沙箱富页面（settings.section page）的建议高度（px；0 = 宿主默认 420）。
 	// 只对带 Page 的富面板生效，宿主会收敛到安全区间。
 	Height int `json:"height,omitempty"`
+	// Panel 设置卡片里的宿主渲染声明式面板（settings.section 专用）：该贡献不带 Page，
+	// 宿主在插件授权区下方调用 Action，按返回的 ResultKindPanel（PanelSpec）用原生组件渲染并负责刷新。
+	// 与 Page 互斥；不需要 ui:custom 权限。
+	Panel bool `json:"panel,omitempty"`
 	// Permissions 由宿主在聚合时注入该插件声明的 Meta.Permissions（与 View.Permissions 同口径），
 	// 前端据此建沙箱 bridge（缺了 network / data 之类会 permission denied）。
 	Permissions []string `json:"permissions,omitempty"`
@@ -260,12 +264,21 @@ const (
 	// ResultKindHostEffects payload 是 HostEffectsPayload：插件只**请求**宿主执行一串宿主效果
 	// （如 theme.write），真正写宿主状态的是宿主执行器 —— 插件碰不到宿主的状态。
 	ResultKindHostEffects = "hostEffects"
+	// ResultKindFormModal payload 是 FormSpec：宿主在顶层模态框用原生控件渲染动态表单，
+	// 提交后把字段值合并隐藏 params 再调 Submit.Action；成功结果继续交给宿主展示。
+	ResultKindFormModal = "formModal"
+	// ResultKindLinkResult payload 是 LinkResultSpec：宿主在顶层模态框渲染多条 label+URL，
+	// 内置复制与安全打开（只认 http/https）。
+	ResultKindLinkResult = "linkResult"
+	// ResultKindPanel payload 是 PanelSpec：宿主在插件设置卡片内嵌渲染表单/列表与行内动作。
+	ResultKindPanel = "panel"
 )
 
 // ResultKinds 宿主认识的结果种类（排序）。
 var ResultKinds = []string{
-	ResultKindData, ResultKindDialog, ResultKindFiles, ResultKindHostEffects, ResultKindHostOps, ResultKindInline,
-	ResultKindModal, ResultKindPageModal, ResultKindPreview, ResultKindQR, ResultKindReview, ResultKindToast,
+	ResultKindData, ResultKindDialog, ResultKindFiles, ResultKindFormModal, ResultKindHostEffects, ResultKindHostOps,
+	ResultKindInline, ResultKindLinkResult, ResultKindModal, ResultKindPageModal, ResultKindPanel, ResultKindPreview,
+	ResultKindQR, ResultKindReview, ResultKindToast,
 }
 
 // IsResultKind 该 kind 在不在 ResultKinds 名单里。
