@@ -129,16 +129,28 @@ func (p *remotePlugin) ListCommentReplies(ctx context.Context, req CommentReplie
 // callCommentPage 通用评论派发：解析 {page, error}；payload.error 非空返回 *CommentError；
 // 网络 / 协议失败按错误类型归类为 network / unsupported / unknown。
 //
-// 不走 client.capability()：通用能力响应结构把 error 当成字符串，而评论错误是对象，
-// 这里自带响应结构直接 do。
+// 不走 client.capability()：通用能力响应结构把顶层 error 当成字符串；这里自带响应结构
+// 直接 do，并按 SDK 真实封包（{"payload": ...}）解包后再读 payload 里的 page / error 对象。
 func (p *remotePlugin) callCommentPage(ctx context.Context, raw json.RawMessage) (CommentPage, error) {
+	var env struct {
+		Payload json.RawMessage `json:"payload"`
+		Error   string          `json:"error"`
+	}
+	req := CapabilityRequest{Key: PermissionCommentsProvider, Payload: raw}
+	if err := p.client.do(ctx, http.MethodPost, CapabilityPath(PermissionCommentsProvider), req, &env); err != nil {
+		return CommentPage{}, classifyCommentTransportError(err)
+	}
+	if env.Error != "" {
+		return CommentPage{}, NewCommentError(CommentErrorUnknown, env.Error, false)
+	}
 	var out struct {
 		Page  *CommentPage  `json:"page"`
 		Error *CommentError `json:"error"`
 	}
-	req := CapabilityRequest{Key: PermissionCommentsProvider, Payload: raw}
-	if err := p.client.do(ctx, http.MethodPost, CapabilityPath(PermissionCommentsProvider), req, &out); err != nil {
-		return CommentPage{}, classifyCommentTransportError(err)
+	if len(env.Payload) > 0 {
+		if err := json.Unmarshal(env.Payload, &out); err != nil {
+			return CommentPage{}, NewCommentError(CommentErrorUnknown, "comments.provider 响应解析失败: "+err.Error(), false)
+		}
 	}
 	if out.Error != nil {
 		return CommentPage{}, out.Error

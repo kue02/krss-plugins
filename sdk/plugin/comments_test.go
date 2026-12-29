@@ -198,12 +198,12 @@ func TestRemoteCommentProvider_RoundTrip(t *testing.T) {
 		}
 		switch inner.Op {
 		case "list", "replies":
-			testWriteJSON(w, map[string]any{"page": CommentPage{
+			testWriteJSON(w, map[string]any{"payload": map[string]any{"page": CommentPage{
 				Items:   []CommentItem{{ID: "c1", Author: CommentAuthor{Name: "u"}, Content: "hi"}},
 				HasMore: true,
-			}})
+			}}})
 		default:
-			testWriteJSON(w, map[string]any{"error": CommentError{Kind: CommentErrorRisk, Message: "风控", Retryable: true}})
+			testWriteJSON(w, map[string]any{"payload": map[string]any{"error": CommentError{Kind: CommentErrorRisk, Message: "风控", Retryable: true}}})
 		}
 	})
 	env := startExtPlugin(t, mux)
@@ -228,7 +228,7 @@ func TestRemoteCommentProvider_错误kind保留(t *testing.T) {
 		testWriteJSON(w, metaResponse{ID: "fake-external"})
 	})
 	mux.HandleFunc(RouteCapabilities, func(w http.ResponseWriter, _ *http.Request) {
-		testWriteJSON(w, map[string]any{"error": CommentError{Kind: CommentErrorAuth, Message: "未登录", Retryable: false}})
+		testWriteJSON(w, map[string]any{"payload": map[string]any{"error": CommentError{Kind: CommentErrorAuth, Message: "未登录", Retryable: false}}})
 	})
 	env := startExtPlugin(t, mux)
 

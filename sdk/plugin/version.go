@@ -34,7 +34,9 @@ package plugin
 //   - 宿主事件订阅：entry.created / refresh.done / filter.matched（manifest events + EventHandler）；
 //   - 扩展点：FavoriteSourceProvider（favorites.sync / favorites.write）、主题库 Host 列/读/删
 //     （theme:read / theme.write）、MCPToolProvider（mcp.tool）、SearchProvider（search.provider）；
-//   - 写权限词 entries:write / folders:write / filters:write，feeds:write 扩为通用订阅写。
+//   - 写权限词 entries:write / folders:write / filters:write，feeds:write 扩为通用订阅写；
+//   - comments.provider 权限词 + CommentProvider 契约（CommentPage / CommentItem / CommentError 等），
+//     插件提供评论数据、宿主内置评论区统一渲染。
 //   旧插件 / 旧宿主不声明相应能力则完全不受影响，全部向后兼容新增。
 // **等 k 验收通过后再决定是否打本地/远端 tag，本批不 tag、不推。**
 // 上一发布 tag：sdk/v0.1.3。
