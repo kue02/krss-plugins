@@ -18,15 +18,18 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 import subprocess
 import copy
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 PLUGINS_DIR = ROOT / "plugins"
 DIST_DIR = ROOT / "dist"
+BUNDLES_DIR = ROOT / "bundles"
 REGISTRY = ROOT / "registry.json"
 DEFAULT_REPO = os.environ.get("GITHUB_REPOSITORY", "kue02/krss-plugins")
 SIGNING_KEY_ENV = "KRSS_PLUGIN_SIGNING_PRIVATE_KEY"
@@ -36,6 +39,11 @@ DEFAULT_SIGNING_KEY_ID = "official-2026-12"
 # 本批插件构建所用的 SDK 版本。plugin.json 没写 sdkVersion 时回落这个默认值；
 # minHostVersion 不设默认：插件不声明就表示不限制宿主版本（缺省 = 旧口径放行）。
 DEFAULT_SDK_VERSION = "0.1.7"
+
+BUNDLE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+PLUGIN_FRAGMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+MIN_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$")
+MAX_BUNDLE_MEMBERS = 64
 
 # per-plugin 发版标签形如 <plugin-id>/v<version>，Release 资产下载地址同样按插件分目录。
 # 标签里的斜杠在下载 URL 中按字面路径分段保留（不做 %2F 编码），GitHub 按完整标签名解析。
@@ -112,6 +120,103 @@ def append_signatures(data: dict) -> None:
         platform["signature"] = {"alg": "ed25519", "keyId": key_id, "signature": sig}
 
 
+
+def bundle_member_url_parts(url: str) -> tuple[str, str]:
+    """把 registry#plugin-id 链接拆成规范化 base registry URL 与插件 id。"""
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError("url 必填且必须是非空字符串")
+    raw = url.strip()
+    parts = urlsplit(raw)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise ValueError(f"成员链接必须是 http(s) URL: {raw!r}")
+    if parts.username or parts.password:
+        raise ValueError(f"成员链接不允许携带用户信息: {raw!r}")
+    if not parts.fragment:
+        raise ValueError(f"成员链接必须带 #插件id: {raw!r}")
+    plugin_id = parts.fragment
+    if not PLUGIN_FRAGMENT_RE.fullmatch(plugin_id):
+        raise ValueError(f"成员链接 # 后插件 id 不合法: {plugin_id!r}")
+    base = urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, ""))
+    return base, plugin_id
+
+
+def collect_bundles(repo: str, plugin_ids: set[str]) -> list[dict]:
+    """扫描 bundles/*.json 并校验后生成 registry.json 的 bundles[]。"""
+    if not BUNDLES_DIR.is_dir():
+        return []
+    official_registry = f"https://raw.githubusercontent.com/{repo}/main/registry.json"
+    bundles: list[dict] = []
+    seen_ids: set[str] = set()
+    for path in sorted(BUNDLES_DIR.glob("*.json")):
+        try:
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise SystemExit(f"error: {path.relative_to(ROOT)} 解析失败: {exc}")
+        if not isinstance(manifest, dict):
+            raise SystemExit(f"error: {path.relative_to(ROOT)} 根节点必须是 JSON 对象")
+        schema_version = manifest.get("schemaVersion")
+        if schema_version != 1:
+            raise SystemExit(f"error: {path.relative_to(ROOT)} schemaVersion 必须为 1")
+        bundle_id = manifest.get("id")
+        if not isinstance(bundle_id, str) or not BUNDLE_ID_RE.fullmatch(bundle_id):
+            raise SystemExit(f"error: {path.relative_to(ROOT)} id 不合法: {bundle_id!r}")
+        if bundle_id != path.stem:
+            raise SystemExit(f"error: {path.relative_to(ROOT)} 文件名必须与 id {bundle_id!r} 一致")
+        if bundle_id in seen_ids:
+            raise SystemExit(f"error: {path.relative_to(ROOT)} 插件包 id 重复: {bundle_id!r}")
+        if bundle_id in plugin_ids:
+            raise SystemExit(f"error: {path.relative_to(ROOT)} 插件包 id 与插件 id 冲突: {bundle_id!r}")
+        name = manifest.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise SystemExit(f"error: {path.relative_to(ROOT)} name 必填")
+        members = manifest.get("plugins")
+        if not isinstance(members, list) or not members:
+            raise SystemExit(f"error: {path.relative_to(ROOT)} plugins 必须是非空数组")
+        if len(members) > MAX_BUNDLE_MEMBERS:
+            raise SystemExit(f"error: {path.relative_to(ROOT)} 成员数量超过上限 {MAX_BUNDLE_MEMBERS}")
+        out_members: list[dict] = []
+        seen_members: set[tuple[str, str]] = set()
+        for idx, member in enumerate(members):
+            loc = f"{path.relative_to(ROOT)} plugins[{idx}]"
+            if not isinstance(member, dict):
+                raise SystemExit(f"error: {loc} 必须是对象（旧格式裸 id 不再允许，请写 url）")
+            if "id" in member:
+                raise SystemExit(f"error: {loc} 使用了旧格式 id；请改为 url: \"https://.../registry.json#<plugin-id>\"")
+            try:
+                base, plugin_id = bundle_member_url_parts(member.get("url"))
+            except ValueError as exc:
+                raise SystemExit(f"error: {loc}: {exc}")
+            key = (base, plugin_id)
+            if key in seen_members:
+                raise SystemExit(f"error: {loc} 成员重复: {base}#{plugin_id}")
+            seen_members.add(key)
+            min_version = member.get("minVersion")
+            if min_version is not None:
+                if not isinstance(min_version, str) or not MIN_VERSION_RE.fullmatch(min_version.strip()):
+                    raise SystemExit(f"error: {loc} minVersion 不合法: {min_version!r}")
+            if base == official_registry:
+                if plugin_id not in plugin_ids:
+                    raise SystemExit(f"error: {loc} 指向本仓库 registry.json 的插件不存在: {plugin_id!r}")
+            if plugin_id == bundle_id:
+                raise SystemExit(f"error: {loc} 成员插件 id 不能与包 id 相同: {plugin_id!r}")
+            out_member = {"url": f"{base}#{plugin_id}"}
+            if min_version is not None:
+                out_member["minVersion"] = min_version.strip()
+            out_members.append(out_member)
+        out = {
+            "schemaVersion": 1,
+            "id": bundle_id,
+            "name": name.strip(),
+            "description": manifest.get("description", ""),
+            "author": manifest.get("author", "Krss"),
+            "icon": manifest.get("icon", ""),
+            "homepage": manifest.get("homepage", ""),
+            "plugins": out_members,
+        }
+        bundles.append(out)
+        seen_ids.add(bundle_id)
+    return bundles
+
 def collect(base_url: str | None, repo: str) -> dict:
     plugins = []
     for manifest_path in sorted(PLUGINS_DIR.glob("*/plugin.json")):
@@ -169,11 +274,16 @@ def collect(base_url: str | None, repo: str) -> dict:
                 f"https://raw.githubusercontent.com/{repo}/main/plugins/{pid}/README.md"
             )
         plugins.append(item)
-    return {
+    plugin_ids = {item["id"] for item in plugins}
+    bundles = collect_bundles(repo, plugin_ids)
+    data = {
         "version": 1,
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "plugins": plugins,
     }
+    if bundles:
+        data["bundles"] = bundles
+    data["plugins"] = plugins
+    return data
 
 
 def preserve_published_platforms(data: dict) -> None:
@@ -247,7 +357,9 @@ def main() -> int:
         return 0
 
     REGISTRY.write_text(text, encoding="utf-8")
-    print(f"registry.json: {len(data['plugins'])} 个插件")
+    print(f"registry.json: {len(data['plugins'])} 个插件，{len(data.get('bundles', []))} 个插件包")
+    for bundle in data.get("bundles", []):
+        print(f"  - bundle {bundle['id']}: {len(bundle['plugins'])} 个成员")
     for item in data["plugins"]:
         print(f"  - {item['id']} {item['version']} platforms={sorted(item['platforms'])}")
     return 0

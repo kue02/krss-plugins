@@ -1,6 +1,34 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-29T12:17:09Z",
+  "generatedAt": "2026-12-29T16:13:26Z",
+  "bundles": [
+    {
+      "schemaVersion": 1,
+      "id": "starter",
+      "name": "开箱即用",
+      "description": "评论、RSSHub 与 GitHub 头像等常用插件一次装好，少走配置弯路。",
+      "author": "Krss",
+      "icon": "package",
+      "homepage": "https://github.com/kue02/krss-plugins",
+      "plugins": [
+        {
+          "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#bilicomments"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#youtubecomments"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#zhihucomments"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#rsshub"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#githubavatar"
+        }
+      ]
+    }
+  ],
   "plugins": [
     {
       "id": "bark",

@@ -7,6 +7,7 @@
 
 ```
 registry.json          插件注册表（Krss 插件页从这里搜索/安装）
+bundles/<id>.json      插件包清单（由 gen-registry.py 合并进 registry.json 的 bundles[]）
 plugins/<id>/          每个插件一个目录，各自是独立 Go module
   go.mod
   main.go
@@ -24,8 +25,8 @@ scripts/build.sh       跨平台编译 + 打包 dist/<id>/<version>/<os>_<arch>.
 
 ## registry.json 由脚本自动生成
 
-`registry.json` **不要手写**。它由 `scripts/gen-registry.py` 扫描 `plugins/*/plugin.json`
-和 `dist/` 里的构建产物生成；打 per-plugin 标签发版时 GitHub Actions 会自动重建并提交到 `main`。
+`registry.json` **不要手写**。它由 `scripts/gen-registry.py` 扫描 `plugins/*/plugin.json`、
+`bundles/*.json` 和 `dist/` 里的构建产物生成；打 per-plugin 标签发版时 GitHub Actions 会自动重建并提交到 `main`。
 所以新增插件只有两步：
 
 1. 新建 `plugins/<id>/`（`plugin.json` + `main.go` + `go.mod`）；
@@ -51,6 +52,20 @@ python3 scripts/gen-registry.py            # 生成
 {
   "version": 1,
   "generatedAt": "2026-12-03T00:00:00Z",
+  "bundles": [
+    {
+      "schemaVersion": 1,
+      "id": "starter",
+      "name": "开箱即用",
+      "description": "...",
+      "author": "Krss",
+      "icon": "package",
+      "homepage": "https://github.com/kue02/krss-plugins",
+      "plugins": [
+        { "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#bilicomments" }
+      ]
+    }
+  ],
   "plugins": [
     {
       "id": "bark",
@@ -66,6 +81,15 @@ python3 scripts/gen-registry.py            # 生成
   ]
 }
 ```
+
+
+### 插件包（bundles/）
+
+`bundles/<id>.json` 一个文件声明一个插件包，格式与仓库根 `bundle.json` 同构：
+
+- `schemaVersion` 固定 `1`；`id` 必须与文件名一致且在包内唯一、不得与插件 id 重复；`name` 必填；`plugins` 为 1..64 个成员。
+- 成员必须使用链接格式 `{ "url": "https://.../registry.json#<plugin-id>", "minVersion": "可选" }`，不再接受裸 id；链接指向其他仓库的 registry.json 可实现跨仓库混放。
+- 指向本仓库 `https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json` 的成员会在生成时校验插件 id 存在，防止死链。
 
 ## 本地开发
 
