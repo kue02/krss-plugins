@@ -18,7 +18,9 @@ package plugin
 // manifest sync.metadataSync 可选能力声明；旧插件缺省不支持时宿主自动回退跳过，向后兼容新增。
 // 0.1.7（本批本地版本，未发布）：新增 public:http 权限词 + manifest.publicRoutes + PublicHTTPProvider
 // （POST /public 匿名公开路由契约）；新增通用宿主只读数据 API 客户端 HostFeeds/HostFolders/HostFilters/HostEntries；
-// InvokeRequest 新增 BaseURL；Contribution 新增 Height；Selection 新增 FolderID；新增 folder/filter contextmenu surface。
+// InvokeRequest 新增 BaseURL；Contribution 新增 Height；Selection 新增 FolderID；新增 folder/filter contextmenu surface；
+// 新增 translate.text 权限词、ProviderKindTranslate 与 TranslateRequest/TranslateResponse；
+// 新增 credentials 权限词（PermissionCredentials / 宿主凭证库能力），旧插件不声明则不受影响，向后兼容新增。
 // **等 k 验收通过后再决定是否发布，本批不 tag、不推。**
-// 上一发布 tag：sdk/v0.1.3。
+// 上一发布 tag：sdk/v0.1.3（本地已备 sdk/v0.1.6 tag）。
 const SDKVersion = "0.1.7"

@@ -131,6 +131,20 @@ func TestBridgeScript_CredentialsSiteTypeCheck(t *testing.T) {
 	}
 }
 
+// TestBridgeScript_LoginVerifyTokens 内嵌安全验证桥接：创建会话 / 续扫 / 回执通道。
+func TestBridgeScript_LoginVerifyTokens(t *testing.T) {
+	for _, token := range []string{
+		"plugin:loginVerify.createSession",
+		"plugin:loginVerify.resume",
+		"host:loginVerify.result",
+		"loginVerify:",
+	} {
+		if !strings.Contains(bridgeJS, token) {
+			t.Fatalf("bridge.js 缺内嵌登录验证 token %q", token)
+		}
+	}
+}
+
 // TestBridgeScript_HostEventThemeTokens 静态钉住 host:event 的主题分支：
 // type==="theme" 时走共享的主题刷新（applyAndNotifyTheme），而不是只派发 eventHandlers。
 func TestBridgeScript_HostEventThemeTokens(t *testing.T) {

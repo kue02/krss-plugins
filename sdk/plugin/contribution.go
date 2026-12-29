@@ -253,6 +253,10 @@ const (
 	ResultKindData = "data"
 	// ResultKindModal payload 是 ModalSpec：宿主打开模态框（容器与三态都由宿主负责）。
 	ResultKindModal = "modal"
+	// ResultKindPageModal payload 是 PageModalSpec {title,page,size?,context?}：宿主在顶层用插件模态框
+	// 加载插件 ui 目录下的相对页面（沙箱 iframe），并把 context 经 host:init 注入页面。
+	// 适用于右键菜单等触发器一点就卸载的场景（菜单卸载不影响全局模态框）。
+	ResultKindPageModal = "pageModal"
 	// ResultKindHostEffects payload 是 HostEffectsPayload：插件只**请求**宿主执行一串宿主效果
 	// （如 theme.write），真正写宿主状态的是宿主执行器 —— 插件碰不到宿主的状态。
 	ResultKindHostEffects = "hostEffects"
@@ -261,7 +265,7 @@ const (
 // ResultKinds 宿主认识的结果种类（排序）。
 var ResultKinds = []string{
 	ResultKindData, ResultKindDialog, ResultKindFiles, ResultKindHostEffects, ResultKindHostOps, ResultKindInline,
-	ResultKindModal, ResultKindPreview, ResultKindQR, ResultKindReview, ResultKindToast,
+	ResultKindModal, ResultKindPageModal, ResultKindPreview, ResultKindQR, ResultKindReview, ResultKindToast,
 }
 
 // IsResultKind 该 kind 在不在 ResultKinds 名单里。

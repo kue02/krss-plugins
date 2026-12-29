@@ -239,6 +239,8 @@ func TestResultKinds(t *testing.T) {
 	require.NotEmpty(t, plugin.ResultKinds)
 	require.Contains(t, plugin.ResultKinds, plugin.ResultKindHostEffects)
 	require.Equal(t, "hostEffects", plugin.ResultKindHostEffects)
+	require.Contains(t, plugin.ResultKinds, plugin.ResultKindPageModal)
+	require.Equal(t, "pageModal", plugin.ResultKindPageModal)
 	require.False(t, plugin.IsResultKind("host-effects"))
 	require.False(t, plugin.IsResultKind(""))
 }

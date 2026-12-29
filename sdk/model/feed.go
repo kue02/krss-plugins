@@ -16,7 +16,12 @@ type Feed struct {
 	AutoSummary   *bool
 	// QualityAutoScore 订阅级自动质量打分三态覆盖（issue #12 阶段三）：nil = 跟随全局内容类型范围；true = 强制开；false = 强制关。
 	QualityAutoScore *bool
-	// ReaderMode：正文打开方式，nil = 跟随全局设置；true = 阅读模式，false = 原文
+	// ArticleMode：订阅级正文打开方式（迁移 88）。nil = 跟随全局设置；
+	// "reader" = 阅读模式（抓取提取全文）；"rss" = 显示原文（RSS 原始内容，默认）；
+	// "site" = 原文网站（内嵌加载原站）。
+	ArticleMode *string
+	// ReaderMode：旧字段，保留给旧客户端/旧备份兼容；由 ArticleMode 同步推导：
+	// reader => true，rss/site => false，跟随全局 => nil。
 	ReaderMode *bool
 	// 代理覆盖（迁移 26）：nil = 跟随文件夹链 → 全局；ProxyConfig 空 = 用全局那套代理。
 	ProxyMode   *ProxyMode
@@ -46,6 +51,23 @@ type Feed struct {
 	NoChangeStreak int
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+}
+
+// 正文打开方式（feeds.article_mode，迁移 88）。
+const (
+	ArticleModeReader = "reader"
+	ArticleModeRSS    = "rss"
+	ArticleModeSite   = "site"
+)
+
+// IsValidArticleMode 判断 ArticleMode 是否为支持的取值。
+func IsValidArticleMode(mode string) bool {
+	switch mode {
+	case ArticleModeReader, ArticleModeRSS, ArticleModeSite:
+		return true
+	default:
+		return false
+	}
 }
 
 // 订阅的取数来源（feeds.source_type）。
