@@ -144,42 +144,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/cloudflare-tunnel-0.0.1-darwin_amd64.zip",
-          "sha256": "b8fc1718034940ca105bc3091dbb82534f016bcf422c669a0d2e106c058e10c9",
-          "size": 9755450,
+          "sha256": "65092c4e788759a98f4e8e19cce1359c8f60bba4912379795de8a11a29960d70",
+          "size": 9753264,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "zDt4G8-quM4_O1z5CQc8Ir_5bpTaxRFrMbJpiJHr5sgzQXSyzoVbyjUTI8-eXL-Opl8QsAjd9nUN67F_-NDNCw"
+            "signature": "CbSScUgQX-i1YEBo2uL9N-wflbYQr1LIZFf_6mRlUz2CuADhp-e6ANjjyDl63yUpHwCnZ6bT_zVm4z-X5_cMDg"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/cloudflare-tunnel-0.0.1-darwin_arm64.zip",
-          "sha256": "3a16cab54c8d2d39f5ca0615b68924ae8ad86fe9b027da819a4ef478b8752974",
-          "size": 9061918,
+          "sha256": "fdb544bca8be8e06ba90dfb9a78567d50d0abf0438d45b5a871242d501d9c445",
+          "size": 9061984,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "NUcedU7M9UpIa4AutOJlmsc1BL87LKzLArUeMFNM4JQu8mgWKgcB4VpDOTNXehiMywJGz3gf0q9YzRdp6exqAg"
+            "signature": "yKSwKfGiprowA8mqPlgGGwBCdJQ8tRtRRoEa1-kuhSdJpgVuLVLPXu3Bauh_HRJ7tI5Hldhoe4mBHM53zL8BAA"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/cloudflare-tunnel-0.0.1-linux_amd64.zip",
-          "sha256": "67a1b064c702a2a45a0673c637497b04ff622823c3d38289dd0d618b973ed31d",
-          "size": 9507002,
+          "sha256": "0e784d0a40baea877a7ae04cb209c9481e9a03999f3da973ff6939d455c5799e",
+          "size": 9504247,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "4YCS2Tc0xYLb8kk_V_YUWCJa5NLJoaBLnU1J7JVp0XDh-64V48L-z2oPb44w7JzKsqJ4-ha0lXszkq4EzRxEBQ"
+            "signature": "80KqbYNWnW2qJvU9alwdygOwVVssZyS0bz6KCeF2Dm8pp-OzF8_1V4DUghyRb2dx2mSyQXGI03Mj5gZWuIuCDQ"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/cloudflare-tunnel-0.0.1-linux_arm64.zip",
-          "sha256": "06235f27d704e1466e6469e26ea75d426384ff9bb7228cfd10d34c18ef548721",
-          "size": 8617720,
+          "sha256": "6913a958bfb210c4a4c6dabd6dea3569eb5e26b6967c88e109e209058087aa27",
+          "size": 8618214,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "TyUCi48ohB8qoOyFdByou1sN_tPrGBql0VBgK3gomvh3JGxYnX8AtE1wyzYFq_cuO5iXLHPhrMJTxU7dYfPgCg"
+            "signature": "HRqQ5Xi4uC_AWCZlm1VcpUjbHgiu6U-MCaCpeJLdVSaOPltqM9ziTBP0WVdDn12UTxJ4KXKtutYM6tzk7JCaDA"
           }
         }
       },
@@ -461,42 +461,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/tailscale-0.0.1-darwin_amd64.zip",
-          "sha256": "40f8417268b77ddbb2b86622b8d11b28811c6a2fafc43e57872de4fe0914408b",
-          "size": 8938246,
+          "sha256": "2212c7bedcc25cd7d235142272234e300f196eede67a07d71ac3e52559b3c72e",
+          "size": 8938182,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "FhhWPv5jfwDIZuAC0Au299cXh3RMZBU5QsxpO0iQ5epaNv6Ssx7hId242ib9GpBPcxTCsiSgpXQYIwmtjkDKBA"
+            "signature": "dn33u3HU0s3kEJI4kIZxtIoVeXERM71UJeg-DQJUtPVF-iowplK3FKAKjJkz8eI6OQP44bRiUITxP5DQIsOGAA"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/tailscale-0.0.1-darwin_arm64.zip",
-          "sha256": "e1148be9f4567c0238675eb9e26318c13e01dd94d7c32615ac5110db20daf2f5",
-          "size": 8315304,
+          "sha256": "0b296de9e964cbb0651f1f5c410228a292b42aed04c09ac0b0fca62f49364230",
+          "size": 8313622,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "B10IbMQSGVVqw4pBrre6E7KyDGmCvh7rQkHT1NadLB0VPXjWmJueINnQSw07l9wOZFsNI7ZNG-Hx39XnCQVaBg"
+            "signature": "Kk-BJQZzdvkoC81tNC9Ha_I4yX_CWtZr4g8Nc_gAKKGgPDWZVrn9HVWPtG5zKDD8SeZOtYzhEQqm-RRdEmfdDg"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/tailscale-0.0.1-linux_amd64.zip",
-          "sha256": "c46b15e4859271d88c2ba4f1e760496157d28f9f9b56db3a5990328fdbc0fd8c",
-          "size": 9015017,
+          "sha256": "ba537c2280e01c354176d6934debdbe7d167835a6bea9b38a8c34817d4d783ce",
+          "size": 9014615,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "8GqhvD1YZs7QSukJIhI_yIDaj1VXP2rHxjXdIMA5rNjh1ycH1K23XZ__6VRFVveeEKvzYFJTC6YRjxO3zs8rCw"
+            "signature": "LVHQLaItoWteKUTDKMwMFpbbt5_BdhClyjR2o3u42p7V8KrVVB_BEj0JHo3HkkSwDtrWJ6av1I07wjdO6wTGAw"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/v0.0.1/tailscale-0.0.1-linux_arm64.zip",
-          "sha256": "8257eec8173829f5ea712ea9bacab08682f1718737909960d42a4413c4351f9b",
-          "size": 8197165,
+          "sha256": "40c7088ed6c3f57490cd84bf0864619e55abc80c1496131d5a1ea160c086e53d",
+          "size": 8196880,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "_oV1LGpRDkILDVjuBI0fzfy-FbLjlVVCLoZHjIXDHTeqSTS7T8Yp8-w1CxzWX9_-ZtoE02kMwmTGjKrS0ieTCw"
+            "signature": "UDhLVwc7lEm8pa1dELoMw5KqUwwWHZxVlC6sNdBtrIhnUGyMGGAHIwiivbbSQ7WeW25TAwvEng-OrVKevXHTAg"
           }
         }
       },

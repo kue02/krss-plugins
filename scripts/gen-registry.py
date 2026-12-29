@@ -159,6 +159,37 @@ def collect(base_url: str | None, repo: str) -> dict:
     }
 
 
+def preserve_published_platforms(data: dict) -> None:
+    """同一插件版本沿用已发布登记的包哈希。
+
+    registry.json 里同一版本号的下载 URL 指向不可变的旧 Release；只要版本没变，
+    即便当前仓库重新构建出的 zip 字节不同（例如内置 SDK 源副本更新、工具链补丁变化），
+    商店也必须继续使用旧 Release 资产的 sha256/size/签名，避免安装时报哈希不匹配。
+    版本号 bump 后 URL 变化，才会使用本次构建的新包并重新签名。
+    """
+    if not REGISTRY.exists():
+        return
+    try:
+        prev = json.loads(REGISTRY.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return
+    prev_by_id = {item.get("id"): item for item in prev.get("plugins", [])}
+    for item in data.get("plugins", []):
+        old = prev_by_id.get(item.get("id"))
+        if not old or old.get("version") != item.get("version"):
+            continue
+        old_platforms = old.get("platforms") or {}
+        platforms = item.get("platforms") or {}
+        for key, platform in platforms.items():
+            old_platform = old_platforms.get(key)
+            if (
+                old_platform
+                and old_platform.get("url") == platform.get("url")
+                and old_platform.get("sha256")
+            ):
+                platforms[key] = copy.deepcopy(old_platform)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default=None, help="覆盖平台包下载地址前缀")
@@ -169,6 +200,7 @@ def main() -> int:
     args = parser.parse_args()
 
     data = collect(args.base_url, args.repo)
+    preserve_published_platforms(data)
     if args.sign:
         append_signatures(data)
     text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
