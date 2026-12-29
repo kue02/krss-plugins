@@ -9,11 +9,6 @@ import (
 	"github.com/kue02/krss/sdk/plugin"
 )
 
-func TestIconName_Miniflux(t *testing.T) {
-	require.True(t, plugin.IsIconName("miniflux"), "SDK 图标白名单必须包含内置的 Miniflux 品牌图标")
-	require.False(t, plugin.IsIconName("not-a-brand-icon"))
-}
-
 func TestSyncIconContract_JSONRoundTrip(t *testing.T) {
 	req := plugin.SyncRequest{
 		Op:         plugin.SyncOpPull,

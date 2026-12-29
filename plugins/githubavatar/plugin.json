@@ -13,7 +13,7 @@
   ],
   "description": "显示 GitHub 作者头像与仓库项目头像（扫描 README Logo / 项目图标），可设置哪一个为主头像、另一个作订阅图标右下角小徽标",
   "author": "Krss",
-  "icon": "at-sign",
+  "icon": "icon.svg",
   "network": {
     "hosts": [
       "github.com",

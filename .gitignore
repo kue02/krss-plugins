@@ -14,6 +14,15 @@ plugins/**
 !plugins/**/go.mod
 !plugins/**/go.sum
 !plugins/**/README.md
+# 插件自带图标（manifest.icon 指向包内相对路径，必须随插件入库/打包）
+!plugins/**/*.svg
+!plugins/**/*.png
+!plugins/**/*.jpg
+!plugins/**/*.jpeg
+!plugins/**/*.webp
+!plugins/**/*.gif
+!plugins/**/*.ico
+!plugins/**/*.avif
 
 # 插件自带界面资源（沙箱 iframe 用，必须随包发布）
 !plugins/**/ui/**

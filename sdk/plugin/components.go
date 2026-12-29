@@ -77,44 +77,6 @@ func IsFieldType(kind string) bool {
 	return false
 }
 
-// 图标白名单（K0 · F1 第 5 条）：从 7 个扩到主树实际用到的那批。
-//
-// 名字用 kebab-case 的 lucide 图标名（"refresh-cw" / "triangle-alert"），
-// 外加两个历史别名 external / article —— 老插件清单里写着这两个，不能把它们打断。
-const iconNameList = `
-alert-circle align-justify archive arrow-down arrow-left arrow-right arrow-up arrow-up-circle
-arrow-up-down arrow-up-right at-sign baseline bell bell-off bolt book-open-text bookmark briefcase
-bug camera check check-circle2 chevron-down chevron-left chevron-right chevron-up chevrons-up
-chevrons-up-down circle circle-help circle-user clock code cog compass copy download edit2
-external-link eye file-text filter flame flask-conical folder folder-closed folder-cog
-folder-input gallery-horizontal-end gauge globe globe2 grip-vertical hash heart history image
-image-off image-plus images inbox info keyboard languages layers layout-grid layout-list
-lightbulb link link2 list-checks list-filter list-ordered list-tree loader2 log-out mail
-message-circle message-square messages-square miniflux minus monitor-play more-horizontal music network
-newspaper package palette panel-top pause pen-line pencil pin play plus puzzle radar refresh-cw
-rotate-ccw rss scroll-text search send server settings2 shapes share2 shield shield-alert
-shield-check shield-off shuffle skip-back skip-forward sliders-horizontal smartphone smile
-sparkles square star store tag tags target trash2 triangle-alert type upload upload-cloud video
-volume2 wand2 wrench x zap
-article external youtube rss-icon
-`
-
-// IconNames 插件可用的图标名（排序）。
-var IconNames = strings.Fields(iconNameList)
-
-// IsIconName 该图标名在不在白名单里。
-func IsIconName(name string) bool {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return false
-	}
-	for _, item := range IconNames {
-		if item == name {
-			return true
-		}
-	}
-	return false
-}
 
 // 组件树规模上限：模态框正文不是递归渲染引擎。
 const (

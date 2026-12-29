@@ -285,7 +285,7 @@ type RowActionStates struct {
 	Done    *RowActionState `json:"done,omitempty"`
 }
 
-// RowActionState 行内动作的一个过渡态（未知图标被清空，不丢贡献）。
+// RowActionState 行内动作的一个过渡态。
 type RowActionState struct {
 	Label    Text   `json:"label,omitempty"`
 	Icon     string `json:"icon,omitempty"`
@@ -358,7 +358,7 @@ func AreaContributionID(pluginID, localID string) string { return pluginID + ":"
 //   - 同 area 内 id 重复 ⇒ **替换**（保留最后一条），不堆叠；
 //   - area 不在目录里 / 目录里但不由统一形状渲染 / 没有入口（action·modal·query 恰好一个）/
 //     组件树违规 / 权限词非法 ⇒ 丢弃并留一条 warn（插件作者的错要能在日志里查到）；
-//   - 未知图标不丢贡献，只清掉图标（图标是陪衬，文案才是语义）。
+//   - 图标不做白名单校验：插件图标由作者提供，宿主认不出的图标渲染时回退默认图标。
 //
 // 返回值按 area 稳定排序（area 名升序、order 升序、id 升序），前端不会因 map 迭代顺序跳位。
 func NormalizeAreaContributions(pluginID string, items []AreaContribution, permissions []string) []AreaContribution {
@@ -390,12 +390,6 @@ func NormalizeAreaContributions(pluginID string, items []AreaContribution, permi
 		normalized.Title = fallbackText(item.Title, localID)
 		normalized.Visible = boolPtr(item.Visible == nil || *item.Visible)
 		normalized.Selection = selectionOrNone(item.Selection)
-		if item.Icon != "" && !IsIconName(item.Icon) {
-			slog.Warn("plugin area contribution icon cleared",
-				"module", "plugin", "action", "sanitize", "resource", "area-contribution", "result", "icon-cleared",
-				"pluginId", pluginID, "id", item.ID, "icon", item.Icon)
-			normalized.Icon = ""
-		}
 		normalized.Variant = normalizeEnum(item.Variant, areaVariants)
 		if item.Variant != "" && normalized.Variant == "" {
 			slog.Warn("plugin area contribution variant cleared",
@@ -466,9 +460,6 @@ func validateAreaContribution(item AreaContribution) string {
 		if err := ValidateComponentTree(item.Modal.Footer); err != nil {
 			return "modal footer: " + err.Error()
 		}
-		if item.Modal.Icon != "" && !IsIconName(item.Modal.Icon) {
-			return "unknown modal icon " + item.Modal.Icon
-		}
 	}
 	if item.Query != nil {
 		query := item.Query
@@ -494,9 +485,6 @@ func validateAreaContribution(item AreaContribution) string {
 				return "duplicate row action " + id
 			}
 			seen[id] = true
-			if action.Icon != "" && !IsIconName(action.Icon) {
-				return "unknown row action icon " + action.Icon
-			}
 			switch action.Style {
 			case "", "default", "primary", "danger", "secondary":
 			default:
@@ -584,7 +572,7 @@ func normalizeItemProps(props map[string]any) map[string]any {
 	return out
 }
 
-// normalizeRowActions 拷贝行内动作，并清掉过渡态里的未知图标（图标是陪衬，不丢贡献）。
+// normalizeRowActionState 拷贝过渡态（图标不再做白名单校验，原样保留给宿主渲染层回落）。
 func normalizeRowActions(actions []RowAction) []RowAction {
 	if len(actions) == 0 {
 		return nil
@@ -608,9 +596,6 @@ func normalizeRowActionState(state *RowActionState) *RowActionState {
 		return nil
 	}
 	out := *state
-	if out.Icon != "" && !IsIconName(out.Icon) {
-		out.Icon = ""
-	}
 	return &out
 }
 
@@ -627,9 +612,6 @@ func withStateDefaults(spec *StateSpec, rows int) *StateSpec {
 	}
 	if out.Rows > 10 {
 		out.Rows = 10
-	}
-	if out.Icon != "" && !IsIconName(out.Icon) {
-		out.Icon = ""
 	}
 	out.Shape = normalizeEnum(out.Shape, stateShapes)
 	out.Variant = normalizeEnum(out.Variant, stateVariants)

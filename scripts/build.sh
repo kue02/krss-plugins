@@ -23,9 +23,18 @@ build_one() {
     ( cd "$dir" && CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" \
         go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$stage/$id" . )
     cp "$manifest" "$stage/plugin.json"
+    # 插件图标是插件包内资源：manifest 的 icon 写相对文件路径，打包时一并带上。
+    local icon; icon=$(grep -o '"icon"[[:space:]]*:[[:space:]]*"[^"]*"' "$manifest" | head -1 | sed -E 's/.*"([^"]*)"$/\1/' || true)
+    local zip_entries=("$id" plugin.json)
+    if [ -n "$icon" ] && [ -f "$dir/$icon" ]; then
+      mkdir -p "$stage/$(dirname "$icon")"
+      cp "$dir/$icon" "$stage/$icon"
+      touch -t 200001010000 "$stage/$icon"
+      zip_entries+=("$icon")
+    fi
     # 固定 mtime，让同样的源码产出同样的 zip（registry 里的 sha256 才能稳定）
     touch -t 200001010000 "$stage/$id" "$stage/plugin.json"
-    ( cd "$stage" && TZ=UTC zip -q -X -r "$out/${id}-${version}-${os}_${arch}.zip" "$id" plugin.json )
+    ( cd "$stage" && TZ=UTC zip -q -X -r "$out/${id}-${version}-${os}_${arch}.zip" "${zip_entries[@]}" )
     rm -rf "$stage"
     echo "    sha256 $(shasum -a 256 "$out/${id}-${version}-${os}_${arch}.zip" | awk '{print $1}')  ${id}-${version}-${os}_${arch}.zip"
   done
