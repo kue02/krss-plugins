@@ -18,13 +18,14 @@
  *               plugin:actions.invoke             {id, actionId, params?}
  *               plugin:ui.toast                   {message}
  *               plugin:ui.confirm                 {id, title, body}
+ *               plugin:ui.close                   {}（请求宿主关闭承载本页的模态框）
  *               plugin:navigate                   {viewId|entryId}
  *               plugin:net.get                    {id, url, method?, headers?, body?}
  *               plugin:credentials.get            {id, site}
  *               plugin:credentials.set            {id, site, values}（只限本插件声明过的站点）
  *               plugin:loginVerify.createSession  {id, descriptor}（扫码风控内嵌安全验证）
  *               plugin:loginVerify.resume         {id, token}（验证完成后续扫，token 来自 createSession）
- *   宿主 → 插件  host:init                         {version, pluginId, permissions, locale, theme, entry?, feed?, view?}
+ *   宿主 → 插件  host:init                         {version, pluginId, permissions, locale, theme, entry?, feed?, view?, context?}
  *               host:theme                        {theme}（主题变化时主动推送，theme 与 host:init 的 theme 同形）
  *               host:data.result                  {id, value?, error?}
  *               host:entries.result               {id, entry?, error?}
@@ -491,6 +492,11 @@
         title: title === undefined ? "" : String(title),
         body: body === undefined ? "" : String(body)
       });
+    },
+
+    /** 请求宿主关闭承载本页的模态框（pageModal 的取消/完成按钮用；设置页里无效果） */
+    close: function () {
+      post("plugin:ui.close", {});
     },
 
     /** 只允许「切视图 / 打开条目」两种，其余键丢掉（沙箱不能揣任意 URL 进宿主路由） */
