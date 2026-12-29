@@ -79,6 +79,7 @@ var permissionTable = []permissionEntry{
 	{PermissionFavoritesWrite, PermissionText{Zh: "取消其收藏来源的收藏", En: "Unfavorite items from its favorite source"}},
 	{PermissionMCPTool, PermissionText{Zh: "提供 MCP 工具（声明工具并响应调用）", En: "Provide MCP tools (declare tools and respond to calls)"}},
 	{PermissionSearchProvider, PermissionText{Zh: "提供搜索扩展结果 / 建议", En: "Provide supplementary search results or suggestions"}},
+	{PermissionCommentsProvider, PermissionText{Zh: "提供评论数据（声明评论来源并响应评论 / 回复拉取）", En: "Provide comment data (declare comment sources and respond to comment/reply pulls)"}},
 	{PermissionUICustom, PermissionText{Zh: "自绘界面面板", En: "Custom UI panels"}},
 }
 

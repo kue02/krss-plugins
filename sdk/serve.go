@@ -279,6 +279,8 @@ type metaResponse struct {
 	MCPTools []plugin.MCPToolDescriptor `json:"mcpTools,omitempty"`
 	// SearchProviders 搜索扩展来源清单（search.provider 扩展点）。
 	SearchProviders []plugin.SearchProviderInfo `json:"searchProviders,omitempty"`
+	// CommentProviders 评论来源清单（comments.provider 扩展点）。
+	CommentProviders []plugin.CommentProviderInfo `json:"commentProviders,omitempty"`
 	// I18n 插件自带字典（K0 · F1）；manifest 里有则以 manifest 为准（宿主信任边界在磁盘）。
 	I18n map[string]map[string]string `json:"i18n,omitempty"`
 	// RemoteAccess 插件实现了 RemoteAccessProvider（远程访问状态可查）。
@@ -360,6 +362,9 @@ func (s *server) meta(w http.ResponseWriter, _ *http.Request) {
 	}
 	if sp, ok := s.plugin.(plugin.SearchProvider); ok {
 		out.SearchProviders = sp.SearchProviders()
+	}
+	if cp, ok := s.plugin.(plugin.CommentProvider); ok {
+		out.CommentProviders = cp.CommentProviders()
 	}
 	writeJSON(w, out)
 }
@@ -668,6 +673,9 @@ func (s *server) capabilities() []string {
 	}
 	if _, ok := s.plugin.(plugin.PublicHTTPProvider); ok {
 		caps = append(caps, plugin.CapabilityPublicHTTP)
+	}
+	if _, ok := s.plugin.(plugin.CommentProvider); ok {
+		caps = append(caps, "comments-provider")
 	}
 	return caps
 }

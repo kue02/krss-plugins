@@ -109,6 +109,63 @@ func (p *remotePlugin) Search(ctx context.Context, query string) ([]SearchHit, e
 	return out.Hits, nil
 }
 
+// CommentProviders 实现 CommentProvider：清单来自 /meta.commentProviders。
+func (p *remotePlugin) CommentProviders() []CommentProviderInfo {
+	return p.meta.CommentProviders
+}
+
+// ListComments 经 comments.provider 能力拉取顶层评论。
+func (p *remotePlugin) ListComments(ctx context.Context, req CommentListRequest) (CommentPage, error) {
+	raw, _ := json.Marshal(map[string]any{"op": "list", "list": req})
+	return p.callCommentPage(ctx, raw)
+}
+
+// ListCommentReplies 经 comments.provider 能力拉取楼中楼回复。
+func (p *remotePlugin) ListCommentReplies(ctx context.Context, req CommentRepliesRequest) (CommentPage, error) {
+	raw, _ := json.Marshal(map[string]any{"op": "replies", "replies": req})
+	return p.callCommentPage(ctx, raw)
+}
+
+// callCommentPage 通用评论派发：解析 {page, error}；payload.error 非空返回 *CommentError；
+// 网络 / 协议失败按错误类型归类为 network / unsupported / unknown。
+//
+// 不走 client.capability()：通用能力响应结构把 error 当成字符串，而评论错误是对象，
+// 这里自带响应结构直接 do。
+func (p *remotePlugin) callCommentPage(ctx context.Context, raw json.RawMessage) (CommentPage, error) {
+	var out struct {
+		Page  *CommentPage  `json:"page"`
+		Error *CommentError `json:"error"`
+	}
+	req := CapabilityRequest{Key: PermissionCommentsProvider, Payload: raw}
+	if err := p.client.do(ctx, http.MethodPost, CapabilityPath(PermissionCommentsProvider), req, &out); err != nil {
+		return CommentPage{}, classifyCommentTransportError(err)
+	}
+	if out.Error != nil {
+		return CommentPage{}, out.Error
+	}
+	page := CommentPage{Items: []CommentItem{}}
+	if out.Page != nil {
+		page = *out.Page
+	}
+	normalizeCommentPage(&page)
+	return page, nil
+}
+
+// classifyCommentTransportError 把 RPC 层错误归一成评论错误：
+// 传输 / 网络故障 → network；能力未注册（404）→ unsupported；其余 → unknown。
+func classifyCommentTransportError(err error) error {
+	var sc statusCoder
+	if errors.As(err, &sc) && sc.StatusCode() == http.StatusNotFound {
+		return NewCommentError(CommentErrorUnsupported, err.Error(), false)
+	}
+	switch {
+	case errors.Is(err, ErrTransport):
+		return NewCommentError(CommentErrorNetwork, err.Error(), true)
+	default:
+		return NewCommentError(CommentErrorUnknown, err.Error(), false)
+	}
+}
+
 // 外部插件适配器的 P4-3 / P4-4 / P4-5 扩展点实现：与内置轨同一组可选接口，
 // 方法体走 Unix socket RPC。宿主注册表分不清对面是内置还是外部。
 

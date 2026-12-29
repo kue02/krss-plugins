@@ -44,18 +44,19 @@ const (
 // entry.process / render.decorate 这类内部 key 不在里面 —— 它们由宿主在固定时机调用，
 // 不该被前端当成通用能力随便打。
 var capabilityWords = map[string]bool{
-	PermissionThemeWrite:      true,
-	PermissionSyncSource:      true,
-	PermissionTranslateText:   true,
-	PermissionSummaryGenerate: true,
-	PermissionQualityJudge:    true,
-	PermissionClassifyTag:     true,
-	PermissionASRTranscribe:   true,
-	PermissionNotifySend:      true,
-	PermissionFavoritesSync:   true,
-	PermissionFavoritesWrite:  true,
-	PermissionMCPTool:         true,
-	PermissionSearchProvider:  true,
+	PermissionThemeWrite:       true,
+	PermissionSyncSource:       true,
+	PermissionTranslateText:    true,
+	PermissionSummaryGenerate:  true,
+	PermissionQualityJudge:     true,
+	PermissionClassifyTag:      true,
+	PermissionASRTranscribe:    true,
+	PermissionNotifySend:       true,
+	PermissionFavoritesSync:    true,
+	PermissionFavoritesWrite:   true,
+	PermissionMCPTool:          true,
+	PermissionSearchProvider:   true,
+	PermissionCommentsProvider: true,
 }
 
 // IsCapabilityWord 该词是不是一个「按 key 派发」的能力词。
@@ -188,20 +189,29 @@ type CapabilityHost struct {
 // NewCapabilityHost 收集 p 主动登记的能力。pluginID 是宿主给这个进程注入的插件 id
 // （外部实例以 manifest 为准，由 SDK 从 KRSS_PLUGIN_ID 读）。
 // p 没实现 CapabilityProvider 时返回空表（/capabilities/<key> 一律 404）。
+// 实现 CommentProvider 的插件自动登记 comments.provider 能力 handler（插件作者无需手写
+// RegisterCapabilities；见 comments.go）。
 func NewCapabilityHost(ctx context.Context, p Plugin, pluginID string) (*CapabilityHost, error) {
 	host := &CapabilityHost{pluginID: pluginID}
-	provider, ok := p.(CapabilityProvider)
-	if !ok || provider == nil {
-		return host, nil
-	}
 	registrar := newCapabilityRegistrar(pluginID)
-	if err := provider.RegisterCapabilities(ctx, registrar); err != nil {
-		// 出错时仍把已经登记上的部分交回去：调用方要先判 err（serve.go 就是这么用的），
-		// 契约测试则靠它把「登记失败」和「已登记的 key 有问题」一次报全，而不是只报第一条。
-		host.entries = registrar.entries
-		return host, fmt.Errorf("plugin %s: 注册能力失败: %w", pluginID, err)
+	var regErrs []error
+	if provider, ok := p.(CapabilityProvider); ok && provider != nil {
+		if err := provider.RegisterCapabilities(ctx, registrar); err != nil {
+			// 出错时仍把已经登记上的部分交回去：调用方要先判 err（serve.go 就是这么用的），
+			// 契约测试则靠它把「登记失败」和「已登记的 key 有问题」一次报全，而不是只报第一条。
+			regErrs = append(regErrs, err)
+		}
+	}
+	// CommentProvider 自动登记 comments.provider：顶层 / 楼中楼拉取走同一能力派发。
+	if cp, ok := p.(CommentProvider); ok && cp != nil {
+		if err := registrar.Register(PermissionCommentsProvider, commentCapabilityHandler(cp)); err != nil {
+			regErrs = append(regErrs, err)
+		}
 	}
 	host.entries = registrar.entries
+	if len(regErrs) > 0 {
+		return host, fmt.Errorf("plugin %s: 注册能力失败: %w", pluginID, errors.Join(regErrs...))
+	}
 	return host, nil
 }
 

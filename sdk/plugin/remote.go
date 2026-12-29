@@ -265,6 +265,8 @@ type metaResponse struct {
 	MCPTools []MCPToolDescriptor `json:"mcpTools,omitempty"`
 	// SearchProviders 搜索扩展来源清单（search.provider 扩展点）。
 	SearchProviders []SearchProviderInfo `json:"searchProviders,omitempty"`
+	// CommentProviders 评论来源清单（comments.provider 扩展点）。
+	CommentProviders []CommentProviderInfo `json:"commentProviders,omitempty"`
 	// I18n 插件自报的字典（K0 · F1）；宿主 manifest 里有则以 manifest 为准。
 	I18n map[string]map[string]string `json:"i18n,omitempty"`
 	// RemoteAccess 插件实现了 RemoteAccessProvider（/meta.capabilities 含 "remote-access"）。
