@@ -4,12 +4,9 @@
 
   var I18N = {
     zh: {
-      eyebrow: "只读分享",
-      heading: "分享链接",
-      intro: "把视图、文件夹或订阅组合成匿名只读页面，也可订阅 Atom / JSON。",
+      heading: "只读分享链接",
       refresh: "刷新",
       new_title: "新建分享",
-      new_step: "选目标 · 设有效期 · 生成",
       target_label: "分享目标",
       target_placeholder: "选择视图或文件夹…",
       group_views: "内置视图",
@@ -78,12 +75,9 @@
       }
     },
     en: {
-      eyebrow: "Read-only sharing",
-      heading: "Share links",
-      intro: "Combine views, folders, or feeds into anonymous read-only pages — plus Atom and JSON feeds.",
+      heading: "Read-only share links",
       refresh: "Refresh",
       new_title: "New share",
-      new_step: "Pick target · Set expiry · Create",
       target_label: "Share target",
       target_placeholder: "Choose a view or folder…",
       group_views: "Built-in views",

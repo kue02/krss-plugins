@@ -1,4 +1,4 @@
-// Package sharelinks 实现只读分享链接插件：目标校验、KV 存储、右键快速分享与公开只读输出。
+// Package sharelinks 实现只读分享链接插件：目标校验、KV 存储、右键配置弹框与公开只读输出。
 package sharelinks
 
 import (
@@ -35,9 +35,8 @@ const (
 	targetSmartFolder = "smart_folder"
 	targetFeeds       = "feeds"
 
-	maxFeedIDs           = 100
-	maxPublicEntries     = 50
-	defaultQuickShareTTL = 30 * 24 * time.Hour
+	maxFeedIDs       = 100
+	maxPublicEntries = 50
 )
 
 // Host 是插件对宿主只读数据 API 的最小依赖面（*sdk.Host 天然满足）。

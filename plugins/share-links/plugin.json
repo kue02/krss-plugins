@@ -32,7 +32,7 @@
       "id": "panel",
       "surface": "settings.section",
       "page": "index.html",
-      "label": "只读分享链接",
+      "label": "",
       "icon": "link",
       "selection": "none",
       "height": 640

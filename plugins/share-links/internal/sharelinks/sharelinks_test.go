@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/kue02/krss/sdk"
+	"github.com/kue02/krss/sdk/model"
 	"github.com/kue02/krss/sdk/plugin"
 )
 
@@ -182,86 +183,69 @@ func decodePayload(t *testing.T, res plugin.InvokeResult, out any) {
 	require.NoError(t, json.Unmarshal(res.Payload, out))
 }
 
-func TestQuickShareFolderAndFilter(t *testing.T) {
-	p, host, store := newTestPlugin()
+func TestShareModalFolderAndFilter(t *testing.T) {
+	p, _, store := newTestPlugin()
 
+	// 文件夹右键：返回 pageModal，context 带目标类型 / ID / 名称，不在此创建链接。
 	folderID := int64(7)
 	res := invokeAction(t, p, "shareFolder", plugin.InvokeRequest{
 		Selection: plugin.Selection{FolderID: &folderID},
-		BaseURL:   "https://krss.example",
 	})
-	require.Equal(t, plugin.ResultKindDialog, res.Kind)
-	var dialog dialogPayload
-	decodePayload(t, res, &dialog)
-	require.Equal(t, "已生成只读分享链接", dialog.Title)
-	require.Regexp(t, `^https://krss\.example/share/[A-Za-z0-9_-]{32}$`, dialog.Copy)
-	require.Contains(t, dialog.Body, "技术 · 30 天内有效")
-	require.Contains(t, dialog.Body, dialog.Copy)
-	require.Contains(t, dialog.Body, dialog.Copy+"/json")
-	require.Contains(t, dialog.Body, dialog.Copy+"/feed.xml")
+	require.Equal(t, plugin.ResultKindPageModal, res.Kind)
+	var spec pageModalSpec
+	decodePayload(t, res, &spec)
+	require.Equal(t, "dialog.html", spec.Page)
+	require.Equal(t, "md", spec.Size)
+	require.Equal(t, targetFolder, spec.Context.TargetType)
+	require.Equal(t, int64(7), spec.Context.TargetID)
+	require.Equal(t, "技术", spec.Context.TargetName)
+	require.Contains(t, spec.Title, "技术")
 
-	// 存储里应默认 30 天 + 开放网页版。
-	values, err := store.List(context.Background(), collectionLinks, "")
-	require.NoError(t, err)
-	require.Len(t, values, 1)
-	var stored Link
-	for _, raw := range values {
-		require.NoError(t, json.Unmarshal([]byte(raw), &stored))
-	}
-	require.Equal(t, targetFolder, stored.TargetType)
-	require.Equal(t, "7", stored.TargetID)
-	require.True(t, stored.WebEnabled)
-	require.Equal(t, fixedNow.Add(30*24*time.Hour).Format(time.RFC3339), stored.ExpiresAt)
-	require.Regexp(t, `^[a-z0-9]{24}$`, stored.ID)
-
-	// listLinks 展示目标名与完整地址。
-	var listPayload struct {
-		Links []LinkView `json:"links"`
-	}
-	decodePayload(t, invokeAction(t, p, "listLinks", plugin.InvokeRequest{BaseURL: "https://krss.example"}), &listPayload)
-	require.Len(t, listPayload.Links, 1)
-	require.Equal(t, "技术", listPayload.Links[0].TargetName)
-	require.False(t, listPayload.Links[0].Expired)
-	require.False(t, listPayload.Links[0].TargetMissing)
-	require.Equal(t, dialog.Copy, listPayload.Links[0].WebURL)
-	require.Equal(t, dialog.Copy+"/json", listPayload.Links[0].JSONURL)
-	require.Equal(t, dialog.Copy+"/feed.xml", listPayload.Links[0].AtomURL)
-
-	// 智能文件夹右键分享。
+	// 智能文件夹右键。
 	filterID := int64(12)
 	res = invokeAction(t, p, "shareFilter", plugin.InvokeRequest{
 		Selection: plugin.Selection{FilterID: &filterID},
-		BaseURL:   "https://krss.example",
 	})
-	require.Equal(t, plugin.ResultKindDialog, res.Kind)
-	var filterDialog dialogPayload
-	decodePayload(t, res, &filterDialog)
-	require.Contains(t, filterDialog.Body, "我的智能视图 · 30 天内有效")
-	require.Regexp(t, `^https://krss\.example/share/[A-Za-z0-9_-]{32}$`, filterDialog.Copy)
-	require.NotEqual(t, dialog.Copy, filterDialog.Copy)
+	require.Equal(t, plugin.ResultKindPageModal, res.Kind)
+	decodePayload(t, res, &spec)
+	require.Equal(t, targetSmartFolder, spec.Context.TargetType)
+	require.Equal(t, int64(12), spec.Context.TargetID)
+	require.Equal(t, "我的智能视图", spec.Context.TargetName)
+	require.Contains(t, spec.Title, "我的智能视图")
 
-	// 非 view 的规则不能当智能文件夹分享。
-	ruleID := int64(13)
-	_, err = invokeActionErr(p, "shareFilter", plugin.InvokeRequest{Selection: plugin.Selection{FilterID: &ruleID}})
-	require.ErrorContains(t, err, "智能文件夹不存在")
+	// 只开弹框，不创建链接记录。
+	values, err := store.List(context.Background(), collectionLinks, "")
+	require.NoError(t, err)
+	require.Len(t, values, 0)
 
-	// 缺少选中项。
+	// params 兼容 string / float64 / json.Number。
+	for _, raw := range []any{"7", float64(7), json.Number("7")} {
+		res = invokeAction(t, p, "shareFolder", plugin.InvokeRequest{Params: map[string]any{"folderId": raw}})
+		decodePayload(t, res, &spec)
+		require.Equal(t, "技术", spec.Context.TargetName)
+	}
+	// req.Filter 兜底。
+	res = invokeAction(t, p, "shareFilter", plugin.InvokeRequest{
+		Filter: &model.Filter{ID: 12, Name: "我的智能视图", Kind: "view"},
+	})
+	decodePayload(t, res, &spec)
+	require.Equal(t, int64(12), spec.Context.TargetID)
+
+	// 缺失 / 非法 ID。
 	_, err = invokeActionErr(p, "shareFolder", plugin.InvokeRequest{})
 	require.ErrorContains(t, err, "请先选择文件夹")
+	_, err = invokeActionErr(p, "shareFolder", plugin.InvokeRequest{Params: map[string]any{"folderId": "abc"}})
+	require.ErrorContains(t, err, "无效的目标 ID")
 	_, err = invokeActionErr(p, "shareFilter", plugin.InvokeRequest{})
 	require.ErrorContains(t, err, "请先选择智能文件夹")
 
-	// 撤销后列表为空。
-	var revokePayload map[string]bool
-	decodePayload(t, invokeAction(t, p, "revokeLink", plugin.InvokeRequest{Params: map[string]any{"id": stored.ID}}), &revokePayload)
-	require.True(t, revokePayload["ok"])
-	decodePayload(t, invokeAction(t, p, "listLinks", plugin.InvokeRequest{}), &listPayload)
-	require.Len(t, listPayload.Links, 1)
-	require.Equal(t, "我的智能视图", listPayload.Links[0].TargetName)
-
-	_, err = invokeActionErr(p, "revokeLink", plugin.InvokeRequest{Params: map[string]any{"id": "missing"}})
-	require.ErrorContains(t, err, "不存在")
-	_ = host
+	// 目标不存在：返回明确错误，不落库。
+	_, err = invokeActionErr(p, "shareFolder", plugin.InvokeRequest{Params: map[string]any{"folderId": "999"}})
+	require.ErrorContains(t, err, "文件夹不存在")
+	_, err = invokeActionErr(p, "shareFilter", plugin.InvokeRequest{Params: map[string]any{"filterId": "13"}})
+	require.ErrorContains(t, err, "智能文件夹不存在")
+	values, _ = store.List(context.Background(), collectionLinks, "")
+	require.Len(t, values, 0)
 }
 
 func invokeActionErr(p *Plugin, id string, req plugin.InvokeRequest) (plugin.InvokeResult, error) {
@@ -665,7 +649,7 @@ func TestPublicFeedsAndQueriesAndRecommendUnavailable(t *testing.T) {
 func TestUIAssetsAndManifestConsistency(t *testing.T) {
 	p := New(nil, nil)
 	assets := p.UIAssets()
-	for _, name := range []string{"index.html", "app.js", "style.css"} {
+	for _, name := range []string{"index.html", "app.js", "style.css", "dialog.html", "dialog.js"} {
 		raw, err := io.ReadAll(mustOpen(t, assets, name))
 		require.NoError(t, err)
 		require.NotEmpty(t, raw)
@@ -682,21 +666,58 @@ func TestUIAssetsAndManifestConsistency(t *testing.T) {
 	require.Contains(t, html, `class="sl-btn sl-btn-primary sl-create-btn" type="button"`)
 	require.NotContains(t, html, "http://")
 	require.NotContains(t, html, "https://")
+	// 扁平后的设置页：不再有独立页头标题 / 介绍 / 内层卡片。
+	require.NotContains(t, html, `class="sl-head"`)
+	require.NotContains(t, html, `class="sl-title"`)
+	require.NotContains(t, html, `class="sl-intro"`)
+	require.NotContains(t, html, `class="sl-panel"`)
 	appJS, err := io.ReadAll(mustOpen(t, assets, "app.js"))
 	require.NoError(t, err)
 	require.Contains(t, string(appJS), `els["create-btn"].addEventListener("click", submitCreate)`)
 	require.NotContains(t, string(appJS), "http://")
 	require.NotContains(t, string(appJS), "https://")
 
-	// 贡献声明：settings.section 富页面 + 隐藏动作 + 两个右键挂点。
+	// 右键配置弹框页面：bridge 调 createLink、关闭走 krss.close；按钮全是 type=button、不依赖 form submit。
+	dialogHTML, err := io.ReadAll(mustOpen(t, assets, "dialog.html"))
+	require.NoError(t, err)
+	dialog := string(dialogHTML)
+	require.Contains(t, dialog, `src="./bridge.js"`)
+	require.Contains(t, dialog, `src="./dialog.js"`)
+	require.Contains(t, dialog, `id="close-btn"`)
+	require.Contains(t, dialog, `id="submit-btn"`)
+	require.Contains(t, dialog, `id="done-btn"`)
+	require.Contains(t, dialog, `id="result-links"`)
+	require.Contains(t, dialog, `type="button"`)
+	require.NotContains(t, dialog, "<form")
+	require.NotContains(t, dialog, "http://")
+	require.NotContains(t, dialog, "https://")
+	dialogJS, err := io.ReadAll(mustOpen(t, assets, "dialog.js"))
+	require.NoError(t, err)
+	dialogScript := string(dialogJS)
+	require.Contains(t, dialogScript, "window.krss")
+	require.Contains(t, dialogScript, `actions.invoke`)
+	require.Contains(t, dialogScript, `"createLink"`)
+	require.Contains(t, dialogScript, "krss.close()")
+	require.NotContains(t, dialogScript, "http://")
+	require.NotContains(t, dialogScript, "https://")
+
+	// 贡献声明：settings.section 富页面（空 label 不渲染标题）+ 隐藏动作 + 两个右键挂点。
+	var panel *plugin.Contribution
 	var surfaces = map[string]int{}
 	for _, c := range p.Contributions() {
 		surfaces[string(c.Surface)]++
+		if c.Surface == plugin.SurfaceSettingsSection && c.Page != "" {
+			panel = &c
+		}
 		if c.Action == "shareFolder" || c.Action == "shareFilter" {
 			require.Equal(t, plugin.SelectionNone, c.Selection)
 			require.Equal(t, "分享", c.Label)
 		}
 	}
+	require.NotNil(t, panel)
+	require.Equal(t, "", panel.Label)
+	require.Equal(t, "index.html", panel.Page)
+	require.Equal(t, 640, panel.Height)
 	require.Equal(t, 1, surfaces[string(plugin.SurfaceFolderContextMenu)])
 	require.Equal(t, 1, surfaces[string(plugin.SurfaceFilterContextMenu)])
 }

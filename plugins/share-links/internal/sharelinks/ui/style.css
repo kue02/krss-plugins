@@ -72,35 +72,7 @@ button {
   gap: 14px;
 }
 
-/* ---------- 头部 ---------- */
-
-.sl-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.sl-head-main {
-  min-width: 0;
-}
-
-.sl-title {
-  margin: 3px 0 4px;
-  font-size: 21px;
-  line-height: 1.25;
-  font-weight: 680;
-  letter-spacing: -0.02em;
-  color: var(--sl-fg);
-}
-
-.sl-intro {
-  margin: 0;
-  max-width: 48ch;
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--sl-muted);
-}
+/* ---------- 区块与标题 ---------- */
 
 .sl-icon-btn {
   flex: none;
@@ -139,13 +111,23 @@ button {
 
 /* ---------- 面板与标题 ---------- */
 
-.sl-panel {
-  background: var(--sl-card);
-  color: var(--sl-card-fg);
-  border: 1px solid var(--sl-border);
-  border-radius: var(--sl-card-radius);
-  padding: 14px;
-  box-shadow: var(--sl-shadow);
+.sl-section {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sl-list-section {
+  border-top: 1px solid var(--sl-border);
+  padding-top: 14px;
+}
+
+.sl-list-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
 }
 
 .sl-section-head {
@@ -258,19 +240,14 @@ button {
 }
 
 .sl-subcard {
-  margin-top: 10px;
-  padding: 11px 11px 10px;
-  border: 1px solid var(--sl-border);
-  border-radius: 12px;
-  background: var(--sl-soft);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  transition: border-color 0.15s ease;
+  min-width: 0;
 }
 
-.sl-subcard.is-active {
-  border-color: color-mix(in srgb, var(--sl-accent) 42%, var(--sl-border));
+.sl-subcard.is-active .sl-subtitle {
+  color: var(--sl-accent);
 }
 
 .sl-subhead {
@@ -878,6 +855,143 @@ button {
   color: var(--sl-muted);
 }
 
+/* ---------- 配置弹框 ---------- */
+
+.sl-dialog {
+  gap: 14px;
+}
+
+.sl-dialog-view {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sl-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sl-dialog-title {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sl-dialog-title h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 660;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.sl-segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sl-seg {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--sl-border);
+  border-radius: 10px;
+  background: var(--sl-bg);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.sl-seg:hover {
+  border-color: color-mix(in srgb, var(--sl-fg) 24%, var(--sl-border));
+}
+
+.sl-seg input[type="radio"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sl-seg:has(input:checked) {
+  border-color: var(--sl-accent);
+  background: color-mix(in srgb, var(--sl-accent) 10%, transparent);
+  color: var(--sl-accent);
+  font-weight: 620;
+}
+
+.sl-seg input:focus-visible + span,
+.sl-seg:has(input:focus-visible) {
+  outline: 2px solid var(--sl-focus);
+  outline-offset: 2px;
+}
+
+.sl-result-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sl-result-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sl-result-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sl-result-label {
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--sl-muted);
+}
+
+.sl-result-row .sl-btn {
+  align-self: flex-start;
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.sl-result-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--sl-muted);
+}
+
+.sl-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.sl-dialog-actions .sl-btn {
+  min-height: 42px;
+  padding: 0 16px;
+}
+
 /* ---------- Toast ---------- */
 
 .sl-toast {
@@ -918,14 +1032,6 @@ button {
   .sl-root {
     padding: 12px 12px 24px;
     gap: 12px;
-  }
-
-  .sl-panel {
-    padding: 12px;
-  }
-
-  .sl-title {
-    font-size: 19px;
   }
 
   .sl-link-card {

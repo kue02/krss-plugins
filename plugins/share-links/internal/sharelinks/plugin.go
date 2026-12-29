@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -76,7 +77,7 @@ func (p *Plugin) Contributions() []plugin.Contribution {
 			ID:        "panel",
 			Surface:   plugin.SurfaceSettingsSection,
 			Page:      "index.html",
-			Label:     "只读分享链接",
+			Label:     "",
 			Icon:      "link",
 			Selection: plugin.SelectionNone,
 			Height:    640,
@@ -201,61 +202,139 @@ func (a *action) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugin.I
 		raw, _ := jsonPayload(map[string]any{"ok": true})
 		return plugin.InvokeResult{Kind: plugin.ResultKindData, Payload: raw}, nil
 	case "shareFolder":
-		if req.Selection.FolderID == nil || *req.Selection.FolderID <= 0 {
-			return plugin.InvokeResult{}, errors.New("请先选择文件夹")
-		}
-		return a.p.quickShare(ctx, createInput{
-			TargetType: targetFolder,
-			TargetID:   fmt.Sprintf("%d", *req.Selection.FolderID),
-			WebEnabled: true,
-		}, req.BaseURL)
+		return a.p.openShareModal(ctx, req, targetFolder)
 	case "shareFilter":
-		filterID := ""
-		if req.Selection.FilterID != nil && *req.Selection.FilterID > 0 {
-			filterID = fmt.Sprintf("%d", *req.Selection.FilterID)
-		} else if req.Filter != nil && req.Filter.ID > 0 {
-			filterID = fmt.Sprintf("%d", req.Filter.ID)
-		}
-		if filterID == "" {
-			return plugin.InvokeResult{}, errors.New("请先选择智能文件夹")
-		}
-		return a.p.quickShare(ctx, createInput{
-			TargetType: targetSmartFolder,
-			TargetID:   filterID,
-			WebEnabled: true,
-		}, req.BaseURL)
+		return a.p.openShareModal(ctx, req, targetSmartFolder)
 	default:
 		return plugin.InvokeResult{}, fmt.Errorf("未知动作：%s", a.id)
 	}
 }
 
-type dialogPayload struct {
-	Title string `json:"title"`
-	Body  string `json:"body"`
-	Copy  string `json:"copy"`
+// pageModalContext 是打开配置弹框时经 host:init.context 注入页面的目标信息。
+type pageModalContext struct {
+	TargetType string `json:"targetType"`
+	TargetID   int64  `json:"targetId"`
+	TargetName string `json:"targetName"`
 }
 
-// quickShare 右键一键分享：默认 30 天有效 + 开放网页版，返回带可复制链接的 dialog。
-func (p *Plugin) quickShare(ctx context.Context, in createInput, baseURL string) (plugin.InvokeResult, error) {
-	in.ExpiresAt = p.nowTime().Add(defaultQuickShareTTL).UTC().Format(time.RFC3339)
-	view, err := p.createLink(ctx, in, baseURL)
+// pageModalSpec 对应宿主 PageModalSpec：顶层模态框加载插件 ui 目录下的相对页面。
+type pageModalSpec struct {
+	Title   string           `json:"title"`
+	Page    string           `json:"page"`
+	Size    string           `json:"size"`
+	Context pageModalContext `json:"context"`
+}
+
+// openShareModal 右键「分享」：校验选中目标、经宿主读出目标名，再打开插件内配置弹框（pageModal）。
+// 这里不创建链接；链接由弹框页面调 createLink 动作生成。目标不存在时直接返回错误，不落任何记录。
+func (p *Plugin) openShareModal(ctx context.Context, req plugin.InvokeRequest, targetType string) (plugin.InvokeResult, error) {
+	var (
+		idStr string
+		name  string
+		err   error
+	)
+	switch targetType {
+	case targetFolder:
+		idStr, err = selectionFolderID(req)
+		if err != nil {
+			return plugin.InvokeResult{}, err
+		}
+		name, err = p.resolveFolderName(ctx, idStr)
+		if err != nil {
+			return plugin.InvokeResult{}, err
+		}
+	case targetSmartFolder:
+		idStr, err = selectionFilterID(req)
+		if err != nil {
+			return plugin.InvokeResult{}, err
+		}
+		name, err = p.resolveFilterName(ctx, idStr)
+		if err != nil {
+			return plugin.InvokeResult{}, err
+		}
+	default:
+		return plugin.InvokeResult{}, fmt.Errorf("不支持的分享目标：%s", targetType)
+	}
+
+	targetID, _ := strconv.ParseInt(idStr, 10, 64)
+	title := "分享「" + strings.TrimSpace(name) + "」"
+	if strings.TrimSpace(name) == "" {
+		if targetType == targetFolder {
+			title = "分享文件夹"
+		} else {
+			title = "分享智能文件夹"
+		}
+	}
+	spec := pageModalSpec{
+		Title: title,
+		Page:  "dialog.html",
+		Size:  "md",
+		Context: pageModalContext{
+			TargetType: targetType,
+			TargetID:   targetID,
+			TargetName: name,
+		},
+	}
+	raw, err := jsonPayload(spec)
 	if err != nil {
 		return plugin.InvokeResult{}, err
 	}
-	body := fmt.Sprintf("%s · 30 天内有效\n%s\nJSON：%s\nAtom：%s", view.TargetName, view.WebURL, view.JSONURL, view.AtomURL)
-	raw, err := jsonPayload(dialogPayload{
-		Title: "已生成只读分享链接",
-		Body:  body,
-		Copy:  view.WebURL,
-	})
-	if err != nil {
-		return plugin.InvokeResult{}, err
+	return plugin.InvokeResult{Kind: plugin.ResultKindPageModal, Payload: raw}, nil
+}
+
+// selectionFolderID 取文件夹 ID：优先 Selection.FolderID，兼容 params.folderId（float64 / json.Number / string）。
+func selectionFolderID(req plugin.InvokeRequest) (string, error) {
+	if req.Selection.FolderID != nil && *req.Selection.FolderID > 0 {
+		return strconv.FormatInt(*req.Selection.FolderID, 10), nil
 	}
-	return plugin.InvokeResult{
-		Kind:    plugin.ResultKindDialog,
-		Payload: raw,
-		Message: "已生成只读分享链接",
-	}, nil
+	raw := paramString(req.Params, "folderId")
+	if raw == "" {
+		return "", errors.New("请先选择文件夹")
+	}
+	return normalizePositiveID(raw)
+}
+
+// selectionFilterID 取智能文件夹 ID：优先 Selection.FilterID，其次 req.Filter，最后 params.filterId。
+func selectionFilterID(req plugin.InvokeRequest) (string, error) {
+	if req.Selection.FilterID != nil && *req.Selection.FilterID > 0 {
+		return strconv.FormatInt(*req.Selection.FilterID, 10), nil
+	}
+	if req.Filter != nil && req.Filter.ID > 0 {
+		return strconv.FormatInt(req.Filter.ID, 10), nil
+	}
+	raw := paramString(req.Params, "filterId")
+	if raw == "" {
+		return "", errors.New("请先选择智能文件夹")
+	}
+	return normalizePositiveID(raw)
+}
+
+// resolveFolderName 经宿主读取文件夹名；目标不存在时返回明确错误（不创建链接）。
+func (p *Plugin) resolveFolderName(ctx context.Context, id string) (string, error) {
+	folders, err := p.host.HostFolders(ctx)
+	if err != nil {
+		return "", p.hostFailure(err)
+	}
+	for _, f := range folders {
+		if f.ID == id {
+			return f.Name, nil
+		}
+	}
+	return "", fmt.Errorf("文件夹不存在：%s", id)
+}
+
+// resolveFilterName 经宿主读取智能文件夹名；非 view 规则或已删除时按不存在处理。
+func (p *Plugin) resolveFilterName(ctx context.Context, id string) (string, error) {
+	filters, err := p.host.HostFilters(ctx)
+	if err != nil {
+		return "", p.hostFailure(err)
+	}
+	for _, f := range filters {
+		if f.ID == id && strings.EqualFold(f.Kind, "view") {
+			return f.Name, nil
+		}
+	}
+	return "", fmt.Errorf("智能文件夹不存在：%s", id)
 }
 
 type viewOption struct {
