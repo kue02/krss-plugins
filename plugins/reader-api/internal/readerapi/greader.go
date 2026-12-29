@@ -33,6 +33,8 @@ func normalizeGReaderPath(raw string) string {
 		return "/"
 	}
 	switch {
+	case p == "api/0":
+		return "/reader/api/0"
 	case strings.HasPrefix(p, "reader/api/0/"):
 		return "/" + p
 	case strings.HasPrefix(p, "api/0/"):

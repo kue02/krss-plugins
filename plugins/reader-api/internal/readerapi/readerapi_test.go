@@ -852,3 +852,61 @@ func TestMultipartFormAndQueryMerge(t *testing.T) {
 	require.Len(t, host.stateOps, 1)
 	assert.Equal(t, []string{"201"}, host.stateOps[0].IDs)
 }
+
+func TestRelativePathForwardingFromHost(t *testing.T) {
+	p, _, _, cfg := newTestFixture()
+	token := cfg.actionToken()
+
+	// 宿主按声明前缀剥离后的相对路径：/api/greader.php + /accounts/ClientLogin
+	resp, err := p.ServeAPI(context.Background(), plugin.APIHTTPRequest{
+		Prefix: "/api/greader.php", Method: "POST", Path: "/accounts/ClientLogin", BaseURL: testBaseURL,
+		Headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded"},
+		Body:    []byte(url.Values{"Email": {cfg.Username}, "Passwd": {cfg.Password}}.Encode()),
+	})
+	require.NoError(t, err)
+	require.Equal(t, 200, resp.Status)
+
+	// /reader + /api/0/token（Basic 认证）
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(cfg.Username+":"+cfg.Password))
+	resp, err = p.ServeAPI(context.Background(), plugin.APIHTTPRequest{
+		Prefix: "/reader", Method: "GET", Path: "/api/0/token", BaseURL: testBaseURL,
+		Headers: map[string]string{"Authorization": basic},
+	})
+	require.NoError(t, err)
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, token, string(resp.Body))
+
+	// /reader + /api/0 健康检查；/reader + "/" 健康检查；/api/greader.php + "/" 健康检查
+	for _, tc := range []struct{ prefix, path string }{
+		{"/reader", "/api/0"},
+		{"/reader", "/"},
+		{"/api/greader.php", "/"},
+	} {
+		resp, err = p.ServeAPI(context.Background(), plugin.APIHTTPRequest{
+			Prefix: tc.prefix, Method: "GET", Path: tc.path, BaseURL: testBaseURL,
+		})
+		require.NoError(t, err)
+		require.Equal(t, 200, resp.Status, "prefix=%s path=%s", tc.prefix, tc.path)
+		assert.Equal(t, "OK", string(resp.Body))
+	}
+
+	// /reader + /api/0/stream/contents/feed/101 路径变体
+	resp, err = p.ServeAPI(context.Background(), plugin.APIHTTPRequest{
+		Prefix: "/reader", Method: "GET", Path: "/api/0/stream/contents/feed/101", BaseURL: testBaseURL,
+		Headers: map[string]string{"Authorization": "GoogleLogin auth=" + cfg.authToken()},
+	})
+	require.NoError(t, err)
+	require.Equal(t, 200, resp.Status)
+	body := decodeJSON(t, resp)
+	assert.Equal(t, "feed/101", body["id"])
+
+	// /fever 相对路径
+	resp, err = p.ServeAPI(context.Background(), plugin.APIHTTPRequest{
+		Prefix: "/fever", Method: "POST", Path: "/", BaseURL: testBaseURL,
+		Headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded"},
+		Body:    []byte(url.Values{"api_key": {feverKey(cfg)}}.Encode()),
+	})
+	require.NoError(t, err)
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, float64(1), decodeJSON(t, resp)["auth"])
+}
