@@ -38,7 +38,7 @@ func TestBridgeScript_ExposesWindowKrss(t *testing.T) {
 	if !strings.Contains(bridgeJS, "window.krss") {
 		t.Fatal(`bridge.js 必须挂在 window.krss 上（插件页面按这个入口调用）`)
 	}
-	for _, name := range []string{"onInit", "onEvent", "ready", "theme"} {
+	for _, name := range []string{"onInit", "onEvent", "ready", "theme", "close"} {
 		if !strings.Contains(bridgeJS, name) {
 			t.Fatalf("bridge.js 缺入口 %s（见 sdk/ui/bridge.js 的对外契约）", name)
 		}
@@ -57,6 +57,19 @@ func TestBridgeScript_PostsToParentWithWildcard(t *testing.T) {
 	}
 	if strings.Contains(bridgeJS, "top.postMessage") {
 		t.Fatal("bridge.js 不许往 top 发（宿主可能是被嵌的）")
+	}
+}
+
+// TestBridgeScript_PageModalCloseAndContext 页面模态框：插件可请求宿主关闭，host:init 文档口径带 context。
+func TestBridgeScript_PageModalCloseAndContext(t *testing.T) {
+	for _, token := range []string{
+		"plugin:ui.close",
+		"close: function",
+		"host:init                         {version, pluginId, permissions, locale, theme, entry?, feed?, view?, context?}",
+	} {
+		if !strings.Contains(bridgeJS, token) {
+			t.Fatalf("bridge.js 的页面模态框支持缺 %q", token)
+		}
 	}
 }
 

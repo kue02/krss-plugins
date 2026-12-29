@@ -167,7 +167,7 @@ func TestRun_周期任务间隔达标通过(t *testing.T) {
 // 防止以后加词只加常量、漏了人话说明（多词 / 缺说明 / 空串都失败）。
 func TestPermissionTable_词与说明一一对应(t *testing.T) {
 	words := plugin.PermissionWords()
-	require.Len(t, words, 13, "词表数量与既有契约一致；新增词需同步补中英说明")
+	require.Len(t, words, 15, "词表数量与既有契约一致；新增词需同步补中英说明")
 
 	zh := plugin.PermissionDescriptions("zh")
 	en := plugin.PermissionDescriptions("en")
