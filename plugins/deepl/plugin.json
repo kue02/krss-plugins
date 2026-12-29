@@ -1,7 +1,7 @@
 {
   "id": "deepl",
   "name": "DeepL 翻译",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "transport": "http",
   "entrypoint": "./deepl",
   "capabilities": [
