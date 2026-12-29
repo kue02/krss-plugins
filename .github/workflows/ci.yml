@@ -35,6 +35,9 @@ jobs:
             (cd "$d" && go test ./... && go build ./...)
           done
 
+      - name: Audit plugin network hosts
+        run: python3 scripts/audit_hosts.py --check
+
       - name: Build all platform packages
         run: ./scripts/build.sh
 

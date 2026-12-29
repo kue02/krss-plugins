@@ -1,7 +1,7 @@
 {
   "id": "tailscale",
   "name": "Tailscale",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "transport": "http",
   "entrypoint": "./tailscale",
   "capabilities": [
@@ -46,7 +46,8 @@
             "label": "Auth Key（可选）",
             "secret": true,
             "placeholder": "首次登录用，已有节点状态可留空",
-            "help": "在 Tailscale 管理后台 → Keys 创建；已有本机节点状态时可留空，走浏览器登录链接。"
+            "help": "在 Tailscale 管理后台 → Keys 创建；已有本机节点状态时可留空，走浏览器登录链接。",
+            "site": "tailscale.com"
           },
           {
             "type": "text",
@@ -93,5 +94,8 @@
     "hosts": [
       "tailscale.com"
     ]
-  }
+  },
+  "credentialSites": [
+    "tailscale.com"
+  ]
 }

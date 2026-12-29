@@ -1,7 +1,7 @@
 {
   "id": "cloudflare-tunnel",
   "name": "Cloudflare 隧道",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "transport": "http",
   "entrypoint": "./cloudflare-tunnel",
   "capabilities": [
@@ -16,7 +16,9 @@
   "icon": "network",
   "network": {
     "hosts": [
-      "cloudflare.com"
+      "cloudflare.com",
+      "trycloudflare.com",
+      "argotunnel.com"
     ]
   },
   "settings": {
@@ -53,7 +55,8 @@
             "visibleWhen": {
               "key": "mode",
               "eq": "token"
-            }
+            },
+            "site": "cloudflare.com"
           },
           {
             "type": "url",
@@ -98,5 +101,8 @@
     }
   },
   "sdkVersion": "0.1.6",
-  "minHostVersion": "1.4.9"
+  "minHostVersion": "1.4.9",
+  "credentialSites": [
+    "cloudflare.com"
+  ]
 }

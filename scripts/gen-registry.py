@@ -136,6 +136,8 @@ def collect(base_url: str | None, repo: str) -> dict:
             item["permissions"] = manifest["permissions"]
         if manifest.get("network"):
             item["network"] = manifest["network"]
+        if manifest.get("credentialSiteFrom"):
+            item["credentialSiteFrom"] = manifest["credentialSiteFrom"]
         if manifest.get("credentialSites"):
             item["credentialSites"] = manifest["credentialSites"]
         # 兼容声明：sdkVersion 缺省回落本批默认 SDK 版本；minHostVersion 缺省不写（不限制宿主版本）。

@@ -1,0 +1,10 @@
+{
+  "githubavatar": {
+    "files": {
+      "plugins/githubavatar/internal/githubavatar/readme.go": "徽章域名表仅用于识别/过滤 README 徽章链接，插件进程不请求这些域名；返回给前端的图片 URL 由宿主界面直接加载。"
+    },
+    "hosts": {
+      "www.google.com": "仅拼接首页 favicon 地址返回给前端加载，插件进程不请求。"
+    }
+  }
+}

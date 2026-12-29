@@ -47,7 +47,8 @@ type Meta struct {
 	Replaces []string `json:"replaces,omitempty"`
 	// Network 插件出网策略（manifest 的 network 段）。nil / inherit = 跟随域名规则与全局设置。
 	Network *NetworkConfig `json:"network,omitempty"`
-	// CredentialSites 该插件使用哪些站点的「按站点共享凭证」（如 ["bilibili"]）。
+	// CredentialSites 显式指定凭证站点 key 列表（如 ["bilibili"]、["cloudflare.com"]）；
+	// 声明后只使用这里列出的站点，不再从 network.hosts 自动推导。
 	// 凭证存在 site.<site>.<field>，同站点跨插件共享；空 = 不读任何站点凭证。
 	CredentialSites []string `json:"credentialSites,omitempty"`
 	// Settings 插件声明的 settings.schema（v2 §3.2）。nil = 没走 schema，退回 legacy sections。
