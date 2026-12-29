@@ -46,7 +46,7 @@ func (p *Plugin) Meta() plugin.Meta {
 	return plugin.Meta{
 		ID:          pluginID,
 		Name:        "知乎评论",
-		Description: "在文章详情页显示知乎文章 / 回答 / 想法的评论（需登录）。",
+		Description: "提供知乎文章 / 回答 / 想法的评论数据（需登录），由宿主内置评论区渲染。",
 		Version:     pluginVersion,
 		Builtin:     false,
 		Transport:   plugin.TransportHTTP,

@@ -210,7 +210,11 @@ func errNetwork(message string) *plugin.CommentError {
 }
 
 func errUnavailable(message string) *plugin.CommentError {
-	return plugin.NewCommentError(plugin.CommentErrorUnavailable, message, true)
+	return plugin.NewCommentError(plugin.CommentErrorUnavailable, message, false)
+}
+
+func errUnknown(message string) *plugin.CommentError {
+	return plugin.NewCommentError(plugin.CommentErrorUnknown, message, true)
 }
 
 func errRisk(message string) *plugin.CommentError {
@@ -309,13 +313,13 @@ func (p *Plugin) fetchBody(ctx context.Context, feedID int64, rawURL, cookie str
 	return []byte(resp.Body), resp.Status, nil
 }
 
-// decodeBody 解析 JSON；非 2xx / 坏 JSON 归到 unavailable（可重试）。
+// decodeBody 解析 JSON；非 2xx 归 network（可重试），坏 JSON 归 unknown（可重试）。
 func decodeBody(body []byte, status int, out any, what string) error {
 	if status < 200 || status >= 300 {
-		return errUnavailable(fmt.Sprintf("B 站%s接口返回 HTTP %d", what, status))
+		return errNetwork(fmt.Sprintf("B 站%s接口返回 HTTP %d", what, status))
 	}
 	if err := json.Unmarshal(body, out); err != nil {
-		return errUnavailable(fmt.Sprintf("解析 B 站%s响应失败", what))
+		return errUnknown(fmt.Sprintf("解析 B 站%s响应失败", what))
 	}
 	return nil
 }

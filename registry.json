@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-29T11:30:53Z",
+  "generatedAt": "2026-12-29T12:17:09Z",
   "plugins": [
     {
       "id": "bark",
@@ -499,7 +499,7 @@
     {
       "id": "zhihucomments",
       "name": "知乎评论",
-      "description": "在条目页展示知乎文章 / 回答 / 想法的评论",
+      "description": "提供知乎文章 / 回答 / 想法的评论数据（需登录），由宿主内置评论区渲染",
       "version": "0.0.3",
       "author": "Krss",
       "tier": "official",

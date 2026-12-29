@@ -416,7 +416,7 @@ func TestHTTPNon2xx(t *testing.T) {
 	_, err := p.ListComments(context.Background(), listRequest("https://www.bilibili.com/video/av100866/", "", ""))
 	require.Error(t, err)
 	ce := plugin.AsCommentError(err)
-	require.Equal(t, plugin.CommentErrorUnavailable, ce.Kind)
+	require.Equal(t, plugin.CommentErrorNetwork, ce.Kind)
 	require.True(t, ce.Retryable)
 }
 
@@ -430,7 +430,7 @@ func TestBadCode(t *testing.T) {
 	require.Error(t, err)
 	ce := plugin.AsCommentError(err)
 	require.Equal(t, plugin.CommentErrorUnavailable, ce.Kind)
-	require.True(t, ce.Retryable)
+	require.False(t, ce.Retryable)
 }
 
 func TestBadJSON(t *testing.T) {
@@ -442,7 +442,8 @@ func TestBadJSON(t *testing.T) {
 	_, err := p.ListComments(context.Background(), listRequest("https://www.bilibili.com/video/av100866/", "", ""))
 	require.Error(t, err)
 	ce := plugin.AsCommentError(err)
-	require.Equal(t, plugin.CommentErrorUnavailable, ce.Kind)
+	require.Equal(t, plugin.CommentErrorUnknown, ce.Kind)
+	require.True(t, ce.Retryable)
 }
 
 func TestEmptyComments(t *testing.T) {

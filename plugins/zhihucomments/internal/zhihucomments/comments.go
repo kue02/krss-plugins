@@ -61,12 +61,19 @@ type zhihuResponse struct {
 // authMessage 未登录 / 登录态失效时统一给用户的引导文案（不泄漏 cookie）。
 const authMessage = "需要登录知乎：请到 设置 → 插件 → 知乎评论 扫码登录或粘贴 Cookie"
 
-// authErrorCodes 命中即按登录态失效归类（与旧 app.js handleError 口径对齐）。
+// authErrorCodes 命中即按登录态失效归类（未登录 / Cookie 失效）。
 var authErrorCodes = map[string]bool{
-	"40362": true, "40353": true, "100": true, "401": true,
+	"40353": true, "100": true, "401": true,
 }
 
-var authMessageRe = regexp.MustCompile(`(?i)风控|未登录|登录|失效|401|unauthor`)
+// riskErrorCodes 平台风控 / 安全验证类错误码，归 risk（可重试），不提示去重新登录。
+var riskErrorCodes = map[string]bool{
+	"-352": true, "40362": true,
+}
+
+var authMessageRe = regexp.MustCompile(`(?i)未登录|登录|失效|401|unauthor`)
+
+var riskMessageRe = regexp.MustCompile(`(?i)风控|验证码|安全验证|captcha`)
 
 // parseTarget 把条目原文 URL 解析成知乎评论接口需要的 kind / id；不支持的形态返回 ok=false。
 func parseTarget(rawURL string) (parsedTarget, bool) {
@@ -268,7 +275,7 @@ func classifyResponse(resp plugin.NetResponse) (*zhihuResponse, *plugin.CommentE
 	}
 	var out zhihuResponse
 	if err := json.Unmarshal([]byte(resp.Body), &out); err != nil {
-		return nil, plugin.NewCommentError(plugin.CommentErrorUnknown, "知乎评论响应解析失败", false)
+		return nil, plugin.NewCommentError(plugin.CommentErrorUnknown, "知乎评论响应解析失败", true)
 	}
 	if out.Error != nil {
 		return nil, classifyAPIError(out.Error)
@@ -283,11 +290,18 @@ func classifyAPIError(e *zhihuAPIError) *plugin.CommentError {
 	if authErrorCodes[code] || (msg != "" && authMessageRe.MatchString(msg)) {
 		return plugin.NewCommentError(plugin.CommentErrorAuth, authMessage, false)
 	}
+	if riskErrorCodes[code] || (msg != "" && riskMessageRe.MatchString(msg)) {
+		detail := msg
+		if detail == "" {
+			detail = "触发知乎风控，请稍后重试"
+		}
+		return plugin.NewCommentError(plugin.CommentErrorRisk, detail, true)
+	}
 	detail := msg
 	if detail == "" {
 		detail = "知乎接口暂不可用"
 	}
-	return plugin.NewCommentError(plugin.CommentErrorUnavailable, detail, true)
+	return plugin.NewCommentError(plugin.CommentErrorUnavailable, detail, false)
 }
 
 // totalFrom 取 paging.total / paging.totals / 顶层 total 里第一个非空数值。

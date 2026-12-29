@@ -13,7 +13,7 @@
     "settings",
     "credentials"
   ],
-  "description": "在条目页展示知乎文章 / 回答 / 想法的评论",
+  "description": "提供知乎文章 / 回答 / 想法的评论数据（需登录），由宿主内置评论区渲染",
   "author": "Krss",
   "icon": "icon.svg",
   "network": {

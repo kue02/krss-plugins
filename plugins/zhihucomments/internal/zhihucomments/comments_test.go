@@ -280,11 +280,13 @@ func TestListCommentsAPIErrorClassification(t *testing.T) {
 		body string
 		kind plugin.CommentErrorKind
 	}{
-		{"40362 风控码", `{"error":{"code":40362,"message":"blocked"}}`, plugin.CommentErrorAuth},
+		{"40362 风控码", `{"error":{"code":40362,"message":"blocked"}}`, plugin.CommentErrorRisk},
+		{"-352 风控码", `{"error":{"code":-352,"message":"risk"}}`, plugin.CommentErrorRisk},
 		{"40353 需登录", `{"error":{"code":40353,"message":"login required"}}`, plugin.CommentErrorAuth},
 		{"100", `{"error":{"code":100,"message":"err"}}`, plugin.CommentErrorAuth},
 		{"401", `{"error":{"code":401,"message":"unauthorized"}}`, plugin.CommentErrorAuth},
-		{"消息含风控", `{"error":{"code":500,"message":"触发风控，请稍后再试"}}`, plugin.CommentErrorAuth},
+		{"消息含风控", `{"error":{"code":500,"message":"触发风控，请稍后再试"}}`, plugin.CommentErrorRisk},
+		{"消息含验证码", `{"error":{"code":500,"message":"请完成安全验证"}}`, plugin.CommentErrorRisk},
 		{"消息含未登录", `{"error":{"code":500,"message":"未登录"}}`, plugin.CommentErrorAuth},
 		{"消息含失效", `{"error":{"code":500,"message":"登录态失效"}}`, plugin.CommentErrorAuth},
 		{"其它错误不可用", `{"error":{"code":500,"message":"服务炸了"}}`, plugin.CommentErrorUnavailable},
