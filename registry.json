@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-29T07:30:11Z",
+  "generatedAt": "2026-12-29T11:30:53Z",
   "plugins": [
     {
       "id": "bark",
@@ -46,7 +46,7 @@
     {
       "id": "bilicomments",
       "name": "B 站评论",
-      "description": "在条目页展示 B 站视频评论",
+      "description": "作为 Krss 的 B 站评论来源，向宿主内置评论区提供视频评论数据",
       "version": "0.0.3",
       "author": "Krss",
       "tier": "official",
@@ -76,7 +76,7 @@
       "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/bilicomments/icon.svg",
       "permissions": [
         "network",
-        "ui:custom",
+        "comments.provider",
         "settings",
         "credentials"
       ],
@@ -450,7 +450,7 @@
     {
       "id": "youtubecomments",
       "name": "YouTube 评论",
-      "description": "在条目页展示 YouTube 视频评论",
+      "description": "在视频详情页显示 YouTube 视频评论。",
       "version": "0.0.2",
       "author": "Krss",
       "tier": "official",
@@ -480,7 +480,7 @@
       "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/youtubecomments/icon.svg",
       "permissions": [
         "network",
-        "ui:custom"
+        "comments.provider"
       ],
       "network": {
         "hosts": [
@@ -492,14 +492,14 @@
         ]
       },
       "sdkVersion": "0.1.7",
-      "minHostVersion": "1.4.8",
+      "minHostVersion": "1.4.9-dev.54",
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/youtubecomments",
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/youtubecomments/README.md"
     },
     {
       "id": "zhihucomments",
       "name": "知乎评论",
-      "description": "在条目页展示知乎回答评论",
+      "description": "在条目页展示知乎文章 / 回答 / 想法的评论",
       "version": "0.0.3",
       "author": "Krss",
       "tier": "official",
@@ -529,7 +529,7 @@
       "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/zhihucomments/icon.svg",
       "permissions": [
         "network",
-        "ui:custom",
+        "comments.provider",
         "settings",
         "credentials"
       ],

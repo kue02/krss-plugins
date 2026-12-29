@@ -1,5 +1,5 @@
-// zhihucomments: official external plugin — 知乎评论 (entry.detail.footer rich panel;
-// page rendered in sandbox iframe, network via host krss.net proxy).
+// zhihucomments: official external plugin — 知乎评论数据源（comments.provider）。
+// 宿主内置评论区负责渲染；插件只拉取知乎顶层评论 / 楼中楼回复，出网经宿主 krss.net 代抓。
 package main
 
 import (
@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	if err := sdk.Serve(context.Background(), zhihucomments.New()); err != nil {
+	if err := sdk.Serve(context.Background(), zhihucomments.New(sdk.NewHost())); err != nil {
 		log.Fatalf("zhihucomments: %v", err)
 	}
 }

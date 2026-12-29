@@ -5,28 +5,15 @@
   "transport": "http",
   "entrypoint": "./bilicomments",
   "capabilities": [
-    "contributions",
-    "ui"
+    "comments-provider"
   ],
   "permissions": [
     "network",
-    "ui:custom",
+    "comments.provider",
     "settings",
     "credentials"
   ],
-  "contributions": [
-    {
-      "id": "comments",
-      "surface": "entry.detail.footer",
-      "page": "index.html",
-      "match": "bilibili.com,b23.tv",
-      "label": "评论",
-      "icon": "message-circle",
-      "selection": "none",
-      "action": ""
-    }
-  ],
-  "description": "在条目页展示 B 站视频评论",
+  "description": "作为 Krss 的 B 站评论来源，向宿主内置评论区提供视频评论数据",
   "author": "Krss",
   "icon": "icon.svg",
   "network": {
@@ -50,14 +37,14 @@
           {
             "type": "credential",
             "key": "cookie",
-            "label": "B 站 Cookie（可选，解锁更高画质）",
+            "label": "B 站 Cookie（可选）",
             "site": "bilibili",
             "field": "cookie",
             "secret": true,
             "multiline": true,
             "rows": 2,
             "placeholder": "SESSDATA=...; bili_jct=...",
-            "help": "Cookie 只用来让应用内播放器拿到更高清晰度（匿名最高 720P）。可粘贴浏览器里的 B 站 Cookie（需包含 SESSDATA），只保存在本机设置，仅随请求发往 bilibili.com。"
+            "help": "评论匿名即可拉取；粘贴浏览器里的 B 站 Cookie（需包含 SESSDATA）可登录查看更完整的评论。Cookie 只保存在本机设置，仅随请求发往 bilibili.com。"
           }
         ],
         "actions": [
@@ -75,7 +62,7 @@
             "style": "danger",
             "confirm": {
               "title": "清除 B 站 Cookie？",
-              "body": "将删除凭证库中 B 站的全部已保存账号，收藏登录、评论面板与播放器都会回到未登录状态。",
+              "body": "将删除凭证库中 B 站的全部已保存账号，评论区会回到未登录状态。",
               "danger": true
             },
             "result": "toast",
