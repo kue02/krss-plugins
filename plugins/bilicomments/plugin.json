@@ -1,7 +1,7 @@
 {
   "id": "bilicomments",
   "name": "B 站评论",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "transport": "http",
   "entrypoint": "./bilicomments",
   "capabilities": [
@@ -11,7 +11,8 @@
   "permissions": [
     "network",
     "ui:custom",
-    "settings"
+    "settings",
+    "credentials"
   ],
   "contributions": [
     {
@@ -45,18 +46,18 @@
       {
         "id": "bili",
         "title": "B 站评论",
-        "description": "登录 B 站后，评论面板与播放器共用同一份站点 Cookie。",
         "fields": [
           {
             "type": "credential",
             "key": "cookie",
-            "label": "Cookie",
+            "label": "B 站 Cookie（可选，解锁更高画质）",
             "site": "bilibili",
             "field": "cookie",
             "secret": true,
             "multiline": true,
             "rows": 2,
-            "placeholder": "SESSDATA=...; bili_jct=..."
+            "placeholder": "SESSDATA=...; bili_jct=...",
+            "help": "Cookie 只用来让应用内播放器拿到更高清晰度（匿名最高 720P）。可粘贴浏览器里的 B 站 Cookie（需包含 SESSDATA），只保存在本机设置，仅随请求发往 bilibili.com。"
           }
         ],
         "actions": [
@@ -74,7 +75,7 @@
             "style": "danger",
             "confirm": {
               "title": "清除 B 站 Cookie？",
-              "body": "清除后评论面板与播放器都会回到未登录状态。",
+              "body": "将删除凭证库中 B 站的全部已保存账号，收藏登录、评论面板与播放器都会回到未登录状态。",
               "danger": true
             },
             "result": "toast",
@@ -84,6 +85,6 @@
       }
     ]
   },
-  "sdkVersion": "0.1.3",
+  "sdkVersion": "0.1.7",
   "minHostVersion": "1.4.8"
 }

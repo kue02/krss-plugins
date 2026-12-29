@@ -40,17 +40,18 @@ func (Plugin) Meta() plugin.Meta {
 		ID:          pluginID,
 		Name:        "知乎评论",
 		Description: "在文章详情页显示知乎文章 / 回答的评论（需登录）。",
-		Version:     "0.0.1",
+		Version:     "0.0.2",
 		Builtin:     false,
 		Transport:   plugin.TransportHTTP,
 		// DefaultEnabled 留 nil = 默认启用。
-		Permissions: []string{plugin.PermissionNetwork, plugin.PermissionUICustom, plugin.PermissionSettings},
+		// "credentials"：使用宿主凭证库（读取已保存账号的登录态）；新 SDK 常量尚未发版，先用词表字符串。
+		Permissions: []string{plugin.PermissionNetwork, plugin.PermissionUICustom, plugin.PermissionSettings, "credentials"},
 	}
 }
 
-// Actions 设置页的扫码登录 / 轮询 / 清除 Cookie 三个动作。
+// Actions 设置页的扫码登录 / 轮询 / 清除 Cookie，以及宿主内嵌安全验证代理 / 续扫两个内部动作。
 func (Plugin) Actions() []plugin.Action {
-	return []plugin.Action{loginStartAction{}, loginPollAction{}, cookieClearAction{}}
+	return []plugin.Action{loginStartAction{}, loginPollAction{}, cookieClearAction{}, loginVerifyAction{}, loginResumeAction{}}
 }
 
 // SettingsSections 无。

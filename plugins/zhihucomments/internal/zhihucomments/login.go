@@ -29,7 +29,8 @@ const (
 	zhihuDesktopUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
 
 	// zhihuSessionTTL 是一个二维码会话（cookie jar）在内存里的保留时长。
-	zhihuSessionTTL = 5 * time.Minute
+	// 留足 10 分钟：触发安全验证时用户要在内嵌验证页停留一会儿，验证完还要用同一 jar 续扫。
+	zhihuSessionTTL = 10 * time.Minute
 )
 
 // errZhihuLoginFailed 汇总知乎登录服务层的错误。
@@ -154,8 +155,39 @@ func (s *zhihuLoginService) prefetchZhihuSession(ctx context.Context, client *ht
 // link 是要渲染成二维码的字符串，token 是轮询 key（也是后续 qrcodeKey）。
 func (s *zhihuLoginService) CreateQRCode(ctx context.Context) (link string, key string, imageDataURL string, err error) {
 	client := s.newSessionClient()
+	link, key, imageDataURL, err = s.createQRCodeWithClient(ctx, client)
+	if err != nil {
+		return "", "", "", err
+	}
+	// 会话入库：token -> 带 jar 的 client，供 PollQRCode / ProxyVerify 复用同一会话
+	s.storeSession(key, client)
+	return link, key, imageDataURL, nil
+}
 
-	// 1) 预取会话 cookie / _xsrf（尽力而为）
+// ResumeQRCode 在用户完成知乎安全验证后，复用同一个会话 cookie jar 重新拉起二维码。
+//
+// 与 CreateQRCode 的区别只在客户端：沿用旧会话的 client（验证通过后的 cookie 都在 jar 里），
+// 重新预取 + 拉码，再把新 token 指向同一个 client；旧 token 随即失效。
+func (s *zhihuLoginService) ResumeQRCode(ctx context.Context, key string) (link string, newKey string, imageDataURL string, err error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return "", "", "", fmt.Errorf("%w: empty qrcode key", errZhihuLoginFailed)
+	}
+	session := s.getSession(key)
+	if session == nil {
+		return "", "", "", fmt.Errorf("%w: qrcode session not found or expired", errZhihuLoginFailed)
+	}
+	link, newKey, imageDataURL, err = s.createQRCodeWithClient(ctx, session.client)
+	if err != nil {
+		return "", "", "", err
+	}
+	s.storeSession(newKey, session.client)
+	s.deleteSession(key)
+	return link, newKey, imageDataURL, nil
+}
+
+func (s *zhihuLoginService) createQRCodeWithClient(ctx context.Context, client *http.Client) (link, key, imageDataURL string, err error) {
+	// 1) 预取会话 cookie / _xsrf（尽力而为；续扫时也能刷新验证后的 cookie）
 	s.prefetchZhihuSession(ctx, client)
 
 	// 2) 拉起二维码
@@ -172,15 +204,10 @@ func (s *zhihuLoginService) CreateQRCode(ctx context.Context) (link string, key 
 	if link == "" || key == "" {
 		return "", "", "", fmt.Errorf("%w: missing link/token (body=%s)", errZhihuLoginFailed, truncateBody(data, 200))
 	}
-
 	png, err := qrcode.Encode(link, qrcode.Medium, 256)
 	if err != nil {
 		return "", "", "", fmt.Errorf("%w: qr encode: %v", errZhihuLoginFailed, err)
 	}
-
-	// 3) 会话入库：token -> 带 jar 的 client，供 PollQRCode 复用同一会话
-	s.storeSession(key, client)
-
 	return link, key, "data:image/png;base64," + base64.StdEncoding.EncodeToString(png), nil
 }
 
