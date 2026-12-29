@@ -6,15 +6,20 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DIST="$ROOT/dist"
 PLATFORMS=("linux/amd64" "linux/arm64" "darwin/amd64" "darwin/arm64")
 
-json_version() { # $1 = plugin.json
-  grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' "$1" | head -1 | sed -E 's/.*"([^"]*)"$/\1/'
+json_version() { # $1 = plugin.json（顶层字段）
+  manifest_field "$1" version
+}
+
+manifest_field() { # $1 = plugin.json，$2 = 顶层字段名；用 python 解析，避免被清单内嵌套项的同名键抢先
+  python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m.get(sys.argv[2]) or "")' "$1" "$2"
 }
 
 build_one() {
   local dir="$1"; local id; id=$(basename "$dir")
   local manifest="$dir/plugin.json"
-  [ -f "$manifest" ] || { echo "skip $id: no plugin.json"; return; }
+  [ -f "$manifest" ] || { echo "error: $id 缺少 plugin.json" >&2; exit 1; }
   local version; version=$(json_version "$manifest")
+  echo "== build $id $version"
   local out="$DIST/$id/$version"; mkdir -p "$out"
   for p in "${PLATFORMS[@]}"; do
     local os="${p%/*}" arch="${p#*/}"
@@ -24,7 +29,7 @@ build_one() {
         go build -trimpath -buildvcs=false -ldflags "-s -w" -o "$stage/$id" . )
     cp "$manifest" "$stage/plugin.json"
     # 插件图标是插件包内资源：manifest 的 icon 写相对文件路径，打包时一并带上。
-    local icon; icon=$(grep -o '"icon"[[:space:]]*:[[:space:]]*"[^"]*"' "$manifest" | head -1 | sed -E 's/.*"([^"]*)"$/\1/' || true)
+    local icon; icon=$(manifest_field "$manifest" icon)
     local zip_entries=("$id" plugin.json)
     if [ -n "$icon" ] && [ -f "$dir/$icon" ]; then
       mkdir -p "$stage/$(dirname "$icon")"

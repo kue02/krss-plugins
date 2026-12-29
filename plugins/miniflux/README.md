@@ -4,7 +4,7 @@ Miniflux 官方同步源插件：把自托管 Miniflux 实例的订阅与条目�
 
 ## 安装
 
-1. 在 Krss 插件市场 / 本地导入本插件包（`miniflux-0.0.1-<os>_<arch>.zip`）。
+1. 在 Krss 插件市场 / 本地导入本插件包（`miniflux-0.0.2-<os>_<arch>.zip`）。
 2. 进入插件设置，填写：
    - **服务器地址**：Miniflux 实例根地址，如 `https://reader.example.org`（不带尾斜杠），需含 `http://` 或 `https://` scheme。
    - **API Token**：在 Miniflux 里生成的 API Key（见下节）。

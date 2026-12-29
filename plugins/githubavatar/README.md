@@ -23,7 +23,7 @@
 
 ## 权限
 
-- `feed-icon`（声明能力；SDK ≥ 0.1.8 起额外走 `FeedIconWithBadgeProvider` 返回小徽标）
+- `feed-icon`（声明能力；SDK ≥ 0.1.7 起额外走 `FeedIconWithBadgeProvider` 返回小徽标）
 - `settings`
 - `network`：经宿主代抓访问 `api.github.com`（需在插件页完成网络权限与域名授权；新装插件首次使用需要放行 `api.github.com`）
 

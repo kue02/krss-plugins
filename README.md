@@ -25,20 +25,24 @@ scripts/build.sh       跨平台编译 + 打包 dist/<id>/<version>/<os>_<arch>.
 ## registry.json 由脚本自动生成
 
 `registry.json` **不要手写**。它由 `scripts/gen-registry.py` 扫描 `plugins/*/plugin.json`
-和 `dist/` 里的构建产物生成；打 tag 发版时 GitHub Actions 会自动重建并提交到 `main`。
+和 `dist/` 里的构建产物生成；打 per-plugin 标签发版时 GitHub Actions 会自动重建并提交到 `main`。
 所以新增插件只有两步：
 
 1. 新建 `plugins/<id>/`（`plugin.json` + `main.go` + `go.mod`）；
-2. 打 tag 发版（`v<版本>`），CI 构建各平台包、上传 Release、重建 `registry.json`。
+2. 打 per-plugin 标签 `<plugin-id>/v<版本>`（如 `bark/v0.0.2`），CI 只构建该插件四平台包、
+   上传对应 Release、重建 `registry.json`。
 
 Krss 插件页读的就是这份 `registry.json`，仓库里有哪些插件，商店就显示哪些，不需要手动登记。
 标签发版时发布工作流会用 GitHub Actions Secret `KRSS_PLUGIN_SIGNING_PRIVATE_KEY` 给每个平台包写
 Ed25519 签名（keyId `official-2026-12`），并回写 `registry.json` 到 `main`。
+平台包下载地址按插件分目录：`https://github.com/<owner>/<repo>/releases/download/<plugin-id>/v<version>/<artifact>.zip`。
+
 本机也可以随时校验/生成：
 
 ```bash
-python3 scripts/gen-registry.py          # 生成
-python3 scripts/gen-registry.py --check  # 校验是否最新（CI 用）
+python3 scripts/gen-registry.py            # 生成
+./scripts/check-registry.sh                # 校验是否最新（CI 用，元数据/平台地址口径）
+./scripts/check-registry.sh --check-hashes # 额外比对每个平台包的 sha256/size
 ```
 
 生成后的结构：
@@ -68,12 +72,12 @@ python3 scripts/gen-registry.py --check  # 校验是否最新（CI 用）
 SDK 随 Krss 仓 `sdk/` 以子目录 module 发布（tag 形如 `sdk/vX.Y.Z`）。SDK 已发版后直接：
 
 ```bash
-go get github.com/kue02/krss/sdk@v0.1.3
+go get github.com/kue02/krss/sdk@v0.1.7
 ```
 
-当前多数插件基于 SDK `v0.1.3` 构建（Linux `RLIMIT_NPROC` 上调至 4096，避免 Go 插件建线程 `newosproc` 失败）；Miniflux 适配插件基于 SDK `v0.1.6`（新增轻量订阅元数据同步 `op=feeds`）。
-
-有插件依赖尚未打 tag 的 SDK 能力（`cloudflare-tunnel` / `tailscale` 的 `remote.access`，以及 `bilicomments` / `zhihucomments` / `deepl` 的凭证与翻译能力）：仓库根 `sdk/` 是同批 Krss `sdk/` 的源副本（当前 `0.1.9`），这些插件的 `go.mod` 通过相对 `replace github.com/kue02/krss/sdk => ../../sdk` 引用，CI 克隆本仓即可构建、无需本机 Krss 检出，也不依赖新的 SDK tag；待 SDK 对应版本发布后再切回正式模块版本并移除 `replace` 与副本。
+当前各插件清单统一声明 SDK `0.1.7`；仓库根 `sdk/` 是同批 Krss `sdk/` 的源副本，各插件 `go.mod`
+通过相对 `replace github.com/kue02/krss/sdk => ../../sdk` 引用，CI 克隆本仓即可构建、无需本机 Krss
+检出，也不依赖尚未发布的 SDK tag；待 SDK 对应版本发布后再切回正式模块版本并移除 `replace` 与副本。
 
 SDK 尚未发对应 tag 时，用 workspace 指向本机 Krss 的 `sdk/` 目录（见 `go.work.example`）：
 

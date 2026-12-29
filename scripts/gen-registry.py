@@ -35,7 +35,23 @@ DEFAULT_SIGNING_KEY_ID = "official-2026-12"
 
 # 本批插件构建所用的 SDK 版本。plugin.json 没写 sdkVersion 时回落这个默认值；
 # minHostVersion 不设默认：插件不声明就表示不限制宿主版本（缺省 = 旧口径放行）。
-DEFAULT_SDK_VERSION = "0.1.3"
+DEFAULT_SDK_VERSION = "0.1.7"
+
+# per-plugin 发版标签形如 <plugin-id>/v<version>，Release 资产下载地址同样按插件分目录。
+# 标签里的斜杠在下载 URL 中按字面路径分段保留（不做 %2F 编码），GitHub 按完整标签名解析。
+def release_download_url(repo: str, plugin_id: str, version: str, artifact: str) -> str:
+    return f"https://github.com/{repo}/releases/download/{plugin_id}/v{version}/{artifact}"
+
+
+def icon_url_for(repo: str, plugin_id: str, icon: str) -> str:
+    """清单图标对应的可访问 URL。
+
+    icon 为外部 https URL 时原样返回；为包内相对路径时指向 main 分支上的仓库原始文件，
+    供宿主发现页在未安装时拉取/缓存图标。
+    """
+    if icon.startswith("http://") or icon.startswith("https://"):
+        return icon
+    return f"https://raw.githubusercontent.com/{repo}/main/plugins/{plugin_id}/{icon}"
 
 
 def sha256_of(path: Path) -> str:
@@ -114,7 +130,7 @@ def collect(base_url: str | None, repo: str) -> dict:
                 if base_url:
                     url = f"{base_url.rstrip('/')}/{zip_path.name}"
                 else:
-                    url = f"https://github.com/{repo}/releases/download/v{version}/{zip_path.name}"
+                    url = release_download_url(repo, pid, version, zip_path.name)
                 platforms[key] = {
                     "url": url,
                     "sha256": sha256_of(zip_path),
@@ -131,6 +147,7 @@ def collect(base_url: str | None, repo: str) -> dict:
         }
         if manifest.get("icon"):
             item["icon"] = manifest["icon"]
+            item["iconUrl"] = icon_url_for(repo, pid, manifest["icon"])
         # 安装确认弹窗用：插件声明的能力与代抓主机（最终仍以包内 manifest 为准）。
         if manifest.get("permissions"):
             item["permissions"] = manifest["permissions"]
@@ -197,10 +214,12 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="只校验 registry.json 与源码/构建产物的元数据与平台地址一致（默认忽略二进制 sha/size 与签名，跨 Go 工具链友好）")
     parser.add_argument("--check-hashes", action="store_true", help="与 --check 同用，额外比对每个平台包的 sha256/size（要求用与发布相同的 Go 工具链重新构建）")
     parser.add_argument("--sign", action="store_true", help="用环境变量 KRSS_PLUGIN_SIGNING_PRIVATE_KEY 为每个平台包写 Ed25519 签名（发布流水线专用）")
+    parser.add_argument("--no-preserve", action="store_true", help="不要沿用旧登记的包哈希/签名（本地全量重建 dist 后使用；默认同一版本沿用已发布 Release 资产）")
     args = parser.parse_args()
 
     data = collect(args.base_url, args.repo)
-    preserve_published_platforms(data)
+    if not args.no_preserve:
+        preserve_published_platforms(data)
     if args.sign:
         append_signatures(data)
     text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"

@@ -2,7 +2,9 @@ name: Release Plugins
 
 on:
   push:
-    tags: ["v*"]
+    # per-plugin 发版标签：<plugin-id>/v<semver>（如 bark/v0.0.2）
+    tags:
+      - "*/*"
   workflow_dispatch:
 
 permissions:
@@ -18,9 +20,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
       - uses: actions/setup-go@v5
         with:
           go-version: "1.25"
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          read PLUGIN_ID PLUGIN_VERSION < <(./scripts/parse-release-tag.sh "${{ github.ref_name }}")
+          echo "plugin=$PLUGIN_ID" >> "$GITHUB_OUTPUT"
+          echo "version=$PLUGIN_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Validate manifest matches tag
+        run: |
+          set -euo pipefail
+          PID="${{ steps.tag.outputs.plugin }}"
+          PVER="${{ steps.tag.outputs.version }}"
+          manifest="plugins/$PID/plugin.json"
+          test -f "$manifest" || { echo "插件目录 plugins/$PID 不存在" >&2; exit 1; }
+          jid=$(python3 -c "import json;print(json.load(open('$manifest'))['id'])")
+          jver=$(python3 -c "import json;print(json.load(open('$manifest'))['version'])")
+          test "$jid" == "$PID" || { echo "标签插件 $PID 与清单 id $jid 不一致" >&2; exit 1; }
+          test "$jver" == "$PVER" || { echo "标签版本 $PVER 与清单版本 $jver 不一致" >&2; exit 1; }
+
       - name: Validate signing secret
         env:
           KRSS_PLUGIN_SIGNING_PRIVATE_KEY: ${{ secrets.KRSS_PLUGIN_SIGNING_PRIVATE_KEY }}
@@ -29,20 +52,22 @@ jobs:
             echo "missing KRSS_PLUGIN_SIGNING_PRIVATE_KEY secret" >&2
             exit 1
           fi
-      - name: Test plugins
+
+      - name: Test & build plugin
         run: |
           set -euo pipefail
-          for d in plugins/*/; do
-            echo "== $d"
-            (cd "$d" && go test ./... && go build ./...)
-          done
+          PID="${{ steps.tag.outputs.plugin }}"
+          (cd "plugins/$PID" && go test ./... && go build ./...)
+
       - name: Build packages
-        run: ./scripts/build.sh
+        run: ./scripts/build.sh "${{ steps.tag.outputs.plugin }}"
+
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/**/*.zip
+          files: dist/${{ steps.tag.outputs.plugin }}/**/*.zip
           generate_release_notes: true
+
       # 必须先切到最新 main 再生成清单：tag 检出是游离 HEAD，而 registry.json 的
       # 基线要取 main（否则生成结果会被随后的 checkout 覆盖回旧版，platforms 全空）。
       # dist/ 被 gitignore 忽略，切分支后构建产物仍在。
@@ -52,11 +77,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
           git checkout -B registry-update origin/main
-      # 商店清单由仓库内容自动生成：新增插件放进 plugins/<id>/，打 tag 发版即自动上架。
+
+      # 商店清单由仓库内容自动生成：新增插件放进 plugins/<id>/，打 per-plugin 标签即自动上架。
       - name: Generate registry.json (signed)
         env:
           KRSS_PLUGIN_SIGNING_PRIVATE_KEY: ${{ secrets.KRSS_PLUGIN_SIGNING_PRIVATE_KEY }}
         run: python3 scripts/gen-registry.py --sign
+
       - name: Commit registry.json to main
         run: |
           git add registry.json
