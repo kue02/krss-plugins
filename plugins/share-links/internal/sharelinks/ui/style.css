@@ -1,7 +1,8 @@
 /* share-links 面板样式：暖纸底 + 克制墨线，尽量贴合 Krss / ToneNote 的编辑感，颜色全走宿主主题变量。 */
 :root {
   color-scheme: light dark;
-  --sl-bg: var(--background, #f5f5f2);
+  /* 设置页嵌在插件卡里：底色跟随卡片表面色，iframe 才能与插件卡融合 */
+  --sl-bg: var(--card, var(--surface, #fffdf9));
   --sl-fg: var(--foreground, #201b15);
   --sl-card: var(--card, var(--surface, #fffdf9));
   --sl-card-fg: var(--card-foreground, var(--sl-fg));
@@ -62,7 +63,8 @@ button {
   height: 100%;
   max-width: 880px;
   margin: 0 auto;
-  padding: 16px 16px 30px;
+  /* 设置页：左右由宿主插件卡提供内边距，这里不再叠加一层，保持与插件卡内容对齐 */
+  padding: 0 0 10px;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -239,14 +241,14 @@ button {
   outline-offset: 2px;
 }
 
-.sl-subcard {
+.sl-feeds-picker {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
 }
 
-.sl-subcard.is-active .sl-subtitle {
+.sl-feeds-picker.is-active .sl-subtitle {
   color: var(--sl-accent);
 }
 
@@ -277,7 +279,7 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-.sl-subcard.is-active .sl-count-pill {
+.sl-feeds-picker.is-active .sl-count-pill {
   background: color-mix(in srgb, var(--sl-accent) 16%, transparent);
   color: var(--sl-accent);
 }
@@ -859,6 +861,14 @@ button {
 
 .sl-dialog {
   gap: 14px;
+  padding: 14px 16px 16px;
+}
+
+.sl-dialog-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .sl-dialog-view {
@@ -947,29 +957,22 @@ button {
 }
 
 .sl-result-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 8px;
   min-width: 0;
 }
 
-.sl-result-row-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.sl-result-label {
-  font-size: 12px;
-  font-weight: 620;
-  color: var(--sl-muted);
+.sl-result-row .sl-url-input {
+  min-width: 0;
 }
 
 .sl-result-row .sl-btn {
-  align-self: flex-start;
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 12px;
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .sl-result-hint {

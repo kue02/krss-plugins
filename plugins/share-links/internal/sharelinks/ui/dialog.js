@@ -98,8 +98,8 @@
 
   function cacheEls() {
     [
-      "config-view", "result-view", "dialog-target-name", "dialog-target-badge",
-      "close-btn", "expiry-group", "web-enabled", "dialog-error", "retry-btn",
+      "config-view", "result-view", "dialog-target-badge",
+      "expiry-group", "web-enabled", "dialog-error", "retry-btn",
       "cancel-btn", "submit-btn", "submit-label", "result-links", "again-btn",
       "done-btn", "toast"
     ].forEach(function (id) {
@@ -115,10 +115,6 @@
         node.textContent = t(key);
       }
     });
-    if (els["close-btn"]) {
-      els["close-btn"].setAttribute("aria-label", t("close"));
-      els["close-btn"].setAttribute("title", t("close"));
-    }
   }
 
   function errorMessage(err) {
@@ -230,9 +226,6 @@
     var rows = resultRows(state.link);
     els["result-links"].innerHTML = rows.map(function (row, index) {
       return '<li class="sl-result-row" data-kind="' + esc(row.kind) + '">' +
-        '<div class="sl-result-row-head">' +
-          '<span class="sl-result-label">' + esc(row.label) + "</span>" +
-        "</div>" +
         '<input class="sl-url-input" data-url="' + esc(row.url) + '" type="text" readonly value="' +
           esc(row.url) + '" aria-label="' + esc(row.label) + '" />' +
         '<button type="button" class="sl-btn sl-btn-soft" data-copy="' + index + '">' +
@@ -298,7 +291,6 @@
   }
 
   function bindEvents() {
-    if (els["close-btn"]) els["close-btn"].addEventListener("click", closeDialog);
     if (els["cancel-btn"]) els["cancel-btn"].addEventListener("click", closeDialog);
     if (els["done-btn"]) els["done-btn"].addEventListener("click", closeDialog);
     if (els["again-btn"]) els["again-btn"].addEventListener("click", showConfig);
@@ -334,11 +326,6 @@
 
   function applyContext(context) {
     state.context = context && typeof context === "object" && !Array.isArray(context) ? context : null;
-    if (els["dialog-target-name"]) {
-      els["dialog-target-name"].textContent = state.context && state.context.targetName
-        ? String(state.context.targetName)
-        : "—";
-    }
     if (els["dialog-target-badge"]) {
       var type = state.context && state.context.targetType;
       els["dialog-target-badge"].textContent = type === "smart_folder" ? t("type_smart_folder") : t("type_folder");
