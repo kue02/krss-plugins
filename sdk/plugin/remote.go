@@ -638,20 +638,31 @@ func urlString(u *url.URL) string {
 
 // FeedIcon 实现 FeedIconProvider：把「这条订阅该用什么图标」的判定转给插件进程。
 func (p *remotePlugin) FeedIcon(ctx context.Context, feed model.Feed) (string, error) {
-	if !p.hasCapability("feed-icon") {
-		return "", nil
-	}
-	var out struct {
-		Icon  string `json:"icon"`
-		Error string `json:"error"`
-	}
-	if err := p.client.do(ctx, http.MethodPost, RouteFeedIcon, map[string]any{"feed": feed}, &out); err != nil {
+	res, err := p.FeedIconWithBadge(ctx, feed)
+	if err != nil {
 		return "", err
 	}
-	if out.Error != "" {
-		return "", errors.New(out.Error)
+	return res.Icon, nil
+}
+
+// FeedIconWithBadge 实现 FeedIconWithBadgeProvider：一次 RPC 同时取回主图标与可选小徽标。
+// 旧版插件不认识 badgeIcon 字段也不影响：响应里缺省即为空串。
+func (p *remotePlugin) FeedIconWithBadge(ctx context.Context, feed model.Feed) (FeedIconResult, error) {
+	if !p.hasCapability("feed-icon") {
+		return FeedIconResult{}, nil
 	}
-	return out.Icon, nil
+	var out struct {
+		Icon      string `json:"icon"`
+		BadgeIcon string `json:"badgeIcon"`
+		Error     string `json:"error"`
+	}
+	if err := p.client.do(ctx, http.MethodPost, RouteFeedIcon, map[string]any{"feed": feed}, &out); err != nil {
+		return FeedIconResult{}, err
+	}
+	if out.Error != "" {
+		return FeedIconResult{}, errors.New(out.Error)
+	}
+	return FeedIconResult{Icon: out.Icon, BadgeIcon: out.BadgeIcon}, nil
 }
 
 // MatchReadability 实现 ReadabilityExtractor：命中判定走插件进程（未声明能力直接 false，不发 RPC）。

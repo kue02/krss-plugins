@@ -1,4 +1,4 @@
-// githubavatar: official external plugin — 让 GitHub 订阅源显示账号头像（FeedIconProvider）。
+// githubavatar: official external plugin — 让 GitHub 订阅源显示作者头像 / 项目头像（FeedIconWithBadgeProvider）。
 package main
 
 import (
@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	if err := sdk.Serve(context.Background(), githubavatar.Plugin{}); err != nil {
+	if err := sdk.Serve(context.Background(), githubavatar.New(sdk.NewHost())); err != nil {
 		log.Fatalf("githubavatar: %v", err)
 	}
 }

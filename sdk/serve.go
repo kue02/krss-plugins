@@ -664,6 +664,15 @@ func (s *server) feedIcon(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	if rich, ok := s.plugin.(plugin.FeedIconWithBadgeProvider); ok {
+		res, err := rich.FeedIconWithBadge(r.Context(), body.Feed)
+		if err != nil {
+			writeJSON(w, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, map[string]string{"icon": res.Icon, "badgeIcon": res.BadgeIcon})
+		return
+	}
 	icon, err := provider.FeedIcon(r.Context(), body.Feed)
 	if err != nil {
 		writeJSON(w, map[string]string{"error": err.Error()})

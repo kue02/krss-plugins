@@ -96,7 +96,7 @@ rotate-ccw rss scroll-text search send server settings2 shapes share2 shield shi
 shield-check shield-off shuffle skip-back skip-forward sliders-horizontal smartphone smile
 sparkles square star store tag tags target trash2 triangle-alert type upload upload-cloud video
 volume2 wand2 wrench x zap
-article external
+article external youtube rss-icon
 `
 
 // IconNames 插件可用的图标名（排序）。
