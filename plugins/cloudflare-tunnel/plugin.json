@@ -1,21 +1,24 @@
 {
   "id": "cloudflare-tunnel",
   "name": "Cloudflare 隧道",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "transport": "http",
   "entrypoint": "./cloudflare-tunnel",
   "capabilities": [
     "settings"
   ],
   "permissions": [
-    "remote.access"
+    "remote.access",
+    "credentials"
   ],
   "description": "通过 Cloudflare Tunnel 把本机 Krss 开放到外网（临时隧道或自有域名）。",
   "author": "Krss",
   "icon": "network",
   "network": {
     "hosts": [
-      "*"
+      "cloudflare.com",
+      "trycloudflare.com",
+      "argotunnel.com"
     ]
   },
   "settings": {
@@ -52,7 +55,8 @@
             "visibleWhen": {
               "key": "mode",
               "eq": "token"
-            }
+            },
+            "site": "cloudflare.com"
           },
           {
             "type": "url",
@@ -97,5 +101,8 @@
     }
   },
   "sdkVersion": "0.1.6",
-  "minHostVersion": "1.4.9"
+  "minHostVersion": "1.4.9",
+  "credentialSites": [
+    "cloudflare.com"
+  ]
 }

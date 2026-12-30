@@ -1,14 +1,15 @@
 {
   "id": "tailscale",
   "name": "Tailscale",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "transport": "http",
   "entrypoint": "./tailscale",
   "capabilities": [
     "settings"
   ],
   "permissions": [
-    "remote.access"
+    "remote.access",
+    "credentials"
   ],
   "description": "通过 Tailscale 内网 HTTPS 或 Funnel 公网访问 Krss",
   "author": "Krss",
@@ -45,7 +46,8 @@
             "label": "Auth Key（可选）",
             "secret": true,
             "placeholder": "首次登录用，已有节点状态可留空",
-            "help": "在 Tailscale 管理后台 → Keys 创建；已有本机节点状态时可留空，走浏览器登录链接。"
+            "help": "在 Tailscale 管理后台 → Keys 创建；已有本机节点状态时可留空，走浏览器登录链接。",
+            "site": "tailscale.com"
           },
           {
             "type": "text",
@@ -87,5 +89,13 @@
     }
   },
   "sdkVersion": "0.1.6",
-  "minHostVersion": "1.4.9"
+  "minHostVersion": "1.4.9",
+  "network": {
+    "hosts": [
+      "tailscale.com"
+    ]
+  },
+  "credentialSites": [
+    "tailscale.com"
+  ]
 }
