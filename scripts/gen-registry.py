@@ -288,13 +288,18 @@ def collect(base_url: str | None, repo: str) -> dict:
     return data
 
 
-def preserve_published_platforms(data: dict) -> None:
+def preserve_published_platforms(data: dict, refresh_ids: set[str] | None = None) -> None:
     """同一插件版本沿用已发布登记的包哈希。
 
     registry.json 里同一版本号的下载 URL 指向不可变的旧 Release；只要版本没变，
     即便当前仓库重新构建出的 zip 字节不同（例如内置 SDK 源副本更新、工具链补丁变化），
     商店也必须继续使用旧 Release 资产的 sha256/size/签名，避免安装时报哈希不匹配。
     版本号 bump 后 URL 变化，才会使用本次构建的新包并重新签名。
+
+    单插件发版流水线只构建当前插件，其余插件在 dist/ 里没有产物；此时必须整组沿用
+    旧清单里的平台信息，否则会把其他插件从 registry.json 里清空。当前正在发版的
+    插件用 refresh_ids 指定：它的 Release 资产由本次流水线重新上传，必须采用本次
+    构建产出的哈希后重新签名，不能沿用清单里的旧哈希。
     """
     if not REGISTRY.exists():
         return
@@ -302,13 +307,21 @@ def preserve_published_platforms(data: dict) -> None:
         prev = json.loads(REGISTRY.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return
+    refresh = set(refresh_ids or ())
     prev_by_id = {item.get("id"): item for item in prev.get("plugins", [])}
     for item in data.get("plugins", []):
-        old = prev_by_id.get(item.get("id"))
+        pid = item.get("id")
+        if pid in refresh:
+            continue
+        old = prev_by_id.get(pid)
         if not old or old.get("version") != item.get("version"):
             continue
         old_platforms = old.get("platforms") or {}
         platforms = item.get("platforms") or {}
+        if not platforms:
+            if old_platforms:
+                item["platforms"] = copy.deepcopy(old_platforms)
+            continue
         for key, platform in platforms.items():
             old_platform = old_platforms.get(key)
             if (
@@ -327,11 +340,12 @@ def main() -> int:
     parser.add_argument("--check-hashes", action="store_true", help="与 --check 同用，额外比对每个平台包的 sha256/size（要求用与发布相同的 Go 工具链重新构建）")
     parser.add_argument("--sign", action="store_true", help="用环境变量 KRSS_PLUGIN_SIGNING_PRIVATE_KEY 为每个平台包写 Ed25519 签名（发布流水线专用）")
     parser.add_argument("--no-preserve", action="store_true", help="不要沿用旧登记的包哈希/签名（本地全量重建 dist 后使用；默认同一版本沿用已发布 Release 资产）")
+    parser.add_argument("--refresh-plugin", action="append", default=[], help="该插件的 Release 资产本次重新上传，强制使用本次构建产物哈希（可重复指定；单插件发版流水线使用）")
     args = parser.parse_args()
 
     data = collect(args.base_url, args.repo)
     if not args.no_preserve:
-        preserve_published_platforms(data)
+        preserve_published_platforms(data, set(args.refresh_plugin))
     if args.sign:
         append_signatures(data)
     text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"

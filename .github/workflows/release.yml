@@ -87,7 +87,7 @@ jobs:
       - name: Generate registry.json (signed)
         env:
           KRSS_PLUGIN_SIGNING_PRIVATE_KEY: ${{ secrets.KRSS_PLUGIN_SIGNING_PRIVATE_KEY }}
-        run: python3 scripts/gen-registry.py --sign
+        run: python3 scripts/gen-registry.py --sign --refresh-plugin "${{ steps.tag.outputs.plugin }}"
 
       - name: Commit registry.json to main
         run: |
