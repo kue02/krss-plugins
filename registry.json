@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:00:44Z",
+  "generatedAt": "2026-12-30T12:04:03Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -178,42 +178,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/cloudflare-tunnel/v0.0.2/cloudflare-tunnel-0.0.2-darwin_amd64.zip",
-          "sha256": "f07b4fbf8e2c3004d4aae72cdf34ff9fd9271c05d80346646958cdd4f6f3fd80",
-          "size": 9746631,
+          "sha256": "509d67cbb79f5c53edc5412d86c09e3f71b47922dbd2de07583c3e1d9c99b562",
+          "size": 9778968,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "mgk2BxUj5kIQ_V9gJKTmFsnBgwriZKP1bBQ1HBt7TM9cq2pUaoXY4GwaOFAzrtoV-zvNPdUH1_9xYKzu6BEvCA"
+            "signature": "KY37-0iEk8bTfkmhFtFYzMK8gDY07WlAdNs8aDr34rL2lDMva7irdZWkE2WA9PsIf6euse_ax0BjpG2WrIs6Dg"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/cloudflare-tunnel/v0.0.2/cloudflare-tunnel-0.0.2-darwin_arm64.zip",
-          "sha256": "6caf09e29ae8ac2d492b117df78dcbc6e032b6549d38cab4255d3e04c2d0aa04",
-          "size": 9052964,
+          "sha256": "016767eeba75120f7614b65b277de81894b4d48baf9b6cdee4dd487b32cd5803",
+          "size": 9081337,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "BppUX2eZH9ISoysQWURt2nzJXHpkuw64vio2Er8o3EJvMILjYgxCUcKDA6rIEhQLcvQnhWLgf4zsrEcAm1RyCA"
+            "signature": "wO_biCIiLWhDFrz46eAhZoZ5td8lLn0mucfoD8NjzoSOtrkABOpY_12vZdAk68D3QHQ1PZRUZPfxs1tw4GozAQ"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/cloudflare-tunnel/v0.0.2/cloudflare-tunnel-0.0.2-linux_amd64.zip",
-          "sha256": "1f36368358cef4660bd2b399cefd71ec9ebce7a38a953f6bf8d8a33b9155a891",
-          "size": 9497754,
+          "sha256": "ae5afdfa83c28564605da7acbd2fb098489206d09be818dd688f91fd9d82bdd3",
+          "size": 9525250,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "I_W5psRoIWCGf7umjIWCleKAith5XlCT-_V2VAcoIIcBOUn4oPtRHVnr02rNScmLxB-e2EBjO79k1phrz3xNCQ"
+            "signature": "PGeNe8W1qIe8-av-2nTQm0Gt1ph6-3FXMAxDR1m4kxjR-dbbMGVOlxi1a2xBYJspfeXHMzES9Dm02am7aUcwAw"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/cloudflare-tunnel/v0.0.2/cloudflare-tunnel-0.0.2-linux_arm64.zip",
-          "sha256": "6f5e6e6b013b08bef58c886f6174373639dd7871ff1ef7cc535d0a83e31c6f91",
-          "size": 8608234,
+          "sha256": "c3e55f97e9a52aaaf7c645b5865415f5012aafe50ef2099cd47f59a6560abf3e",
+          "size": 8637169,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "_1zjcDgzFtol2tBIVP71OOXo8s5ZvVuJP4CAfpHZMWOVU2BSQXLx1neSUYlsNZM9KX4XGVQSJJyitTyCv5EVDg"
+            "signature": "WTWMtK_ADdkKue8X__ZR-hxAd-hL62mOU6WuEOYc4esTHsiTATJfu2KuIKdk42pyWedN6hrPpoVE8SmFpTKgDQ"
           }
         }
       },
