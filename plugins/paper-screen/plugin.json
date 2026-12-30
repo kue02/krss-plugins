@@ -1,0 +1,87 @@
+{
+  "id": "paper-screen",
+  "name": "纸感屏幕",
+  "title": { "$t": "title" },
+  "description": "把整页界面调成纸质观感：色调、纸纹颗粒、压暗与灰度。",
+  "version": "0.0.1",
+  "icon": "palette",
+  "transport": "http",
+  "entrypoint": "./paper-screen",
+  "autostart": false,
+  "capabilities": [
+    "action",
+    "ui"
+  ],
+  "permissions": [
+    "ui:custom",
+    "screen.write"
+  ],
+  "sdkVersion": "0.1.7",
+  "minHostVersion": "1.4.8",
+  "areas": [
+    {
+      "id": "screen",
+      "area": "settings.appearance",
+      "variant": "entry",
+      "title": { "$t": "entry.title" },
+      "description": { "$t": "entry.description" },
+      "icon": "palette",
+      "order": 950,
+      "action": "open",
+      "requirePermissions": [
+        "screen.write"
+      ]
+    }
+  ],
+  "contributions": [
+    {
+      "id": "panel",
+      "surface": "settings.section",
+      "page": "index.html",
+      "label": "",
+      "icon": "palette",
+      "selection": "none",
+      "action": "",
+      "height": 360
+    }
+  ],
+  "i18n": {
+    "zh": {
+      "title": "纸感屏幕",
+      "entry.title": "纸感屏幕",
+      "entry.description": "调整整页界面的纸质观感",
+      "tone.linen": "亚麻",
+      "tone.natural": "自然",
+      "tone.honey": "蜂蜜",
+      "tone.ember": "琥珀",
+      "tone.red": "朱红",
+      "tone.color": "任意色",
+      "strength": "强度",
+      "grain": "纸纹颗粒",
+      "dim": "压暗",
+      "grayscale": "灰度",
+      "hue": "色相",
+      "error": "效果应用失败：{{message}}",
+      "unsupported": "当前宿主版本不支持纸感屏幕效果，请升级 Krss。"
+    },
+    "en": {
+      "title": "Paper Screen",
+      "entry.title": "Paper Screen",
+      "entry.description": "Adjust the paper-like appearance of the whole UI",
+      "tone.linen": "Linen",
+      "tone.natural": "Natural",
+      "tone.honey": "Honey",
+      "tone.ember": "Ember",
+      "tone.red": "Red",
+      "tone.color": "Color",
+      "strength": "Intensity",
+      "grain": "Paper grain",
+      "dim": "Dim",
+      "grayscale": "Grayscale",
+      "hue": "Hue",
+      "error": "Failed to apply: {{message}}",
+      "unsupported": "This host version does not support the paper screen effect. Please upgrade Krss."
+    }
+  },
+  "publish": false
+}

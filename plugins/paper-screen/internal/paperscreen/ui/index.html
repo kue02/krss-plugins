@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paper Screen</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="app" class="ps-root">
+      <div id="tones" class="ps-tones" role="group"></div>
+
+      <div class="ps-row">
+        <div class="ps-row-head">
+          <label class="ps-label" for="strength" id="strength-label"></label>
+          <span class="ps-value" id="strength-value"></span>
+        </div>
+        <input type="range" id="strength" min="0" max="100" step="1" />
+      </div>
+
+      <div class="ps-row">
+        <div class="ps-row-head">
+          <label class="ps-label" for="grain" id="grain-label"></label>
+          <span class="ps-value" id="grain-value"></span>
+        </div>
+        <input type="range" id="grain" min="0" max="100" step="1" />
+      </div>
+
+      <div class="ps-row">
+        <div class="ps-row-head">
+          <label class="ps-label" for="dim" id="dim-label"></label>
+          <span class="ps-value" id="dim-value"></span>
+        </div>
+        <input type="range" id="dim" min="0" max="85" step="1" />
+      </div>
+
+      <div class="ps-row" id="row-hue" hidden>
+        <div class="ps-row-head">
+          <label class="ps-label" for="hue" id="hue-label"></label>
+          <span class="ps-value" id="hue-value"></span>
+        </div>
+        <input type="range" id="hue" min="0" max="359" step="1" />
+      </div>
+
+      <div class="ps-check-row">
+        <label class="ps-check" for="grayscale">
+          <input type="checkbox" id="grayscale" />
+          <span class="ps-check-box" aria-hidden="true"></span>
+          <span class="ps-label" id="grayscale-label"></span>
+        </label>
+      </div>
+
+      <p class="ps-error" id="error" role="status" aria-live="polite"></p>
+    </div>
+
+    <script src="./bridge.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
