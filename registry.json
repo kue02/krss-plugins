@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:05:41Z",
+  "generatedAt": "2026-12-30T12:07:19Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -314,42 +314,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.0.2/githubavatar-0.0.2-darwin_amd64.zip",
-          "sha256": "9f8c8c8562572a6b70b5aaf243c853e036efe7cb76a9daba39e5eb90def25f33",
-          "size": 2969246,
+          "sha256": "06a083c2a104c2a51a0ea1a30f1dccdb3c0f22ce7f19192aedea47fe0166380c",
+          "size": 2975399,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "WGj2ZmqbrgjkWTqG6UiiFWhD46KsQHrI-XEybfdEXMCA8HcX9mjeFEaVh9jdXzYS7McnIjRs3CY7QLFf37hJDg"
+            "signature": "LVKfY0Q1ePVueTUozaDk9H_8h_WvhHgdrczjlou4j-HCMvGG4yi1Xsv1DJcbAcldBtO0ZTPYhbEJSCIVwQiyAw"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.0.2/githubavatar-0.0.2-darwin_arm64.zip",
-          "sha256": "b167399244afe85664a79a8da8f7186370d87e108b09daecfe3a0fc155bc229b",
-          "size": 2749714,
+          "sha256": "b81f2835eed5e9c9a7b852f7970d5a628bac593db41ee35e4c0cbfa1140fe3df",
+          "size": 2755031,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "gimX7pq_NPs0bTY7JQAqP7ZjPpTwIiIf8dV1Ka9OwmCAeCxWa6B8CWel2Plofxjz6MFDVcgPSxAKy1AEQ_ojAA"
+            "signature": "7GxHU3RA5T-4kT36KmGkzoE640fAkxVPOXRFkhHzRxxM0muNYFAosNPyuESyPO0reat-chz0vldNEQrfnH7ICA"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.0.2/githubavatar-0.0.2-linux_amd64.zip",
-          "sha256": "1dc0071af1d53d2292f44125a988422606e26655ec360f227c63fc3c7cbf143a",
-          "size": 2931129,
+          "sha256": "8ad53b0541df76b23f58153c23c98bc9e060747bc2b1112b2541320c36d80690",
+          "size": 2939381,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "hUUUHyXzn-TgjYe6GDVtMhmjEc0TuNM6HJML0foO3KXgD7TvsoFgpNSTduAFyn9zZ-dOVDCRF5CkNR5sXOOYCA"
+            "signature": "sIYsL3hCYGwRK6RumeqceDD-y-s2e-jV4yCKTyus-2frpsIE07A6yiGwaPnkkSVlL-QMcb_qINw6rzH5Y-bOBQ"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.0.2/githubavatar-0.0.2-linux_arm64.zip",
-          "sha256": "95246f99d7751e038d5827ae2b468c987ef50b54295a89132c390e7dac0224e9",
-          "size": 2656007,
+          "sha256": "6b4258c98aa8b4c4d1dc5b0b66907a61f62c71c3d8b2b41ba3831969263dc24d",
+          "size": 2661768,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "Z-vcyTr8Kr3Gc_dqVUuHfqnfQEL6hbTKYpiZ-16v2TZh_QyHxPdFiQE24GA6JPhDzeU9s2g6K9bEhPTwanzeDw"
+            "signature": "r-3mcSoLQikqN_pVwUwB6E1LlYkPU_vEHp4Ko5CJcB8juPf3NWqDWi9Keu63rGvTVjMMLpB2YnhRI1kNKPDCBw"
           }
         }
       },
