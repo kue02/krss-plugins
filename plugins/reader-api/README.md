@@ -66,7 +66,7 @@ Fever 客户端要求的 `api_key` 不是明文密码，而是 `MD5(Fever 用户
 - Fever 的 `favicons` 与 `links` 返回空数组（暂不内联图标/热链）；GReader 的 `iconUrl` 走 Krss 公开图标路由。
 - GReader 搜索支持全局或单订阅范围；文件夹 / 多订阅范围会退化为全局搜索。`r=o` 最旧优先按条目 ID 升序实现。
 - Fever 的 `total_items` 始终是全库条目总数，不随 `feed_ids` / `group_ids` 过滤变化；`refresh` 由 Krss 自身调度抓取，返回 `501 Not Implemented!`。
-- Krss 条目/订阅/文件夹使用 19 位 Snowflake ID，超出 JavaScript 安全整数范围（`2^53-1`）。Fever 响应会把 ID 压缩为 53 位（`(时间戳 << 12) | 序号`，保留时间顺序），客户端回传的 `max_id` / `since_id` / `with_ids` / `feed_ids` / `group_ids` 与 `mark` 参数再还原为宿主 ID；节点号按实体类型持久化在插件存储中。Fluent Reader 首轮 `max_id=Number.MAX_SAFE_INTEGER` 与后续分页因此均能正常工作。
+- Krss 条目/订阅/文件夹使用 19 位 Snowflake ID，超出 JavaScript 安全整数范围（`2^53-1`）。Fever 响应会把 ID 压缩为 53 位（`(时间戳 << 12) | 序号`，保留时间顺序），客户端回传的 `max_id` / `since_id` / `with_ids` / `feed_ids` / `group_ids` 与 `mark` 参数再还原为宿主 ID；节点号按实体类型持久化在插件存储中。Fluent Reader 首轮 `max_id=Number.MAX_SAFE_INTEGER` 与后续分页因此均能正常工作。该压缩**前提是单实例部署且节点号恒定**：若同一 Krss 数据库被多个不同 node 的实例共用（或节点号漂移），同毫秒同序号的不同 node 条目会碰撞，不支持混用。
 - GReader `stream/items/contents` 的 `i` 以重复参数为主；长格式 ID（`tag:google.com,2005:reader/item/<hex>`）、16 位 hex（Reeder）和十进制（FreshRSS/Liferea）均可解析。
 
 ## 安全建议

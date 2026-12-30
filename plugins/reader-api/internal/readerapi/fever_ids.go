@@ -14,7 +14,9 @@ import (
 //
 //	compact = (timestamp << 12) | sequence   （丢弃 10 位节点号，保序且唯一）
 //
-// 反向恢复时补回持久化的节点号。测试/非 Snowflake 的小 ID（< 2^22）原样透传。
+// 反向恢复时补回该实体类型首个持久化的节点号。前提是单实例自托管、节点号恒定：若同一 kind 出现
+// 多个不同 node（多实例共用插件数据或节点号漂移），同 timestamp+sequence 会碰撞并统一反解到首个
+// node，当前不支持；改动部署拓扑前需知悉。测试/非 Snowflake 的小 ID（< 2^22）原样透传。
 const (
 	feverIDKindEntry  = "entry"
 	feverIDKindFeed   = "feed"

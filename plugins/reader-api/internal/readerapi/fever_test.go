@@ -460,3 +460,16 @@ func TestFeverSnowflakeIDMappingMatchesFluentProtocol(t *testing.T) {
 	require.Equal(t, 200, resp.Status)
 	assert.Equal(t, []string{midCompact}, feverItemIDs(t, decodeJSON(t, resp)))
 }
+
+func TestFeverCompactIDNodeAssumption(t *testing.T) {
+	// 文档化的单实例前提：node 不同、timestamp+seq 相同的两个宿主 ID 会映射到同一个 Fever ID，
+	// 反解使用首个持久化 node。若未来支持多 node/节点号漂移，本用例会提醒同步修改映射方案。
+	p, _, _, _ := newTestFixture()
+	const ts, seq int64 = 1790000000000, 7
+	nodeA := (ts << 22) | (1 << 12) | seq
+	nodeB := (ts << 22) | (2 << 12) | seq
+	compactA := p.feverIDA(context.Background(), feverIDKindFeed, nodeA)
+	compactB := p.feverIDA(context.Background(), feverIDKindFeed, nodeB)
+	assert.Equal(t, compactA, compactB)
+	assert.Equal(t, nodeA, p.feverHostID(context.Background(), feverIDKindFeed, compactA))
+}
