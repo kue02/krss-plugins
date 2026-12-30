@@ -1,9 +1,17 @@
 /* 纸感屏幕面板样式。颜色全部走宿主下发的主题 CSS 变量（bridge 已在 init/theme 时写到
    <html> 上），变量取不到时用兜底亮色值；暗色由宿主变量自动切换。 */
 
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
 .ps-root {
   box-sizing: border-box;
-  padding: 4px 2px;
+  width: 100%;
+  padding: 4px 6px;
   color: var(--foreground, #1c1c1e);
   background: transparent;
   font-family: inherit;
@@ -15,7 +23,15 @@
 .ps-tones {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
+}
+
+/* 移动端 pageModal 的内嵌宽度只有 ~310px：色样略缩，保证 6 个一排不横向溢出 */
+@media (max-width: 340px) {
+  .ps-swatch {
+    width: 38px;
+    height: 38px;
+  }
 }
 
 .ps-tone {
