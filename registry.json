@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T11:55:03Z",
+  "generatedAt": "2026-12-30T11:58:51Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -40,42 +40,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/bark/v0.0.2/bark-0.0.2-darwin_amd64.zip",
-          "sha256": "68b7cf0d276bbe4c2d82976f76d50108487995570f54c4e54a6edb8b279dbf99",
-          "size": 2892044,
+          "sha256": "cdaa77a3b0197a32d5800fc25b129e9cdfe78d67cb41e9a393b66c8c86b0240c",
+          "size": 2902756,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "2JrlCS4NcP6EOtD2yO0sjQ8bwbT7LJcxL0y34VQ0nlCMyDsvDVwRS-kt_NqoohfptPbIdMQKke9LXmYFcvlVAg"
+            "signature": "awD-wsKTfNv5h0BkAj-swq9XFAt4W5zTbnjdII8GBK45_Pje90K0bfTCcVCq0qTs80BJ9IwUFNehIWtdQe13Dw"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/bark/v0.0.2/bark-0.0.2-darwin_arm64.zip",
-          "sha256": "0684cd311419cb82e858b3e9a3752ba889885a1a7781e2ea17cf77b085f156d0",
-          "size": 2680468,
+          "sha256": "c621505991f0c32177b5fccee606ac790baa53e61931ea144fc268e155f3c9d8",
+          "size": 2686610,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "hPaXuUHouRSu1EwLHQzDnKpaHFZS-Os2fyws808VQU6B9j9Nn7fm3msNo2LHoFgawTNZm-4mYi21fVernzdfDw"
+            "signature": "vAALijaKmonNQIC9AgiFAH0-hsg4KXaDzgx9CBmTFOFONmbaxNrpazMNy_onO_LwEu2Vn9x8Jodc7JBjb73CCw"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/bark/v0.0.2/bark-0.0.2-linux_amd64.zip",
-          "sha256": "e2afdf7a8742996fd8dba9cd6965e0b02fdde876e21affa3bd1851a57ed613bc",
-          "size": 2864118,
+          "sha256": "ceee59c21852929b56a20c2e3e19b5a1a422dbd2f004568d0f97bc1fb75de928",
+          "size": 2867762,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "altXHzEuQuk4rzg5igEpYm6Ps8g_KnF8MXsT94Int7_wHumowNH8GH7y0ALbVJJ9bssqP9aKAepv9UmuQ7JABw"
+            "signature": "SICEnufvhqHAUdcsH7SCSoyZJWSvbobm_X3_AcBhXAsQut5qySuT_MVLluDlBLKhyIQswK-oAdbj3gvOYnyJAA"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/bark/v0.0.2/bark-0.0.2-linux_arm64.zip",
-          "sha256": "681c651a3f2f223dc2c4fdb35ad40b1caf8d03dc2f7d8da83ced18f381f44b5a",
-          "size": 2593103,
+          "sha256": "1924ef911870097fbe5ef3d8d488ddf65903748500f3497dff31fd04980c1dab",
+          "size": 2594717,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "HOVsSQ0lbOQL5zpBtpTUNUHTTmZlYX-AphM8qHManAqzT4r_PpoEewlzWGJgg2HmIb_wVnDTKCXIRwukyZDNAw"
+            "signature": "apE-LL5oCC2OC8lNq-tpQ68082h6HaRS5DqtMLM6cintFUNcKyoBW58qru9YtefW_OUiCmOJzVep0cWZp-dVDg"
           }
         }
       },
