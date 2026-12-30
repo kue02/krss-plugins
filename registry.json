@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T11:58:51Z",
+  "generatedAt": "2026-12-30T12:00:44Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -105,42 +105,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/bilicomments/v0.0.3/bilicomments-0.0.3-darwin_amd64.zip",
-          "sha256": "7135738c43c6601ee79a3ca78385d05b6d34a132da4d461f30007d5f392fbdd0",
-          "size": 3053175,
+          "sha256": "fad21bc8eafdacddeac75543f30b851b672b7cc11476cc658b070370c53a48db",
+          "size": 3057312,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "eLd0qh_Ah-1ZV3k9sBpkKeUGo6EH8T4K31M9eoX0s3CwK7ZUwy-PPvq00XqLKJ8U_UPWzjX_SdsxuPUeB4aHCQ"
+            "signature": "66h-uj7eLkclFfg4YVmCL2lLOsygRSiqqzuUdLRAlLD1bb80880hUB2MqRjiZIeYU2ntujBM5_katWw-whccCw"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/bilicomments/v0.0.3/bilicomments-0.0.3-darwin_arm64.zip",
-          "sha256": "a8a5ff44b59d59556726a6b719bfd356080f19812b620d1dc15316d80682f84a",
-          "size": 2823306,
+          "sha256": "d1551968d753f6d28ff89194341886cef74a379bdda0db5286999af473c039bd",
+          "size": 2832308,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "W9PEY3C9Iq47kb-HNzKpuJX3gmQl4qA7kwzgF8WYbblVGCzMYnwbdNrF7spmyZqy-WOwlGvhHThIbdjIokPuAQ"
+            "signature": "mtmsen8N7ZtYG4n08I1IOe6Y0IbCCUCiwFaXY5rrGbQbZx3h9-Gw_6daBI3qB-49H3gSJ2ri2GJz20O_YmT4CA"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/bilicomments/v0.0.3/bilicomments-0.0.3-linux_amd64.zip",
-          "sha256": "4c80ac30839b3cd9b4456d1dddb70241d83915e9265560d4c5074ebe1ec66987",
-          "size": 3016473,
+          "sha256": "ff636b90abe56bfe98af64c94b9861089b4a0f5e0e3b5ae9cb9235dd2e93adb2",
+          "size": 3022750,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "tsJhCpINkw8D_l9nIKk5it1lxnVQk-tDgCdK4DsO61VKZCrII0nW1HvwtlThjU6cwfofiaKnJbOIatZ4-HPMCw"
+            "signature": "3Ao-Y7DalV25gvBUfMeeviAbA5UJF0MRohS9B1gV7oKlNCGexeHLaaijlol6zPdLnZspqnAswryuB9SdzrxiBA"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/bilicomments/v0.0.3/bilicomments-0.0.3-linux_arm64.zip",
-          "sha256": "d8e16f95bce18c6b3112cc59913f0a3b27567dba5734e897b4b94ac5773fc59e",
-          "size": 2732708,
+          "sha256": "e59cd3a7ed17bdcd034bae2774f89ea5d513a0f6ccd61560922edf5f41f5ae53",
+          "size": 2739358,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "8H9GySODwT_sT1NeTdsq8CCEhN9puB9bpqEFcJizblvTIRYS5nW5xTl3BrL07gA49c2g_xyehjjKCH68VPsHCQ"
+            "signature": "P718Z7OqLNlRPre-FOZFfSjCftz1ASDcrhGaFrnc0ZOT8_wcRKkewoRdbIV8ZiYO999P_2gn2nOYpwa83ICfDw"
           }
         }
       },
