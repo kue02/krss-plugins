@@ -1,0 +1,134 @@
+{
+  "id": "vscode-theme-store",
+  "name": "VS Code 主题商店",
+  "description": "从 VS Code Marketplace 搜索配色主题，一键导入到主题库",
+  "author": "Krss",
+  "icon": "icon.svg",
+  "title": { "$t": "title" },
+  "version": "0.1.0",
+  "sdkVersion": "0.1.7",
+  "minHostVersion": "1.4.9",
+  "transport": "http",
+  "entrypoint": "./vscode-theme-store",
+  "autostart": false,
+  "permissions": ["network", "theme.write"],
+  "network": {
+    "hosts": ["marketplace.visualstudio.com", "gallerycdn.vsassets.io"]
+  },
+  "areas": [
+    {
+      "id": "vscode-theme-store",
+      "area": "settings.appearance",
+      "variant": "entry",
+      "title": { "$t": "theme.import.button" },
+      "description": { "$t": "theme.import.button_hint" },
+      "icon": "store",
+      "order": 900,
+      "requirePermissions": ["network", "theme.write"],
+      "modal": {
+        "title": { "$t": "theme.import.title" },
+        "description": { "$t": "theme.import.desc" },
+        "icon": "store",
+        "size": "lg",
+        "container": "radix"
+      },
+      "query": {
+        "action": "search",
+        "auto": false,
+        "search": {
+          "button": { "$t": "theme.import.search" },
+          "submitOnEnter": true
+        },
+        "placeholder": { "$t": "theme.import.search_placeholder" },
+        "item": {
+          "component": "list-item",
+          "props": {
+            "variant": "card",
+            "avatarText": true,
+            "descriptionProp": "description",
+            "badgeProp": "badge"
+          }
+        },
+        "rowState": { "effect": "theme.write", "keyProp": "extensionId" },
+        "actions": [
+          {
+            "id": "import",
+            "label": { "$t": "theme.import.import" },
+            "style": "secondary",
+            "requirePermissions": ["network", "theme.write"],
+            "states": {
+              "pending": { "label": { "$t": "theme.import.importing" }, "icon": "loader2" },
+              "done": { "label": { "$t": "theme.import.imported" }, "icon": "check" }
+            }
+          }
+        ],
+        "states": {
+          "idle": {
+            "title": { "$t": "theme.import.search_placeholder" },
+            "icon": "search",
+            "variant": "dashed"
+          },
+          "loading": { "rows": 3, "shape": "row-card" },
+          "empty": {
+            "title": { "$t": "theme.import.no_results" },
+            "icon": "store",
+            "variant": "inline"
+          },
+          "error": {
+            "title": { "$t": "theme.import.search_failed" },
+            "icon": "triangle-alert"
+          }
+        },
+        "footer": {
+          "note": { "$t": "theme.import.sync_note" },
+          "close": { "$t": "theme.import.close" }
+        },
+        "keepResultsOnError": true
+      }
+    }
+  ],
+  "i18n": {
+    "zh": {
+      "title": "VS Code 主题商店",
+      "theme.import.button": "从 VS Code 商店导入主题",
+      "theme.import.button_hint": "搜索 VS Code Marketplace 的配色，一键导入",
+      "theme.import.title": "导入 VS Code 主题",
+      "theme.import.desc": "搜索 VS Code Marketplace 的配色主题，只导入配色（不含语法高亮）",
+      "theme.import.search_placeholder": "搜索主题名称，如 One Dark Pro",
+      "theme.import.search": "搜索",
+      "theme.import.search_failed": "搜索失败：{{message}}",
+      "theme.import.import": "导入",
+      "theme.import.importing": "导入中…",
+      "theme.import.installs": "{{n}} 次安装",
+      "theme.import.success": "已导入 {{n}} 个主题",
+      "theme.import.skipped_include": "{{n}} 个主题依赖 include，暂不支持导入",
+      "theme.import.failed": "{{n}} 个主题导入失败",
+      "theme.import.empty": "没有找到可导入的颜色主题",
+      "theme.import.no_results": "未找到匹配的主题",
+      "theme.import.imported": "已导入",
+      "theme.import.sync_note": "导入的配色会同步到你的所有设备",
+      "theme.import.close": "关闭"
+    },
+    "en": {
+      "title": "VS Code Theme Store",
+      "theme.import.button": "Import theme from VS Code Marketplace",
+      "theme.import.button_hint": "Search VS Code Marketplace colors and import in one click",
+      "theme.import.title": "Import VS Code theme",
+      "theme.import.desc": "Search color themes on the VS Code Marketplace; only colors are imported (no syntax highlighting)",
+      "theme.import.search_placeholder": "Search themes, e.g. One Dark Pro",
+      "theme.import.search": "Search",
+      "theme.import.search_failed": "Search failed: {{message}}",
+      "theme.import.import": "Import",
+      "theme.import.importing": "Importing…",
+      "theme.import.installs": "{{n}} installs",
+      "theme.import.success": "Imported {{n}} theme(s)",
+      "theme.import.skipped_include": "{{n}} theme(s) depend on include and were skipped",
+      "theme.import.failed": "{{n}} theme(s) failed to import",
+      "theme.import.empty": "No importable color theme found",
+      "theme.import.no_results": "No matching themes",
+      "theme.import.imported": "Imported",
+      "theme.import.sync_note": "Imported colors sync to all your devices",
+      "theme.import.close": "Close"
+    }
+  }
+}
