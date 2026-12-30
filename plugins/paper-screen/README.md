@@ -1,0 +1,10 @@
+# paper-screen
+
+纸感屏幕（官方外部插件）。复刻 [Papiro](https://github.com/jpdominguez/papiro) Screen 面板的色调语义，把整页 Krss 界面调成纸质观感。
+
+- 入口：设置 → 外观「纸感屏幕」；设置 → 插件 → 纸感屏幕 卡片内是同一面板。
+- 可调项：色调（亚麻 / 自然 / 蜂蜜 / 琥珀 / 朱红 / 任意色）、强度、纸纹颗粒、压暗、灰度；选中「任意色」时额外出现色相滑杆。
+- 权限：`ui:custom`（沙箱面板）+ `screen.write`（宿主整页效果 `screen.write`）。
+- 依赖宿主版本：1.4.8+；旧版宿主不支持 `screen.write` 时面板可打开，但不应用效果。
+- 界面资源随插件 embed（`internal/paperscreen/ui/`），经宿主 `/api/plugins/paper-screen/ui/` 代理；页面不联网（connect-src 'none'），只用 bridge 与内联资源，不引第三方库 / CDN。
+- 灰度最终布尔值由插件算好：自然（Natural）强制彩色，其余色调按用户勾选；宿主持久化在跨设备同步的 UI 设置里，刷新 / 换设备保持。
