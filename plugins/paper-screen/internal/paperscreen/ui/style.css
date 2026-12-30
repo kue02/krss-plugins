@@ -1,0 +1,207 @@
+/* 纸感屏幕面板样式。颜色全部走宿主下发的主题 CSS 变量（bridge 已在 init/theme 时写到
+   <html> 上），变量取不到时用兜底亮色值；暗色由宿主变量自动切换。 */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.ps-root {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px 6px;
+  color: var(--foreground, #1c1c1e);
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* ---- 色调色样 ---- */
+
+.ps-tones {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+/* 移动端 pageModal 的内嵌宽度只有 ~310px：色样略缩，保证 6 个一排不横向溢出 */
+@media (max-width: 340px) {
+  .ps-swatch {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+.ps-tone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.ps-swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-sizing: border-box;
+  /* 浅色面板上 Natural 的纯白圆几乎看不见：内描边常驻一层极细分割线 */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground, #1c1c1e) 14%, transparent);
+}
+
+.ps-tone[aria-pressed="true"] .ps-swatch {
+  border-color: var(--foreground, #1c1c1e);
+}
+
+.ps-tone-label {
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+}
+
+.ps-tone[aria-pressed="true"] .ps-tone-label {
+  font-weight: 600;
+  color: var(--foreground, #1c1c1e);
+}
+
+/* ---- 滑杆行 ---- */
+
+.ps-row {
+  margin-top: 12px;
+}
+
+.ps-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+
+.ps-label {
+  font-size: 13px;
+}
+
+.ps-value {
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border, #e5e7eb);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--border, #e5e7eb);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--border, #e5e7eb);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+input[type="range"]:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent, #000000);
+}
+
+/* 色相滑杆：彩虹轨道 */
+#hue {
+  background: linear-gradient(
+    90deg,
+    hsl(0, 70%, 55%),
+    hsl(60, 70%, 55%),
+    hsl(120, 70%, 55%),
+    hsl(180, 70%, 55%),
+    hsl(240, 70%, 55%),
+    hsl(300, 70%, 55%),
+    hsl(360, 70%, 55%)
+  );
+}
+
+/* ---- 灰度复选框 ---- */
+
+.ps-check-row {
+  margin-top: 12px;
+}
+
+.ps-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ps-check input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.ps-check-box {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border, #e5e7eb);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex: none;
+}
+
+.ps-check input:checked + .ps-check-box {
+  background: var(--accent, #000000);
+  border-color: var(--accent, #000000);
+}
+
+.ps-check input:checked + .ps-check-box::after {
+  content: "";
+  width: 10px;
+  height: 6px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: rotate(-45deg) translateY(-1px);
+}
+
+.ps-check input:disabled + .ps-check-box {
+  opacity: 0.5;
+}
+
+.ps-check input:disabled ~ .ps-label {
+  opacity: 0.6;
+}
+
+/* ---- 错误提示 ---- */
+
+.ps-error {
+  margin: 12px 0 0;
+  min-height: 16px;
+  font-size: 12px;
+  color: var(--danger, #dc2626);
+}
