@@ -1,7 +1,7 @@
 {
   "id": "githubavatar",
   "name": "GitHub 头像",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "transport": "http",
   "entrypoint": "./githubavatar",
   "capabilities": [
@@ -53,6 +53,6 @@
       ]
     }
   },
-  "sdkVersion": "0.1.8",
-  "minHostVersion": "1.4.8"
+  "sdkVersion": "0.1.7",
+  "minHostVersion": "1.4.9-dev.54"
 }

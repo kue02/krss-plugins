@@ -32,7 +32,7 @@ func (p pluginImpl) Meta() plugin.Meta {
 		ID:          "cloudflare-tunnel",
 		Name:        "Cloudflare 隧道",
 		Description: "通过 Cloudflare Tunnel 把本机 Krss 开放到外网（临时隧道或自有域名）。",
-		Version:     "0.0.1",
+		Version:     "0.0.2",
 		Transport:   plugin.TransportHTTP,
 		Permissions: []string{plugin.PermissionRemoteAccess},
 		I18n:        manifestI18n,

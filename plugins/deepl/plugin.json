@@ -13,7 +13,7 @@
   ],
   "description": "用 DeepL API 作为 Krss 的翻译通道（支持 Free / Pro 套餐）",
   "author": "Krss",
-  "icon": "languages",
+  "icon": "icon.svg",
   "network": {
     "hosts": [
       "api-free.deepl.com",
@@ -68,5 +68,5 @@
     }
   },
   "sdkVersion": "0.1.7",
-  "minHostVersion": "1.4.9"
+  "minHostVersion": "1.4.9-dev.54"
 }

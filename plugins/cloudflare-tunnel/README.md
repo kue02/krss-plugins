@@ -41,9 +41,14 @@ Krss 官方外部插件：通过 **Cloudflare Tunnel** 把本机 Krss 开放到�
 ## 技术备注
 
 - 嵌入版本：`github.com/cloudflare/cloudflared v0.0.0-20260306125340-d2a87e9b9345`（cloudflared tag `2026.3.0`）。
-- SDK 依赖：基于 `github.com/kue02/krss/sdk` `0.1.6`；其中 `remote.access` 契约尚未进入 SDK 发布 tag，`go.mod` 通过相对 `replace` 指向仓库根 `sdk/` 源副本，独立构建与 CI 都不依赖本机 Krss 检出或新的 SDK tag。待 SDK 对应版本发布后可移除副本与 `replace`。
+- SDK 依赖：基于 `github.com/kue02/krss/sdk` `0.1.7`；其中 `remote.access` 契约已并入 SDK `0.1.7`；发版前 `0.1.7` 尚未打 tag，`go.mod` 通过相对 `replace` 指向仓库根 `sdk/` 源副本，独立构建与 CI 不依赖本机 Krss 检出。SDK tag 发布后可按常规切换为正式模块版本。
 - 命令行等价于（对齐官方 cloudflared / dsh-bridge，不显式指定协议与 metrics）：
   - 临时隧道：`cloudflared tunnel --no-autoupdate --url <KRSS_PLUGIN_API>`
   - 命名隧道：`cloudflared tunnel --no-autoupdate run --token <token>`
 - 关于 429 / error code 1015：这是 Cloudflare 边缘对**当前出口 IP** 在 trycloudflare 分配接口上的按 IP 限流（1015 = You are being rate limited）。实测同一出口用 `cloudflared/2026.3.0`、Chrome、`curl` 三种 UA 直连 `POST https://api.trycloudflare.com/tunnel` 均返回 429，而同域 `cloudflare.com` 正常，说明与请求头 / UA / 内嵌实现无关；短时间反复探测会续上限流窗口，插件对限流错误使用 2min→20min 的长退避，普通网络错误保持 5s→60s。
 - 状态枚举：`unconfigured / starting / running / error / stopped`；错误信息给中文人话提示，不回传英文堆栈。
+
+## 兼容性
+
+- 插件 SDK：`0.1.7`
+- 最低宿主：`1.4.9-dev.54`（对应 1.4.9 正式版；需要远端访问 `remote.access` 契约）

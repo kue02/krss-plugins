@@ -4,30 +4,49 @@
   "description": "从 VS Code Marketplace 搜索配色主题，一键导入到主题库",
   "author": "Krss",
   "icon": "icon.svg",
-  "title": { "$t": "title" },
+  "title": {
+    "$t": "title"
+  },
   "version": "0.1.0",
   "sdkVersion": "0.1.7",
-  "minHostVersion": "1.4.9",
+  "minHostVersion": "1.4.9-dev.54",
   "transport": "http",
   "entrypoint": "./vscode-theme-store",
   "autostart": false,
-  "permissions": ["network", "theme.write"],
+  "permissions": [
+    "network",
+    "theme.write"
+  ],
   "network": {
-    "hosts": ["marketplace.visualstudio.com", "gallerycdn.vsassets.io"]
+    "hosts": [
+      "marketplace.visualstudio.com",
+      "gallerycdn.vsassets.io"
+    ]
   },
   "areas": [
     {
       "id": "vscode-theme-store",
       "area": "settings.appearance",
       "variant": "entry",
-      "title": { "$t": "theme.import.button" },
-      "description": { "$t": "theme.import.button_hint" },
+      "title": {
+        "$t": "theme.import.button"
+      },
+      "description": {
+        "$t": "theme.import.button_hint"
+      },
       "icon": "store",
       "order": 900,
-      "requirePermissions": ["network", "theme.write"],
+      "requirePermissions": [
+        "network",
+        "theme.write"
+      ],
       "modal": {
-        "title": { "$t": "theme.import.title" },
-        "description": { "$t": "theme.import.desc" },
+        "title": {
+          "$t": "theme.import.title"
+        },
+        "description": {
+          "$t": "theme.import.desc"
+        },
         "icon": "store",
         "size": "lg",
         "container": "radix"
@@ -36,10 +55,14 @@
         "action": "search",
         "auto": false,
         "search": {
-          "button": { "$t": "theme.import.search" },
+          "button": {
+            "$t": "theme.import.search"
+          },
           "submitOnEnter": true
         },
-        "placeholder": { "$t": "theme.import.search_placeholder" },
+        "placeholder": {
+          "$t": "theme.import.search_placeholder"
+        },
         "item": {
           "component": "list-item",
           "props": {
@@ -49,39 +72,70 @@
             "badgeProp": "badge"
           }
         },
-        "rowState": { "effect": "theme.write", "keyProp": "extensionId" },
+        "rowState": {
+          "effect": "theme.write",
+          "keyProp": "extensionId"
+        },
         "actions": [
           {
             "id": "import",
-            "label": { "$t": "theme.import.import" },
+            "label": {
+              "$t": "theme.import.import"
+            },
             "style": "secondary",
-            "requirePermissions": ["network", "theme.write"],
+            "requirePermissions": [
+              "network",
+              "theme.write"
+            ],
             "states": {
-              "pending": { "label": { "$t": "theme.import.importing" }, "icon": "loader2" },
-              "done": { "label": { "$t": "theme.import.imported" }, "icon": "check" }
+              "pending": {
+                "label": {
+                  "$t": "theme.import.importing"
+                },
+                "icon": "loader2"
+              },
+              "done": {
+                "label": {
+                  "$t": "theme.import.imported"
+                },
+                "icon": "check"
+              }
             }
           }
         ],
         "states": {
           "idle": {
-            "title": { "$t": "theme.import.search_placeholder" },
+            "title": {
+              "$t": "theme.import.search_placeholder"
+            },
             "icon": "search",
             "variant": "dashed"
           },
-          "loading": { "rows": 3, "shape": "row-card" },
+          "loading": {
+            "rows": 3,
+            "shape": "row-card"
+          },
           "empty": {
-            "title": { "$t": "theme.import.no_results" },
+            "title": {
+              "$t": "theme.import.no_results"
+            },
             "icon": "store",
             "variant": "inline"
           },
           "error": {
-            "title": { "$t": "theme.import.search_failed" },
+            "title": {
+              "$t": "theme.import.search_failed"
+            },
             "icon": "triangle-alert"
           }
         },
         "footer": {
-          "note": { "$t": "theme.import.sync_note" },
-          "close": { "$t": "theme.import.close" }
+          "note": {
+            "$t": "theme.import.sync_note"
+          },
+          "close": {
+            "$t": "theme.import.close"
+          }
         },
         "keepResultsOnError": true
       }

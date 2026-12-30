@@ -34,7 +34,7 @@
 
 - 可调项：色调（亚麻 / 自然 / 蜂蜜 / 琥珀 / 朱红 / 任意色）、强度、纸纹颗粒、压暗、灰度；选中「任意色」时额外出现色相滑杆。
 - 权限：`ui:custom`（沙箱面板）+ `screen.write`（宿主整页效果 `screen.write`）。
-- 依赖宿主版本：1.4.8+；旧版宿主不支持 `screen.write` 时面板可打开，但不应用效果。
+- 兼容性：插件 SDK `0.1.7`，最低宿主 `1.4.9-dev.54`（对应 1.4.9 正式版；需要宿主整页效果 `screen.write`）。
 - 界面资源随插件 embed（`internal/paperscreen/ui/`），经宿主 `/api/plugins/paper-screen/ui/` 代理；页面不联网（connect-src 'none'），只用 bridge 与内联资源，不引第三方库 / CDN。
 - 灰度最终布尔值由插件算好：自然（Natural）强制彩色，其余色调按用户勾选；宿主持久化在跨设备同步的 UI 设置里，刷新 / 换设备保持。
 - 测试：`cd plugins/paper-screen && go test ./...`；纯函数内核 `internal/paperscreen/ui/core.js` 的 Node 单测 `node --test plugins/paper-screen/internal/paperscreen/core.test.cjs`（覆盖 customGains / identifyTone / restoreFromInput / toHostInput 等）。

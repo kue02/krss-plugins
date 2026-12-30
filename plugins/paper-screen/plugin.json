@@ -1,10 +1,12 @@
 {
   "id": "paper-screen",
   "name": "纸感屏幕",
-  "title": { "$t": "title" },
+  "title": {
+    "$t": "title"
+  },
   "description": "把整页界面调成纸质观感：色调、纸纹颗粒、压暗与灰度。",
   "version": "0.0.1",
-  "icon": "palette",
+  "icon": "icon.svg",
   "transport": "http",
   "entrypoint": "./paper-screen",
   "autostart": false,
@@ -17,14 +19,18 @@
     "screen.write"
   ],
   "sdkVersion": "0.1.7",
-  "minHostVersion": "1.4.8",
+  "minHostVersion": "1.4.9-dev.54",
   "areas": [
     {
       "id": "screen",
       "area": "settings.appearance",
       "variant": "entry",
-      "title": { "$t": "entry.title" },
-      "description": { "$t": "entry.description" },
+      "title": {
+        "$t": "entry.title"
+      },
+      "description": {
+        "$t": "entry.description"
+      },
       "icon": "palette",
       "order": 950,
       "action": "open",
@@ -82,6 +88,5 @@
       "error": "Failed to apply: {{message}}",
       "unsupported": "This host version does not support the paper screen effect. Please upgrade Krss."
     }
-  },
-  "publish": false
+  }
 }

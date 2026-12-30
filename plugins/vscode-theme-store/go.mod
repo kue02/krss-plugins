@@ -3,7 +3,7 @@ module github.com/kue02/krss-plugins/plugins/vscode-theme-store
 go 1.25.5
 
 require (
-	github.com/kue02/krss/sdk v0.1.9
+	github.com/kue02/krss/sdk v0.1.7
 	github.com/stretchr/testify v1.12.1
 )
 

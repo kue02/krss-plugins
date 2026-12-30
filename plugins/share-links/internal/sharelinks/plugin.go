@@ -33,7 +33,7 @@ func (p *Plugin) Meta() plugin.Meta {
 		Name:           "只读分享链接",
 		Description:    "把视图、文件夹或订阅组合成匿名只读网页、JSON 与 Atom 链接。",
 		Version:        pluginVersion,
-		Icon:           "link",
+		Icon:           "icon.svg",
 		SDKVersion:     sdkVersion,
 		MinHostVersion: minHostVersion,
 		Transport:      plugin.TransportHTTP,

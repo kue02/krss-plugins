@@ -78,9 +78,10 @@ func TestManifestMatchesPluginDeclaration(t *testing.T) {
 
 	// 不声明 settings.schema.groups：插件设置页落到 settings.section 的宿主声明式面板。
 	require.Empty(t, m.Settings)
-	// 官方插件仓发布前保持 publish:false，不让本地插件进入 registry。
-	require.NotNil(t, m.Publish)
-	require.False(t, *m.Publish)
+	// share-links 已首次收录发布：manifest 不写 publish:false，允许进入 registry。
+	if m.Publish != nil {
+		require.True(t, *m.Publish)
+	}
 
 	// publicRoutes / 权限口径与宿主校验保持一致。
 	require.NoError(t, plugin.ValidatePublicRoutes(m.PublicRoutes))

@@ -980,7 +980,7 @@ func TestMetaAndManifestConsistency(t *testing.T) {
 	assert.Equal(t, "Google Reader API、Fever API 适配", meta.Name)
 	assert.Equal(t, "0.0.1", meta.Version)
 	assert.Equal(t, "0.1.7", meta.SDKVersion)
-	assert.Equal(t, "1.4.8", meta.MinHostVersion)
+	assert.Equal(t, "1.4.9-dev.54", meta.MinHostVersion)
 	assert.Equal(t, []string{
 		plugin.PermissionData, plugin.PermissionEntriesRead, plugin.PermissionEntriesFull,
 		plugin.PermissionEntriesWrite, plugin.PermissionFeedsRead, plugin.PermissionFeedsWrite,

@@ -31,6 +31,15 @@ const (
 	// SurfaceFeedEdit 订阅编辑弹窗（三期）内的「富面板」挂点：贡献带 Page，渲染成沙箱
 	// iframe 面板；不带 Action。该挂点只接受带 Page 的贡献，非 Page 项由宿主丢弃并留 warn。
 	SurfaceFeedEdit Surface = "feed.edit"
+	// SurfaceAddFeedSource 添加订阅源页面的插件来源入口：动作类贡献渲染为按钮（点调插件动作，
+	// 可按既有结果链返回声明式 Modal / 页面模态）；带 Page 的贡献渲染成沙箱面板。
+	SurfaceAddFeedSource Surface = "add-feed.source"
+	// SurfaceReaderSidebar 文章阅读器正文栏侧边区块：沙箱面板 / 动作入口都挂这里，
+	// 与阅读器正文、目录互不挤占；无贡献时宿主不占位。
+	SurfaceReaderSidebar Surface = "reader.sidebar"
+	// SurfaceEntryDetailSidebar 条目详情页侧边区块，与 entry.detail.footer 并存：
+	// 沙箱面板 / 动作入口挂在侧边，footer 的评论类插件不受影响。
+	SurfaceEntryDetailSidebar Surface = "entry.detail.sidebar"
 )
 
 var Surfaces = []Surface{
@@ -47,6 +56,9 @@ var Surfaces = []Surface{
 	SurfaceViewToolbar,
 	SurfaceEntryDetailFooter,
 	SurfaceFeedEdit,
+	SurfaceAddFeedSource,
+	SurfaceReaderSidebar,
+	SurfaceEntryDetailSidebar,
 }
 
 func IsSupportedSurface(s Surface) bool {

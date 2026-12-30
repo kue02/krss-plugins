@@ -24,7 +24,7 @@ import (
 
 const (
 	pluginID           = "githubavatar"
-	pluginVersion      = "0.1.0"
+	pluginVersion      = "0.1.1"
 	settingKeyPrimary  = "primary"
 	primaryProject     = "project"
 	primaryAuthor      = "author"

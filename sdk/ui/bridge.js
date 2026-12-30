@@ -196,6 +196,14 @@
       waiter.resolve(Array.isArray(payload.panels) ? payload.panels : []);
       return;
     }
+    if (type === "host:tasks.result") {
+      // 任务回执：list 回 {tasks: Task[]}，submit/get/cancel 回 {task: Task}；
+      // 出错已在上面按 payload.error reject 掉。
+      waiter.resolve(payload.tasks !== undefined
+        ? (Array.isArray(payload.tasks) ? payload.tasks : [])
+        : payload.task);
+      return;
+    }
     if (type === "host:actions.result") {
       // 动作回执：成功 {kind, message, payload}、失败走上面的 payload.error。
       // payload 必须原样带回：扫码登录的二维码在 payload.image 里，丢了插件就拿不到图。
@@ -421,6 +429,32 @@
       }
     },
 
+    /**
+     * 后台任务通道：提交 / 查询 / 取消 / 列任务。
+     * 复用宿主既有插件任务接口，归属校验与状态轮询在后端；bridge 只做 postMessage 转发。
+     *   submit(handler, input?) → Promise<Task>
+     *   get(taskId)             → Promise<Task>
+     *   cancel(taskId)          → Promise<Task>
+     *   list()                  → Promise<Task[]>
+     */
+    tasks: {
+      submit: function (handler, input) {
+        return request("plugin:tasks.submit", {
+          handler: requireText("handler", handler),
+          input: input === undefined || input === null ? null : input
+        });
+      },
+      get: function (taskId) {
+        return request("plugin:tasks.get", { taskId: requireText("taskId", taskId) });
+      },
+      cancel: function (taskId) {
+        return request("plugin:tasks.cancel", { taskId: requireText("taskId", taskId) });
+      },
+      list: function () {
+        return request("plugin:tasks.list", {});
+      }
+    },
+
     /** 调本插件自己声明的动作（契约 v2 §6.5）：只允许 manifest 里声明过的 actionId */
     actions: {
       invoke: function (options) {
@@ -531,6 +565,38 @@
     /** 请求宿主关闭承载本页的模态框（pageModal 的取消/完成按钮用；设置页里无效果） */
     close: function () {
       post("plugin:ui.close", {});
+    },
+
+    /**
+     * 把文本写进系统剪贴板：Promise<true>。优先 navigator.clipboard，被拒时宿主用
+     * execCommand("copy") 回退；文本上限 1 MiB，超限或宿主拒绝时 reject。
+     */
+    copyText: function (text) {
+      return request("plugin:clipboard.write", {
+        text: text === undefined || text === null ? "" : String(text)
+      });
+    },
+
+    /**
+     * 用系统浏览器打开外部链接：Promise<true>。只接受 http/https 绝对地址，
+     * 宿主以 noopener,noreferrer 打开新标签；非法 scheme 时 reject（浏览器拦截弹窗不报错）。
+     */
+    openExternal: function (url) {
+      return request("plugin:external.open", { url: requireText("url", url) });
+    },
+
+    /**
+     * 让宿主把文本存成文件（触发浏览器下载）：Promise<true>。
+     *   saveFile(filename, content, mime?)
+     * 文件名由宿主清洗（去路径/控制字符、限长 200），内容上限 10 MiB，mime 缺省 text/plain。
+     */
+    saveFile: function (filename, content, mime) {
+      var payload = {
+        filename: filename === undefined || filename === null ? "" : String(filename),
+        content: content === undefined || content === null ? "" : String(content)
+      };
+      if (mime) payload.mime = String(mime);
+      return request("plugin:file.save", payload);
     },
 
     /** 只允许「切视图 / 打开条目」两种，其余键丢掉（沙箱不能揣任意 URL 进宿主路由） */
