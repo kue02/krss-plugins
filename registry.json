@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:23:58Z",
+  "generatedAt": "2026-12-30T12:26:08Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -972,42 +972,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/zhihucomments/v0.0.3/zhihucomments-0.0.3-darwin_amd64.zip",
-          "sha256": "4724b5e33c4f8442a8acdb2ab2cd02b9530643489abfbdc94d8fc26c85e6fc20",
-          "size": 3113886,
+          "sha256": "9b560fdb987483f2867ce38f32f702938a6550a538ad960f299ecf386faad3f3",
+          "size": 3122898,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "SesX5Wqr9RtqCCi9W-w8kQPvQkCptYRUiSnXlwZl94Nym7u3tm9FFDR83qKA-Dcl3_RIpEnKtfQL-VvHG_t_Bw"
+            "signature": "j1_noAjnYuyAtrA0W5y9DqDGcGbCE7TQoNkxDmpMyZslF7eGHJCmux-yPpZa6td9eiIGSyQz14Hf9o8bsiVfDA"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/zhihucomments/v0.0.3/zhihucomments-0.0.3-darwin_arm64.zip",
-          "sha256": "472a46cac109b2ec747824e2eeee393824cf53a4c0bbc51eed4f9fde28213f7c",
-          "size": 2881150,
+          "sha256": "fff4b92ed6e4213664efa8f4630c380801345307d579279c357af6bdecdd853f",
+          "size": 2886828,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "QWDvm9Ifxwc4NfpOBPpk7nP_nfDE91C7pFJZlqbcYaQXDS8mMyRLYN1iFlN7vQYl27O7WkA94p9bXC9BNh0TCw"
+            "signature": "qEdxGCu7f1nNfJMPZKhoiZNleHEHsU8MYVyr2kL2GWIHH-CDvcpBL-_SP_j2xOQafjhIDcJeIfYdmsKcnjN0Cw"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/zhihucomments/v0.0.3/zhihucomments-0.0.3-linux_amd64.zip",
-          "sha256": "1d90949180c18ef67717ba1c04e777c86388e2703a9630c49d0fc6478b89ba2a",
-          "size": 3078919,
+          "sha256": "2a9def8f1267ccc1807e940dd173d93641082bcd0803b88675384d21d40b9e9b",
+          "size": 3086065,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "zRKvYMC9Bw-S88kOA0quKmd0a-ndbp96g0Lu39V94GCWF7CF-myu011TlTj9zkWpe_9EEdieBc71jHFGNkdGBQ"
+            "signature": "O99s4laac5VTPofYG56NUD3yGlptUsL-Ofi5O3-L8lJekRgCbgKwO-i2o36ZPriZzKCRYYy1eo0L-tVn-xtpDw"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/zhihucomments/v0.0.3/zhihucomments-0.0.3-linux_arm64.zip",
-          "sha256": "e03b38f71da27551ef58f48e73a8b20209cd0935d86ea654a7a9f0fe58fdd389",
-          "size": 2785149,
+          "sha256": "1fc2f46cb7b9528e41b927f79f7d356aaf393cecaac7d76b6b65f078314cb5c9",
+          "size": 2789583,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "j1Fu5IISPJ11ZLLkoeH_dsicrWtz1Wn6jdynhaMiUQTiHXIq98y23jIaXcM4VPJUbky78PTCsWWxDxwf5Kl4AA"
+            "signature": "mi9MPyxlv4JEx6rT_T2KaJSn83ZDL6wZFDNRC0VECaEAfbI6tZePnbzriyqtNV1GSF0OkmxY1T49zw9wbr_bDA"
           }
         }
       },
