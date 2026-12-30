@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:09:03Z",
+  "generatedAt": "2026-12-30T12:10:39Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -450,42 +450,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/paper-screen/v0.0.1/paper-screen-0.0.1-darwin_amd64.zip",
-          "sha256": "b6c8da2a79e0560e9fec5da7948a0f6ad519275bae26e15b8f13a59f2308f12d",
-          "size": 2692631,
+          "sha256": "97a1cf37ea751628b500420ee91da1435743682beafad09bdbad88b483a65aef",
+          "size": 2699574,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "Usz8oZjdZkN-ghMQmuPjUX2p2_ashS9nV_5R296cx6OyiKCnmq-Pl7mA-gH3JoT1MI-LqF5JyeqEogTyD07xCg"
+            "signature": "ZjanQGVrrmhO-XAQvC7BTUmC6SmBhHIauj-jADsfmj4Rnhbb_TFa3w7NmQ261cmhiwRDorqHULDLZiViCjIVDw"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/paper-screen/v0.0.1/paper-screen-0.0.1-darwin_arm64.zip",
-          "sha256": "dc1bd107ea47dbb4fcf4560979f5d1489a38c44d4427b8eae90019c628545f2d",
-          "size": 2492621,
+          "sha256": "a3366fdb598bbeedde60dde17eb7783c90c156b9d8992a84884f5168a4ca86f8",
+          "size": 2499258,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "-kJSbnqKrN4moxDFKGAsc3VoIHcnCGlZ2AQWO1dGMrbvuIXf7mVSBHNNqyFg788E0rS8EsJuXa6Hs0AsInNhAA"
+            "signature": "ytQNpiJTErbfs8Xc7R3HZYd-VQKIHBLqUGLTJu3Sqgx_x3m6YYrooNgN6g8pkkOlQ5JSqB-YOfn5mZaLvy31Ag"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/paper-screen/v0.0.1/paper-screen-0.0.1-linux_amd64.zip",
-          "sha256": "e2b5c5ddf44603302dd8504fbdc704a168bed9e61d629602df47a60fac6dd482",
-          "size": 2663308,
+          "sha256": "cb81cdd40c6f0d6bdf2be8af8abdd8fc9d28d0417543073bee274954238378d2",
+          "size": 2669931,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "7dCtCr2ersZt6ldhsyxiRA6u2dHwasIbEJYJLARfWlhELlbIYQLF0y4sFI_RZ8GbDeygR5CYiu5UYceUFj1oCQ"
+            "signature": "rf1eCeaMAu7pmybFS234HeatsRMTxMntYxmUiZAsZn9MSORYpgf34tnG31nmeLEnVKSg8cd15KTw9PzgaI19Cw"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/paper-screen/v0.0.1/paper-screen-0.0.1-linux_arm64.zip",
-          "sha256": "c632c07b4a9e885b4dc4fc277ffd686061c367e59be5a7069db83842cdd7e0ee",
-          "size": 2412058,
+          "sha256": "f9e7af2f2b0cae6a906be541d8266b28dd43914c3d57f827f71340ccdf4cb4c4",
+          "size": 2418156,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "uYNL1Y_DjvhQtiQLrJ_6pcCJioueXCFvagUX5irJFSQw9QwVZc5a7F7N5D4KDrfHhn9_QXuBQVlo4TPB6L5eAQ"
+            "signature": "7QTE1zISs1PPjeXPLRlC2tM7rCfWVl9aEjcg6L124KQCMqHrzMuUB2NP7OXJu5jN3N00RhXJhrnDSLfDd8CQBA"
           }
         }
       },
