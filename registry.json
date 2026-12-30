@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:07:19Z",
+  "generatedAt": "2026-12-30T12:09:03Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -380,42 +380,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/miniflux/v0.0.2/miniflux-0.0.2-darwin_amd64.zip",
-          "sha256": "4cef60e098a8b9e5f4eaef4054b7aa45a8a67dc12b69d0ec082e314ab48c1770",
-          "size": 2937828,
+          "sha256": "34d7be1a1c96237cf6254224465abfddc998fc8e606a7b00bd384ad6edd42dc8",
+          "size": 2944584,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "xSiFwGucnyreLquZyM_Sf_aJU7QRGE6pMHb8v1dOl4xKN4-H1XbunW9n1nQT1p4qWhRipJ9pnTp0rD5Zfxt0Ag"
+            "signature": "QCCMnS7MRtA6PY3DU9tduS4mESr10703IJgHeOOCaNeioXHp6hv5AANUDPuwS35Si6840LR7gs7qdd3xhBwEDQ"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/miniflux/v0.0.2/miniflux-0.0.2-darwin_arm64.zip",
-          "sha256": "c44f3215e534f949728512cc07e34fa8f89c415ab558d241759e4cbfd5fddfaa",
-          "size": 2715056,
+          "sha256": "ca86a3273b0a1bbedab1ec8f14fc3d88deb4c3098f6fb1abe14df09cd20553bd",
+          "size": 2726461,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "ZdYgdg21TBzOXEKod7SlZp-KDyDVj-QSk6edDrpb1blOoqOJZ3POSUafY-MM4zsjQeAAPcOXIwXChDEGng2vCw"
+            "signature": "EG1THA9djwFHshumdaPSZoirVoqR35Dro_l6b0mV8X0udqnUiCMpTzHMCdG815XPttvfgbCfhPEKyL-gQ1qUCA"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/miniflux/v0.0.2/miniflux-0.0.2-linux_amd64.zip",
-          "sha256": "354648d9e63e7e944979eff1b6421074958bd059ad65bb34a7038a7b81d8cc91",
-          "size": 2902274,
+          "sha256": "dd305868d8001f0faffe91a34df7c81d8da347e89c59d6bcdd738b02a283ee4f",
+          "size": 2911423,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "3YaZW3tu_CqcTgllHSttDQ57ysCx29TRhMMs7K4_4D2-VmQJGCqkErntiQp2WD0CfuPI68j1M3KmFd7NEyrlAA"
+            "signature": "k7WvhFm07M0_uSHWAYy9_fQ0OcCuo3FgAcxYatgQZzerpB7VNp-YsT9xMGohbLvVj48D5MBwahxwFfDHQmWXCA"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/miniflux/v0.0.2/miniflux-0.0.2-linux_arm64.zip",
-          "sha256": "cf8a591fba1d0bc6a66637b2842149c18f0ec02d5cb64215ca247c2e46910df0",
-          "size": 2628625,
+          "sha256": "66f600ef81929d9043be788bc4fe614cd49f03ca9a1be799a8acb6a719e2a0f4",
+          "size": 2633591,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "PA7-hNlc3j6R1IaOkq6pLmJ_tMmTeoFDoumdY4bOzbyp3sn7RGN8IZ3RRXqD97X3hTwDPplnu-k48OpLKNy5BQ"
+            "signature": "N93jGXwjyN-YigYYNs-PxRXgkBZB-HGR4mn3cTHTmXgn2YhSE-5yI_kk6fNwHUxLSudMTNoMD0WGmKWpcZdEAg"
           }
         }
       },
