@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:18:43Z",
+  "generatedAt": "2026-12-30T12:20:11Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -774,42 +774,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.0.1/vscode-theme-store-0.0.1-darwin_amd64.zip",
-          "sha256": "ebb52ee4c9977ad22cf4eada9d9cf1c7d51c9abd66203d7ee69e76d9d456bc94",
-          "size": 3009346,
+          "sha256": "be5e91c5dd61aabd9a29372a1c6db8fa85551f295e2eaddefab712dc37fa7094",
+          "size": 3018529,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "h4MGjubf4V5BluUE3TzuWagcKGYvE5b3i__CU4YjPQFB6mM0R_MhyQKFae56tHUQuRnTR0RSUS2xQWnlK7vHCA"
+            "signature": "yHeeI4xag1DEoa8CNTeWnMdXlQ-_vtQazVcVXkTBkqRx5OawZTTUIu30YWomzsA7kANWjhD20wFI85xiVOXuDA"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.0.1/vscode-theme-store-0.0.1-darwin_arm64.zip",
-          "sha256": "2e3fd27a8095d9a889e4accea46fb46ba655ffb9f4eac86753bf2a0da75f0026",
-          "size": 2784476,
+          "sha256": "208c18faeaa1b76082e116a063091cd05d22572a8b0c1789514b5288c11e5d1d",
+          "size": 2791187,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "WC_eajEORVG9VmfypX12V3P8L1f2ow19_47bYHp0IWXft7ZZOtaatIm4zfkcNELNlq_Uyw8U5Bjg3bmK9yphCQ"
+            "signature": "RyFCl6ZZpalu5SGtSOVnI8DGcHJPo66ReX-_9hfQTCuMzN9SbWz1TPp0Bu-hH6LluFQumf5lWz6IL42Uc5pRBw"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.0.1/vscode-theme-store-0.0.1-linux_amd64.zip",
-          "sha256": "4b37e16b4e0f924cdce248a7a52b0bf53d3b360f3845a0e744a93cda52d2eb58",
-          "size": 2972886,
+          "sha256": "a406da7541f16edfc254429c245aadfba7b2e8b9c46fab10081dfed6108d6f79",
+          "size": 2980334,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "l-JXxeWFBpemqfscFtdXv7SEQcgd1Le__8lz2qYmwkF0wDad3YO4BxYpNu8lmLvcDrb6kTXIZkTr6orDr056CA"
+            "signature": "Zl1yWmSzVEF7mX1sSKM3AO4Zywe9Tztw0UWTy2fO9tCe8vhHH-ksLEW7QAtK2D4yVzqlKKBoF4--Jib8zAaODQ"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.0.1/vscode-theme-store-0.0.1-linux_arm64.zip",
-          "sha256": "12be178d2ef1a8620e2f42c6045268430a371da0b0be8be5c721cbfc5aa02638",
-          "size": 2693884,
+          "sha256": "3d6f6c36f01528baaa9765c9e4f04379b5458d94765c701d26d1bb98e793e1fd",
+          "size": 2698092,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "8eoczD4gyzAFZsDU2z0iIH6fVPj72hqW18-AgTrXoMPHsJAugnHII-WSz4-tjyOtgHXYm96lLGphTZR4YdtDCw"
+            "signature": "Fk_o9sBLNzBbYyJjqE_pbmBMwifLLuxR7nGnWbsAgssgjC7aFTNbMRmjvKcpMkRrKqreCPHXEypFWFlQlR0yAg"
           }
         }
       },
