@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:22:09Z",
+  "generatedAt": "2026-12-30T12:23:58Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -903,42 +903,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/youtubecomments/v0.0.2/youtubecomments-0.0.2-darwin_amd64.zip",
-          "sha256": "262de25ab06e86910651d115a943ee25e5788024a6e92b84425e6dd006ecea16",
-          "size": 2937555,
+          "sha256": "076be2a25ae21999a5bb53ce8809d5a149a9a35cab47dcef165993a426a9e26d",
+          "size": 2942390,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "D89Ou6bPU5gyl8gzlyT6o9s4fiaamQ0FuIAUdcGuHgzUfgunPvYmsadH4oIo3uCbsP9bQwL42qfnwB8EgOU3DA"
+            "signature": "tJLJcEtyQ88IdX1eTOVqMflyoqyRHDcAhThBk_QYPOHkXfZ4nnwpro9Yads6BwnhAqCSrF-6UCa1hU7S4RiDAA"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/youtubecomments/v0.0.2/youtubecomments-0.0.2-darwin_arm64.zip",
-          "sha256": "ee26c3a200a4ef1f9eb2f0754bd7ccf65132e6bfc7e23a3a16b6e1771ba07021",
-          "size": 2717005,
+          "sha256": "6e446eb15cdbb93b6f02dc10464f6caa32f3cdac717c88e3769e85412b3bc298",
+          "size": 2724563,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "H5h0dq8xOWbLLax4KUhVHWewxZmwZsg30trlQjMUNV13SQsQzCEO_vZ5wJpwm81PBLn6irsmTgZrgTIqP_yYBQ"
+            "signature": "S091bSyQZT7-suRkV2lJg_z8-OaG6dyZzjMPPhpgdaTtqAoks-Wm1kXZQW945G7xafWUO5EmekldbPpveyS2BQ"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/youtubecomments/v0.0.2/youtubecomments-0.0.2-linux_amd64.zip",
-          "sha256": "7c9cc7aadb6473a1c660589fade36397cf406adf53e8ae58abed5c392ec164d0",
-          "size": 2903017,
+          "sha256": "d6d3b75e58959a30d8579eca3a2e70b6887fc206e20dcbb3b92acbe6a52fa00b",
+          "size": 2912019,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "b79ZcknW9v6-3SMH0ZYRcEGfgjl913wMxAxQXjm6nJiEHgy1K9v3gUPxXpnNycsWyd_JMY2DXuow7JXd9ExHAg"
+            "signature": "zZV4ZCo3tIDUc_ifjeIcwhP_7e7rYXzg0vLEkLjc7w8xYNuU3r-oU4VhE6LTVoH_5ajw6N24UHVUr0cl0PbdDQ"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/youtubecomments/v0.0.2/youtubecomments-0.0.2-linux_arm64.zip",
-          "sha256": "d82a997bebce4b738cff89ac1fd0bf583553179ebabb778ec46f0a77e90b47cf",
-          "size": 2630158,
+          "sha256": "dec1a113a4012f19ce51e92dd86edb48c77713e5c718af03a3b4b50ee0f1275e",
+          "size": 2632131,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "t7vpgVnZYrDdzJW14mEAwYiFfHHhd0kUR9MinB8w8KLhZG4XHpM9Aqb0AYxbCy79ZZm1tVOkEYFDOR6Bjh8HCg"
+            "signature": "A88bNBBdCzugrQivxk6amZ_ewI4RDLOp5yEmPP5gsCjTFPJvQhqxZwYc6HkxmmrRt63xAG9i5yBfnlcBVqVdDw"
           }
         }
       },
