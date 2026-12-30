@@ -92,3 +92,42 @@ func TestDeclarative_PayloadsMarshalPlainJSON(t *testing.T) {
 	require.Contains(t, string(raw), `"type":"linkList"`)
 	require.Contains(t, string(raw), `"action":"settingsPanel"`)
 }
+
+func TestDeclarative_PanelTabsAndEditableInfoFieldsMarshal(t *testing.T) {
+	panel := plugin.PanelSpec{
+		Sections: []plugin.PanelSection{{
+			Type: "tabs",
+			Tabs: []plugin.PanelTabSpec{{
+				Key:   "fever",
+				Title: plugin.Plain("Fever API"),
+				Sections: []plugin.PanelSection{{
+					Type: "info",
+					Groups: []plugin.InfoGroupSpec{{
+						Key:   "fever",
+						Title: plugin.Plain("Fever API 配置"),
+						Items: []plugin.InfoItemSpec{{Key: "fever-url", Label: plugin.Plain("服务器地址"), Value: "https://example.test/fever/", Copyable: true}},
+						Fields: []plugin.FormField{
+							{Key: "feverUsername", Type: "text", Label: plugin.Plain("用户名"), Default: "krss", Required: true, Copyable: true},
+							{Key: "feverPassword", Type: "text", Label: plugin.Plain("密码"), Default: "secret", Required: true, Copyable: true},
+						},
+						Submit: &plugin.ActionSpec{Action: "saveSettings", Label: plugin.Plain("保存 Fever API 设置"), Surface: plugin.SurfaceSettingsSection},
+						Toggle: &plugin.PanelToggleSpec{Key: "feverEnabled", Checked: true, Action: plugin.ActionSpec{Action: "saveSettings"}},
+					}},
+				}},
+			}},
+		}},
+	}
+	raw, err := json.Marshal(panel)
+	require.NoError(t, err)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(raw, &got))
+	section := got["sections"].([]any)[0].(map[string]any)
+	require.Equal(t, "tabs", section["type"])
+	tab := section["tabs"].([]any)[0].(map[string]any)
+	require.Equal(t, "fever", tab["key"])
+	group := tab["sections"].([]any)[0].(map[string]any)["groups"].([]any)[0].(map[string]any)
+	fields := group["fields"].([]any)
+	require.Len(t, fields, 2)
+	require.Equal(t, true, fields[0].(map[string]any)["copyable"])
+	require.Equal(t, "saveSettings", group["submit"].(map[string]any)["action"])
+}

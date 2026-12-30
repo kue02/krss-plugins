@@ -719,26 +719,20 @@ func TestPluginPanelAndActions(t *testing.T) {
 	assert.Equal(t, plugin.ResultKindPanel, res.Kind)
 	var panel plugin.PanelSpec
 	require.NoError(t, json.Unmarshal(res.Payload, &panel))
-	require.Len(t, panel.Sections, 2)
-	info := panel.Sections[0]
-	assert.Equal(t, "info", info.Type)
-	assert.Equal(t, "客户端接入", info.Title.Literal)
-	require.Len(t, info.Groups, 2)
+	require.Len(t, panel.Sections, 1)
+	tabsSection := panel.Sections[0]
+	assert.Equal(t, "tabs", tabsSection.Type)
+	require.Len(t, tabsSection.Tabs, 2)
+	assert.Equal(t, []string{"fever", "greader"}, []string{tabsSection.Tabs[0].Key, tabsSection.Tabs[1].Key})
+	assert.Equal(t, "Fever API", tabsSection.Tabs[0].Title.Literal)
+	assert.Equal(t, "Google Reader API", tabsSection.Tabs[1].Title.Literal)
 
-	gReaderGroup := info.Groups[0]
-	feverGroup := info.Groups[1]
-	require.Len(t, gReaderGroup.Items, 3)
-	require.NotNil(t, gReaderGroup.Toggle)
-	assert.Equal(t, "greaderEnabled", gReaderGroup.Toggle.Key)
-	assert.True(t, gReaderGroup.Toggle.Checked)
-	require.Len(t, gReaderGroup.Actions, 1)
-	assert.Equal(t, "rotateGReaderPassword", gReaderGroup.Actions[0].Action)
-	assert.Equal(t, testBaseURL+"/api/greader.php", gReaderGroup.Items[0].Value)
-	assert.Equal(t, "krss", gReaderGroup.Items[1].Value)
-	gPassword := gReaderGroup.Items[2].Value
-	assert.GreaterOrEqual(t, len(gPassword), 24)
-
-	require.Len(t, feverGroup.Items, 5)
+	require.Len(t, tabsSection.Tabs[0].Sections, 1)
+	feverInfo := tabsSection.Tabs[0].Sections[0]
+	assert.Equal(t, "info", feverInfo.Type)
+	require.Len(t, feverInfo.Groups, 1)
+	feverGroup := feverInfo.Groups[0]
+	require.Len(t, feverGroup.Items, 3)
 	require.NotNil(t, feverGroup.Toggle)
 	assert.Equal(t, "feverEnabled", feverGroup.Toggle.Key)
 	assert.True(t, feverGroup.Toggle.Checked)
@@ -748,17 +742,45 @@ func TestPluginPanelAndActions(t *testing.T) {
 	assert.Equal(t, testBaseURL+"/api/fever.php", feverGroup.Items[1].Value)
 	// hint 不得把标点粘在地址上
 	assert.NotContains(t, feverGroup.Items[1].Hint.Literal, "/api/fever.php。")
-	assert.Equal(t, "krss", feverGroup.Items[2].Value)
-	fPassword := feverGroup.Items[3].Value
+	require.Len(t, feverGroup.Fields, 2)
+	assert.Equal(t, []string{"feverUsername", "feverPassword"},
+		[]string{feverGroup.Fields[0].Key, feverGroup.Fields[1].Key})
+	assert.True(t, feverGroup.Fields[0].Copyable)
+	assert.True(t, feverGroup.Fields[1].Copyable)
+	assert.Equal(t, "krss", feverGroup.Fields[0].Default)
+	fPassword, ok := feverGroup.Fields[1].Default.(string)
+	require.True(t, ok)
 	assert.GreaterOrEqual(t, len(fPassword), 24)
+	assert.Equal(t, md5hex("krss:"+fPassword), feverGroup.Items[2].Value)
+	require.NotNil(t, feverGroup.Submit)
+	assert.Equal(t, "saveSettings", feverGroup.Submit.Action)
+	assert.Equal(t, "保存 Fever API 设置", feverGroup.Submit.Label.Literal)
+	require.Len(t, tabsSection.Tabs[1].Sections, 1)
+	gInfo := tabsSection.Tabs[1].Sections[0]
+	assert.Equal(t, "info", gInfo.Type)
+	require.Len(t, gInfo.Groups, 1)
+	gReaderGroup := gInfo.Groups[0]
+	require.Len(t, gReaderGroup.Items, 1)
+	require.NotNil(t, gReaderGroup.Toggle)
+	assert.Equal(t, "greaderEnabled", gReaderGroup.Toggle.Key)
+	assert.True(t, gReaderGroup.Toggle.Checked)
+	require.Len(t, gReaderGroup.Actions, 1)
+	assert.Equal(t, "rotateGReaderPassword", gReaderGroup.Actions[0].Action)
+	assert.Equal(t, testBaseURL+"/api/greader.php", gReaderGroup.Items[0].Value)
+	assert.True(t, gReaderGroup.Items[0].Copyable)
+	require.Len(t, gReaderGroup.Fields, 2)
+	assert.Equal(t, []string{"greaderUsername", "greaderPassword"},
+		[]string{gReaderGroup.Fields[0].Key, gReaderGroup.Fields[1].Key})
+	assert.True(t, gReaderGroup.Fields[0].Copyable)
+	assert.True(t, gReaderGroup.Fields[1].Copyable)
+	assert.Equal(t, "krss", gReaderGroup.Fields[0].Default)
+	gPassword, ok := gReaderGroup.Fields[1].Default.(string)
+	require.True(t, ok)
+	assert.GreaterOrEqual(t, len(gPassword), 24)
 	assert.NotEqual(t, gPassword, fPassword)
-	assert.Equal(t, md5hex("krss:"+fPassword), feverGroup.Items[4].Value)
-
-	form := panel.Sections[1]
-	assert.Equal(t, "form", form.Type)
-	require.Len(t, form.Fields, 4)
-	assert.Equal(t, []string{"greaderUsername", "greaderPassword", "feverUsername", "feverPassword"},
-		[]string{form.Fields[0].Key, form.Fields[1].Key, form.Fields[2].Key, form.Fields[3].Key})
+	require.NotNil(t, gReaderGroup.Submit)
+	assert.Equal(t, "saveSettings", gReaderGroup.Submit.Action)
+	assert.Equal(t, "保存 Google Reader API 设置", gReaderGroup.Submit.Label.Literal)
 	require.NotNil(t, panel.Refresh)
 	assert.Equal(t, "settingsPanel", panel.Refresh.Action)
 
@@ -797,18 +819,24 @@ func TestPluginPanelAndActions(t *testing.T) {
 	assert.False(t, loaded.GReaderEnabled)
 	assert.True(t, loaded.FeverEnabled)
 
-	// 关闭 Google Reader 后，面板隐藏其字段与连接信息组内容（折叠由宿主渲染）
+	// 关闭 Google Reader 后，对应标签页的分组开关为 false（折叠由宿主渲染），字段默认值随保存更新
 	res, err = panelAction.(plugin.Invoker).Invoke(context.Background(), invokeReq)
 	require.NoError(t, err)
 	var collapsed plugin.PanelSpec
 	require.NoError(t, json.Unmarshal(res.Payload, &collapsed))
-	require.Len(t, collapsed.Sections, 2)
-	require.Len(t, collapsed.Sections[0].Groups, 2)
-	assert.False(t, collapsed.Sections[0].Groups[0].Toggle.Checked)
-	assert.True(t, collapsed.Sections[0].Groups[1].Toggle.Checked)
-	require.Len(t, collapsed.Sections[1].Fields, 2)
-	assert.Equal(t, "feverUsername", collapsed.Sections[1].Fields[0].Key)
-	assert.Equal(t, "feverPassword", collapsed.Sections[1].Fields[1].Key)
+	require.Len(t, collapsed.Sections, 1)
+	require.Len(t, collapsed.Sections[0].Tabs, 2)
+	require.Len(t, collapsed.Sections[0].Tabs[0].Sections[0].Groups, 1)
+	feverGroup = collapsed.Sections[0].Tabs[0].Sections[0].Groups[0]
+	assert.True(t, feverGroup.Toggle.Checked)
+	assert.Equal(t, "bob@example.com", feverGroup.Fields[0].Default)
+	assert.Equal(t, "f-pass-456", feverGroup.Fields[1].Default)
+	assert.Equal(t, md5hex("bob@example.com:f-pass-456"), feverGroup.Items[2].Value)
+	require.Len(t, collapsed.Sections[0].Tabs[1].Sections[0].Groups, 1)
+	gReaderGroup = collapsed.Sections[0].Tabs[1].Sections[0].Groups[0]
+	assert.False(t, gReaderGroup.Toggle.Checked)
+	assert.Equal(t, "alice@example.com", gReaderGroup.Fields[0].Default)
+	assert.Equal(t, "g-pass-123", gReaderGroup.Fields[1].Default)
 
 	// 非法用户名 / 密码
 	_, err = saveAction.(plugin.Invoker).Invoke(context.Background(), plugin.InvokeRequest{
@@ -949,7 +977,7 @@ func TestMetaAndManifestConsistency(t *testing.T) {
 	p, _, _, _ := newTestFixture()
 	meta := p.Meta()
 	assert.Equal(t, "reader-api", meta.ID)
-	assert.Equal(t, "阅读器 API", meta.Name)
+	assert.Equal(t, "Google Reader API、Fever API 适配", meta.Name)
 	assert.Equal(t, "0.0.1", meta.Version)
 	assert.Equal(t, "0.1.7", meta.SDKVersion)
 	assert.Equal(t, "1.4.8", meta.MinHostVersion)

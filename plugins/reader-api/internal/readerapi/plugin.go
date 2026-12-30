@@ -17,7 +17,7 @@ import (
 
 const (
 	pluginID       = "reader-api"
-	pluginName     = "阅读器 API"
+	pluginName     = "Google Reader API、Fever API 适配"
 	pluginVersion  = "0.0.1"
 	sdkVersion     = "0.1.7"
 	minHostVersion = "1.4.8"
@@ -72,7 +72,7 @@ func defaultConfig() Config {
 	}
 }
 
-// Plugin 阅读器 API 插件本体。
+// Plugin Google Reader API、Fever API 适配插件本体。
 type Plugin struct {
 	host  Host
 	store Store
@@ -134,8 +134,8 @@ func (p *Plugin) Meta() plugin.Meta {
 // Actions 返回界面桥 / 面板可调用的动作。
 func (p *Plugin) Actions() []plugin.Action {
 	return []plugin.Action{
-		&action{p: p, id: "settingsPanel", label: "阅读器 API 设置面板"},
-		&action{p: p, id: "saveSettings", label: "保存阅读器 API 设置"},
+		&action{p: p, id: "settingsPanel", label: "Google Reader API、Fever API 适配设置面板"},
+		&action{p: p, id: "saveSettings", label: "保存 Google Reader API、Fever API 适配设置"},
 		&action{p: p, id: "rotateGReaderPassword", label: "重新生成 Google Reader API 密码"},
 		&action{p: p, id: "rotateFeverPassword", label: "重新生成 Fever API 密码"},
 	}
@@ -157,7 +157,7 @@ func (p *Plugin) Contributions() []plugin.Contribution {
 			ID:        "act-save-settings",
 			Surface:   plugin.SurfaceSettingsSection,
 			Action:    "saveSettings",
-			Label:     "保存阅读器 API 设置",
+			Label:     "保存 Google Reader API、Fever API 适配设置",
 			Selection: plugin.SelectionNone,
 		},
 		{
@@ -197,7 +197,7 @@ func (a *action) Label() string          { return a.label }
 func (a *action) Fields() []plugin.Field { return nil }
 
 func (a *action) Execute(context.Context, plugin.ActionRequest) error {
-	return errors.New("阅读器 API 动作请在「设置 → 插件」面板中使用")
+	return errors.New("Google Reader API、Fever API 适配动作请在「设置 → 插件」面板中使用")
 }
 
 func jsonPayload(v any) (json.RawMessage, error) {

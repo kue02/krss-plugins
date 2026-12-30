@@ -1,6 +1,6 @@
 {
   "id": "reader-api",
-  "name": "阅读器 API",
+  "name": "Google Reader API、Fever API 适配",
   "description": "把 Krss 开放为 Google Reader API 与 Fever API 服务端，供 Reeder、NetNewsWire、ReadYou、Fluent Reader 等第三方阅读器连接。",
   "version": "0.0.1",
   "sdkVersion": "0.1.7",
@@ -52,7 +52,7 @@
       "id": "act-save-settings",
       "surface": "settings.section",
       "action": "saveSettings",
-      "label": "保存阅读器 API 设置",
+      "label": "保存 Google Reader API、Fever API 适配设置",
       "selection": "none"
     },
     {
