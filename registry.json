@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:26:08Z",
+  "generatedAt": "2026-12-30T12:43:15Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -25,6 +25,32 @@
         },
         {
           "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#githubavatar"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "yyds",
+      "name": "YYDS！必装",
+      "description": "B 站 / YouTube 评论、RSSHub 适配、GitHub 头像与纸感屏幕，装机必备五件套。",
+      "author": "Krss",
+      "icon": "package",
+      "homepage": "https://github.com/kue02/krss-plugins",
+      "plugins": [
+        {
+          "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#bilicomments"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#youtubecomments"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#rsshub"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#githubavatar"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#paper-screen"
         }
       ]
     }
