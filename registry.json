@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:04:03Z",
+  "generatedAt": "2026-12-30T12:05:41Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -248,42 +248,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/deepl/v0.0.3/deepl-0.0.3-darwin_amd64.zip",
-          "sha256": "3e698f87cf1826cb949a7706df60b7dfa50f43db01da0c3282109d68b465bd4c",
-          "size": 2897712,
+          "sha256": "e45dbb7960451ffdb26897ea71ccaebc52d078370220ba236fadfe0e0c6b3230",
+          "size": 2900105,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "LboFuusqOobRZ7a4hBfwia7sthPoXF27yVkeUD9i6w5xUurMYxvh2lhBznyztlQ-FbdoM5j4hVlODcMJ0aWoDg"
+            "signature": "hauKdlhQkwWAiFChC8Rb_loUECZnoh-s4gwOs1H7j-uMaQPGXterUIPzy_4-Uv8aJuQcIrE00w1GD6RDoMnZAw"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/deepl/v0.0.3/deepl-0.0.3-darwin_arm64.zip",
-          "sha256": "502e18332649e382ad41f768ed761cb7016b07b85998396e9948fbcc470bb9bc",
-          "size": 2682264,
+          "sha256": "8886bb632907f438575adc3a059af3c96f36d89db57b84aa765c0a02ca1734b1",
+          "size": 2687842,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "xcRActmgJSISq2TI6STnxHwNUo8D_e13Gbm_YAM0ippgDkPWVq6kr9iYfOHfPvjOSf9IC0_muSM76hTrUHZSAw"
+            "signature": "KY1SG1eZD0UzNEFHvTWhPUK9kRkT7oY3yvmVhLl35CTXNjwqR8dpMk4HjTbvuv44GQei3XIPVoo9ZuTAGM6FAg"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/deepl/v0.0.3/deepl-0.0.3-linux_amd64.zip",
-          "sha256": "7034f1859dcd84a02eaa345339d87dbfc0d84aeb60f2d65e562fd068da542960",
-          "size": 2866932,
+          "sha256": "38fff0916d9842621830c8b3fe12c37abff777dbba63f1d835403cfedf72eb87",
+          "size": 2871974,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "Zztmkuwg8zXHaQ92pRzMfuDUP-ocPa7Ng0Lb2rRa3-hYIg3kgKPMrBGb3WVDsnZdr0UNiW7NFTb2uD2dFa6QAA"
+            "signature": "N8S7y3IFxtgyB3uvCE4O-3A7C3kFSCvdGossDXE8mtAe5pyravnoYaaCsSPa7Vi9rDFkCSliAnvaJBdobEDXDQ"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/deepl/v0.0.3/deepl-0.0.3-linux_arm64.zip",
-          "sha256": "25caca806830c797a22ab157c573dd1f583ccbcf75b80659ab2def7ce0977f63",
-          "size": 2594015,
+          "sha256": "bcd954e191ff9d96e575c1a4b8bf1f4b54c75ac53e1cf6548391b0c18858c58c",
+          "size": 2597183,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "9avxoaDz-ve5Pd-FAjA_jkNKosjBepBkivGKjub12BRs1p-HpXiIO9FSkKySK3C01rKBzDoQKfjqv3geQmjxCg"
+            "signature": "8Pgaww5CDX0LQqd3bcXI3JmEkj0oGnoofltvF-PTOag6b711zTwDoqjhNE5Aa-p9pJ7kFZOZ4sjBW2oU4V-RCg"
           }
         }
       },
