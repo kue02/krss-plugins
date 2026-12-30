@@ -10,10 +10,6 @@ import (
 	"github.com/kue02/krss/sdk/plugin"
 )
 
-// PermissionScreenWrite 宿主整页效果权限词（screen.write）。
-// SDK 权限词表尚未发版，先用字面量 + 注释；与宿主授权链路按字符串精确匹配。
-const PermissionScreenWrite = "screen.write"
-
 //go:embed all:ui
 var uiFS embed.FS
 

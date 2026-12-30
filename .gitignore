@@ -32,5 +32,8 @@ plugins/**
 !plugins/**/templates/**
 !plugins/**/internal/**/templates/**
 
+# 插件纯函数单测（Node 原生测试，不放进 ui/ 避免随 go:embed 进包）
+!plugins/**/internal/**/*.test.cjs
+
 # 本地多代理 worktree 目录
 .agents/

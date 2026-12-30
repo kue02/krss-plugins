@@ -56,13 +56,14 @@ func TestManifestFields(t *testing.T) {
 	require.Equal(t, "1.4.8", m.MinHostVersion)
 	require.Equal(t, plugin.TransportHTTP, m.Transport)
 	require.Contains(t, m.Permissions, "ui:custom")
-	require.Contains(t, m.Permissions, "screen.write")
+	require.Contains(t, m.Permissions, plugin.PermissionScreenWrite)
+	require.True(t, plugin.IsValidPermission(plugin.PermissionScreenWrite))
 
 	require.Len(t, m.Areas, 1)
 	require.Equal(t, "settings.appearance", string(m.Areas[0].Area))
 	require.Equal(t, "entry", m.Areas[0].Variant)
 	require.Equal(t, "open", m.Areas[0].Action)
-	require.Contains(t, m.Areas[0].RequirePermissions, "screen.write")
+	require.Contains(t, m.Areas[0].RequirePermissions, plugin.PermissionScreenWrite)
 
 	require.Len(t, m.Contributions, 1)
 	require.Equal(t, plugin.SurfaceSettingsSection, m.Contributions[0].Surface)
@@ -143,7 +144,7 @@ func TestUIAssets(t *testing.T) {
 	ui, ok := newPlugin(t).(plugin.UIAssets)
 	require.True(t, ok)
 	fsys := ui.UIAssets()
-	for _, name := range []string{"index.html", "app.js", "style.css"} {
+	for _, name := range []string{"index.html", "app.js", "core.js", "style.css"} {
 		f, err := fsys.Open(name)
 		require.NoError(t, err, "缺界面资源 %s", name)
 		require.NoError(t, f.Close())
