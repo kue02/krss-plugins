@@ -304,7 +304,8 @@
 
       var label = document.createElement("span");
       label.className = "ps-tone-label";
-      label.textContent = t("tone." + id);
+      // 内部色调 id 是 custom，字典键沿用 Papiro 的 tone.color（「任意色 / Color」）
+      label.textContent = t("tone." + (id === "custom" ? "color" : id));
 
       btn.appendChild(swatch);
       btn.appendChild(label);

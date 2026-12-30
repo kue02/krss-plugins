@@ -35,6 +35,8 @@
   border-radius: 50%;
   border: 2px solid transparent;
   box-sizing: border-box;
+  /* 浅色面板上 Natural 的纯白圆几乎看不见：内描边常驻一层极细分割线 */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground, #1c1c1e) 14%, transparent);
 }
 
 .ps-tone[aria-pressed="true"] .ps-swatch {
