@@ -62,7 +62,7 @@ func TestManifestMatchesMeta(t *testing.T) {
 	for _, action := range p.Actions() {
 		actionIDs[action.ID()] = true
 	}
-	require.Len(t, manifest.Contributions, 3)
+	require.Len(t, manifest.Contributions, 4)
 	for _, contrib := range manifest.Contributions {
 		assert.True(t, actionIDs[contrib.Action], "contribution action %q must exist", contrib.Action)
 	}

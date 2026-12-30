@@ -56,10 +56,17 @@
       "selection": "none"
     },
     {
-      "id": "act-rotate-password",
+      "id": "act-rotate-greader-password",
       "surface": "settings.section",
-      "action": "rotatePassword",
-      "label": "重新生成阅读器 API 专用密码",
+      "action": "rotateGReaderPassword",
+      "label": "重新生成 Google Reader API 密码",
+      "selection": "none"
+    },
+    {
+      "id": "act-rotate-fever-password",
+      "surface": "settings.section",
+      "action": "rotateFeverPassword",
+      "label": "重新生成 Fever API 密码",
       "selection": "none"
     }
   ],

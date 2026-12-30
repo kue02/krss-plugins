@@ -24,7 +24,7 @@ func feverAuthOK(cfg Config, values url.Values) bool {
 	if constantTimeEqual(strings.ToLower(key), expected) {
 		return true
 	}
-	return constantTimeEqual(key, cfg.Password)
+	return constantTimeEqual(key, cfg.FeverPassword)
 }
 
 func parseCommaInts(raw string) []int64 {
@@ -92,12 +92,12 @@ func (p *Plugin) serveFever(ctx context.Context, cfg Config, req plugin.APIHTTPR
 		return ok
 	}
 	if requested("groups") || requested("feeds") {
-		groups, feedsGroups := feverGroups(cat)
+		groups, feedsGroups := p.feverGroups(ctx, cat)
 		if requested("groups") {
 			resp["groups"] = groups
 		}
 		if requested("feeds") {
-			resp["feeds"] = feverFeeds(cat)
+			resp["feeds"] = p.feverFeeds(ctx, cat)
 		}
 		resp["feeds_groups"] = feedsGroups
 	}
@@ -134,27 +134,39 @@ func (p *Plugin) serveFever(ctx context.Context, cfg Config, req plugin.APIHTTPR
 
 func (p *Plugin) feverUnreadIDs(ctx context.Context) ([]string, error) {
 	unread := true
-	return p.host.HostEntryIDs(ctx, plugin.HostEntryIDsQuery{UnreadOnly: &unread})
+	ids, err := p.host.HostEntryIDs(ctx, plugin.HostEntryIDsQuery{UnreadOnly: &unread})
+	if err != nil {
+		return nil, err
+	}
+	return p.feverCompactIDs(ctx, feverIDKindEntry, ids), nil
 }
 
 func (p *Plugin) feverSavedIDs(ctx context.Context) ([]string, error) {
-	return p.host.HostEntryIDs(ctx, plugin.HostEntryIDsQuery{StarredOnly: true})
-}
-
-func feverGroupID(folder plugin.HostFolder) (int64, bool) {
-	id, err := strconv.ParseInt(strings.TrimSpace(folder.ID), 10, 64)
-	if err != nil || id <= 0 {
-		return 0, false
+	ids, err := p.host.HostEntryIDs(ctx, plugin.HostEntryIDsQuery{StarredOnly: true})
+	if err != nil {
+		return nil, err
 	}
-	return id, true
+	return p.feverCompactIDs(ctx, feverIDKindEntry, ids), nil
 }
 
-func feverGroups(cat *catalog) ([]map[string]any, []map[string]any) {
+func (p *Plugin) feverCompactIDs(ctx context.Context, kind string, hostIDs []string) []string {
+	out := make([]string, 0, len(hostIDs))
+	for _, raw := range hostIDs {
+		id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+		if err != nil || id <= 0 {
+			continue
+		}
+		out = append(out, strconv.FormatInt(p.feverIDA(ctx, kind, id), 10))
+	}
+	return out
+}
+
+func (p *Plugin) feverGroups(ctx context.Context, cat *catalog) ([]map[string]any, []map[string]any) {
 	groups := make([]map[string]any, 0, len(cat.folders))
 	feedsGroups := make([]map[string]any, 0)
 	for _, folder := range cat.folders {
-		groupID, ok := feverGroupID(folder)
-		if !ok {
+		groupHostID, err := strconv.ParseInt(strings.TrimSpace(folder.ID), 10, 64)
+		if err != nil || groupHostID <= 0 {
 			continue
 		}
 		title := cat.folderPath[folder.ID]
@@ -162,26 +174,26 @@ func feverGroups(cat *catalog) ([]map[string]any, []map[string]any) {
 			title = folder.Name
 		}
 		groups = append(groups, map[string]any{
-			"id":    groupID,
+			"id":    p.feverIDA(ctx, feverIDKindFolder, groupHostID),
 			"title": title,
 		})
 		var feedIDs []string
 		for _, feed := range cat.feeds {
 			if strings.TrimSpace(feed.FolderID) == folder.ID {
-				if _, err := strconv.ParseInt(feed.ID, 10, 64); err == nil {
-					feedIDs = append(feedIDs, feed.ID)
+				if feedID, err := strconv.ParseInt(strings.TrimSpace(feed.ID), 10, 64); err == nil && feedID > 0 {
+					feedIDs = append(feedIDs, strconv.FormatInt(p.feverIDA(ctx, feverIDKindFeed, feedID), 10))
 				}
 			}
 		}
 		feedsGroups = append(feedsGroups, map[string]any{
-			"group_id": groupID,
+			"group_id": p.feverIDA(ctx, feverIDKindFolder, groupHostID),
 			"feed_ids": strings.Join(feedIDs, ","),
 		})
 	}
 	return groups, feedsGroups
 }
 
-func feverFeeds(cat *catalog) []map[string]any {
+func (p *Plugin) feverFeeds(ctx context.Context, cat *catalog) []map[string]any {
 	type feedWithID struct {
 		id   int64
 		feed plugin.HostFeed
@@ -189,7 +201,7 @@ func feverFeeds(cat *catalog) []map[string]any {
 	list := make([]feedWithID, 0, len(cat.feeds))
 	for _, feed := range cat.feeds {
 		id, err := strconv.ParseInt(strings.TrimSpace(feed.ID), 10, 64)
-		if err != nil {
+		if err != nil || id <= 0 {
 			continue
 		}
 		list = append(list, feedWithID{id: id, feed: feed})
@@ -202,9 +214,10 @@ func feverFeeds(cat *catalog) []map[string]any {
 		if t := parseTimeField(feed.LastFetchedAt); !t.IsZero() {
 			lastUpdated = t.Unix()
 		}
+		compact := p.feverIDA(ctx, feverIDKindFeed, item.id)
 		out = append(out, map[string]any{
-			"id":                   item.id,
-			"favicon_id":           item.id,
+			"id":                   compact,
+			"favicon_id":           compact,
 			"title":                feed.Title,
 			"url":                  feed.URL,
 			"site_url":             feed.SiteURL,
@@ -215,8 +228,8 @@ func feverFeeds(cat *catalog) []map[string]any {
 	return out
 }
 
-// feverFeedFilter 解析 feed_ids / group_ids：返回过滤后的 feed ID 列表与是否命中为空。
-func feverFeedFilter(cat *catalog, values url.Values) (feedIDs []string, empty bool) {
+// feverFeedFilter 解析 feed_ids / group_ids（Fever 侧压缩 ID）：返回过滤后的宿主 feed ID 列表与是否命中为空。
+func (p *Plugin) feverFeedFilter(ctx context.Context, cat *catalog, values url.Values) (feedIDs []string, empty bool) {
 	if raw := strings.TrimSpace(firstValue(values, "feed_ids")); raw != "" {
 		ids := parseCommaInts(raw)
 		if len(ids) == 0 {
@@ -230,7 +243,8 @@ func feverFeedFilter(cat *catalog, values url.Values) (feedIDs []string, empty b
 			if id <= 0 {
 				continue
 			}
-			key := strconv.FormatInt(id, 10)
+			hostID := p.feverHostID(ctx, feverIDKindFeed, id)
+			key := strconv.FormatInt(hostID, 10)
 			if _, ok := cat.feedByID[key]; ok && !seen[key] {
 				seen[key] = true
 				feedIDs = append(feedIDs, key)
@@ -255,7 +269,8 @@ func feverFeedFilter(cat *catalog, values url.Values) (feedIDs []string, empty b
 				// -1 = sparks，忽略。
 				continue
 			}
-			key := strconv.FormatInt(groupID, 10)
+			hostID := p.feverHostID(ctx, feverIDKindFolder, groupID)
+			key := strconv.FormatInt(hostID, 10)
 			folder, ok := cat.folderByID[key]
 			if !ok {
 				continue
@@ -283,7 +298,7 @@ func (p *Plugin) feverItems(ctx context.Context, cat *catalog, values url.Values
 	}
 	total := totalRes.Total
 
-	feedIDs, emptyFilter := feverFeedFilter(cat, values)
+	feedIDs, emptyFilter := p.feverFeedFilter(ctx, cat, values)
 	if emptyFilter {
 		return []map[string]any{}, total, nil
 	}
@@ -303,7 +318,9 @@ func (p *Plugin) feverItems(ctx context.Context, cat *catalog, values url.Values
 		var wanted []string
 		for _, id := range ids {
 			if id > 0 {
-				wanted = append(wanted, strconv.FormatInt(id, 10))
+				if hostID := p.feverHostID(ctx, feverIDKindEntry, id); hostID > 0 {
+					wanted = append(wanted, strconv.FormatInt(hostID, 10))
+				}
 			}
 		}
 		entries, err = p.fetchEntriesByIDs(ctx, wanted)
@@ -334,13 +351,17 @@ func (p *Plugin) feverItems(ctx context.Context, cat *catalog, values url.Values
 		}
 		switch {
 		case hasMaxID:
-			if n, err := strconv.ParseInt(strings.TrimSpace(firstValue(values, "max_id")), 10, 64); err == nil && n > 0 {
-				hq.BeforeID = strconv.FormatInt(n, 10)
+			if n, err := strconv.ParseInt(strings.TrimSpace(firstValue(values, "max_id")), 10, 64); err == nil && n > 0 && n < feverMaxSafeID {
+				if hostID := p.feverHostID(ctx, feverIDKindEntry, n); hostID > 0 {
+					hq.BeforeID = strconv.FormatInt(hostID, 10)
+				}
 			}
 		case hasSinceID:
 			hq.Sort = "id_asc"
-			if n, err := strconv.ParseInt(strings.TrimSpace(firstValue(values, "since_id")), 10, 64); err == nil && n > 0 {
-				hq.AfterID = strconv.FormatInt(n, 10)
+			if n, err := strconv.ParseInt(strings.TrimSpace(firstValue(values, "since_id")), 10, 64); err == nil && n > 0 && n < feverMaxSafeID {
+				if hostID := p.feverHostID(ctx, feverIDKindEntry, n); hostID > 0 {
+					hq.AfterID = strconv.FormatInt(hostID, 10)
+				}
 			}
 		}
 		res, err := p.host.HostEntriesPage(ctx, hq)
@@ -372,9 +393,11 @@ func (p *Plugin) feverItems(ctx context.Context, cat *catalog, values url.Values
 		if entry.Read {
 			isRead = 1
 		}
+		entryHostID := entryIDInt(entry.ID)
+		feedHostID := entryIDInt(entry.FeedID)
 		out = append(out, map[string]any{
-			"id":              entryIDInt(entry.ID),
-			"feed_id":         entryIDInt(entry.FeedID),
+			"id":              p.feverIDA(ctx, feverIDKindEntry, entryHostID),
+			"feed_id":         p.feverIDA(ctx, feverIDKindFeed, feedHostID),
 			"title":           entry.Title,
 			"author":          entry.Author,
 			"html":            htmlContent,
@@ -407,7 +430,11 @@ func (p *Plugin) processFeverMark(ctx context.Context, values url.Values) (strin
 			if err != nil || n <= 0 {
 				return
 			}
-			ids = append(ids, strconv.FormatInt(n, 10))
+			hostID := p.feverHostID(ctx, feverIDKindEntry, n)
+			if hostID <= 0 {
+				return
+			}
+			ids = append(ids, strconv.FormatInt(hostID, 10))
 		}
 		for _, part := range strings.Split(firstValue(values, "id"), ",") {
 			addID(part)
@@ -450,7 +477,11 @@ func (p *Plugin) processFeverMark(ctx context.Context, values url.Values) (strin
 		if err != nil || feedID <= 0 {
 			return "", nil
 		}
-		req := plugin.HostMarkAllReadRequest{FeedID: strconv.FormatInt(feedID, 10)}
+		hostFeedID := p.feverHostID(ctx, feverIDKindFeed, feedID)
+		if hostFeedID <= 0 {
+			return "", nil
+		}
+		req := plugin.HostMarkAllReadRequest{FeedID: strconv.FormatInt(hostFeedID, 10)}
 		if raw := strings.TrimSpace(firstValue(values, "before")); raw != "" {
 			if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n > 0 {
 				req.Before = time.Unix(n, 0).UTC().Format(time.RFC3339)
@@ -473,7 +504,11 @@ func (p *Plugin) processFeverMark(ctx context.Context, values url.Values) (strin
 		}
 		req := plugin.HostMarkAllReadRequest{}
 		if groupID > 0 {
-			req.FolderID = strconv.FormatInt(groupID, 10)
+			hostGroupID := p.feverHostID(ctx, feverIDKindFolder, groupID)
+			if hostGroupID <= 0 {
+				return "", nil
+			}
+			req.FolderID = strconv.FormatInt(hostGroupID, 10)
 		}
 		if raw := strings.TrimSpace(firstValue(values, "before")); raw != "" {
 			if n, err := strconv.ParseInt(raw, 10, 64); err == nil && n > 0 {

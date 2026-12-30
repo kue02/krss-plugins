@@ -139,13 +139,24 @@ type InfoItemSpec struct {
 	Copyable bool   `json:"copyable,omitempty"`
 }
 
+// PanelToggleSpec 信息组标题行右侧的开关：Checked 为当前状态，切换时宿主调用 Action，
+// 并把 {Key: 新状态} 合并进 Action.Params；Checked=false 时该组内容折叠不渲染。
+type PanelToggleSpec struct {
+	Key     string     `json:"key"`
+	Label   Text       `json:"label,omitempty"`
+	Checked bool       `json:"checked"`
+	Action  ActionSpec `json:"action"`
+}
+
 // InfoGroupSpec 信息段里的一组连接信息/状态（例如一种协议接口）。
 type InfoGroupSpec struct {
-	Key         string         `json:"key,omitempty"`
-	Title       Text           `json:"title"`
-	Description Text           `json:"description,omitempty"`
-	Badges      []PanelBadge   `json:"badges,omitempty"`
-	Items       []InfoItemSpec `json:"items"`
+	Key         string           `json:"key,omitempty"`
+	Title       Text             `json:"title"`
+	Description Text             `json:"description,omitempty"`
+	Badges      []PanelBadge     `json:"badges,omitempty"`
+	Items       []InfoItemSpec   `json:"items"`
+	Toggle      *PanelToggleSpec `json:"toggle,omitempty"`
+	Actions     []ActionSpec     `json:"actions,omitempty"`
 }
 
 // PanelSection 面板的一段：

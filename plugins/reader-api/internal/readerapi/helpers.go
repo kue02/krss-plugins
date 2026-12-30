@@ -268,11 +268,11 @@ func hmacHex(key, message string) string {
 }
 
 func (c Config) authToken() string {
-	return c.Username + "/" + hmacHex(c.Password, "krss-reader-api:auth:"+c.Username)
+	return c.GReaderUsername + "/" + hmacHex(c.GReaderPassword, "krss-reader-api:auth:"+c.GReaderUsername)
 }
 
 func (c Config) actionToken() string {
-	token := hmacHex(c.Password, "krss-reader-api:action:"+c.Username)
+	token := hmacHex(c.GReaderPassword, "krss-reader-api:action:"+c.GReaderUsername)
 	if len(token) > 57 {
 		return token[:57]
 	}

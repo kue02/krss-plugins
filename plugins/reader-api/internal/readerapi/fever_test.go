@@ -5,6 +5,7 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +34,7 @@ func feverRequest(p *Plugin, cfg Config, values url.Values) plugin.APIHTTPRespon
 }
 
 func feverKey(cfg Config) string {
-	sum := md5.Sum([]byte(cfg.Username + ":" + cfg.Password))
+	sum := md5.Sum([]byte(cfg.FeverUsername + ":" + cfg.FeverPassword))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -63,7 +64,7 @@ func TestFeverAuthDisabledAndRefresh(t *testing.T) {
 	}
 
 	// md5 大小写不敏感、直接密码均可
-	for _, key := range []string{feverKey(cfg), strings.ToUpper(feverKey(cfg)), cfg.Password} {
+	for _, key := range []string{feverKey(cfg), strings.ToUpper(feverKey(cfg)), cfg.FeverPassword} {
 		resp := feverRequest(p, cfg, url.Values{"api_key": {key}})
 		require.Equal(t, 200, resp.Status)
 		body := decodeJSON(t, resp)
@@ -335,4 +336,127 @@ func TestFeverWrites(t *testing.T) {
 	require.Equal(t, 200, resp.Status)
 	body = decodeJSON(t, resp)
 	assert.NotContains(t, body["unread_item_ids"], "207")
+}
+
+func TestFeverSnowflakeIDMappingMatchesFluentProtocol(t *testing.T) {
+	p, host, _, cfg := newTestFixture()
+	key := feverKey(cfg)
+	const node int64 = 37
+	snow := func(ts, seq int64) int64 { return (ts << 22) | (node << 12) | seq }
+	folderID := snow(1790000000000, 1)
+	feedID := snow(1790000001000, 2)
+	newerID := snow(1790000003000, 4)
+	midID := snow(1790000002000, 3)
+	olderID := snow(1790000001000, 1)
+	host.folders = []plugin.HostFolder{{ID: strconv.FormatInt(folderID, 10), Name: "Mapped"}}
+	host.feeds = []plugin.HostFeed{{ID: strconv.FormatInt(feedID, 10), Title: "Mapped Feed", URL: "https://mapped.example/rss", SiteURL: "https://mapped.example", FolderID: strconv.FormatInt(folderID, 10)}}
+	host.entries = []plugin.HostEntry{
+		{ID: strconv.FormatInt(olderID, 10), FeedID: strconv.FormatInt(feedID, 10), FeedTitle: "Mapped Feed", Title: "Older", URL: "https://mapped.example/1", PublishedAt: "2026-12-28T10:00:00Z"},
+		{ID: strconv.FormatInt(midID, 10), FeedID: strconv.FormatInt(feedID, 10), FeedTitle: "Mapped Feed", Title: "Middle", URL: "https://mapped.example/2", PublishedAt: "2026-12-29T10:00:00Z"},
+		{ID: strconv.FormatInt(newerID, 10), FeedID: strconv.FormatInt(feedID, 10), FeedTitle: "Mapped Feed", Title: "Newer", URL: "https://mapped.example/3", PublishedAt: "2026-12-30T10:00:00Z"},
+	}
+
+	// Fluent 首轮 max_id=Number.MAX_SAFE_INTEGER：必须能拉到条目，且所有 ID 都能被 JS 精确表示
+	resp := feverRequest(p, cfg, url.Values{
+		"api_key":         {key},
+		"feeds":           {"1"},
+		"groups":          {"1"},
+		"items":           {"1"},
+		"unread_item_ids": {"1"},
+		"saved_item_ids":  {"1"},
+		"max_id":          {strconv.FormatInt(feverMaxSafeID, 10)},
+	})
+	require.Equal(t, 200, resp.Status)
+	body := decodeJSON(t, resp)
+	assert.Equal(t, float64(1), body["auth"])
+	items := body["items"].([]any)
+	require.Len(t, items, 3)
+	ids := feverItemIDs(t, body)
+	assert.Equal(t, []string{
+		strconv.FormatInt(compactFeverID(newerID), 10),
+		strconv.FormatInt(compactFeverID(midID), 10),
+		strconv.FormatInt(compactFeverID(olderID), 10),
+	}, ids)
+	for _, raw := range ids {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		require.NoError(t, err)
+		assert.LessOrEqual(t, id, feverMaxSafeID)
+		assert.Equal(t, strconv.FormatInt(id, 10), raw)
+	}
+	first := items[0].(map[string]any)
+	assert.Equal(t, float64(compactFeverID(feedID)), first["feed_id"])
+
+	// 解包紧凑 ID 可还原原始宿主 Snowflake ID（node 被持久化记录）
+	for _, hostID := range []int64{folderID, feedID, olderID, midID, newerID} {
+		compact := compactFeverID(hostID)
+		require.LessOrEqual(t, compact, feverMaxSafeID)
+		var kind string
+		switch hostID {
+		case folderID:
+			kind = feverIDKindFolder
+		case feedID:
+			kind = feverIDKindFeed
+		default:
+			kind = feverIDKindEntry
+		}
+		assert.Equal(t, hostID, p.feverHostID(context.Background(), kind, compact))
+	}
+
+	// groups / feeds / feeds_groups 都使用紧凑 ID
+	groups := body["groups"].([]any)
+	require.Len(t, groups, 1)
+	assert.Equal(t, float64(compactFeverID(folderID)), groups[0].(map[string]any)["id"])
+	feeds := body["feeds"].([]any)
+	require.Len(t, feeds, 1)
+	assert.Equal(t, float64(compactFeverID(feedID)), feeds[0].(map[string]any)["id"])
+	feedsGroups := body["feeds_groups"].([]any)
+	require.Len(t, feedsGroups, 1)
+	assert.Equal(t, strconv.FormatInt(compactFeverID(feedID), 10), feedsGroups[0].(map[string]any)["feed_ids"])
+
+	// 分页：Fluent 第二页 max_id=第一页最小 ID（中间条目），返回更旧的一条
+	midCompact := strconv.FormatInt(compactFeverID(midID), 10)
+	resp = feverRequest(p, cfg, url.Values{"api_key": {key}, "items": {"1"}, "max_id": {midCompact}})
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, []string{strconv.FormatInt(compactFeverID(olderID), 10)}, feverItemIDs(t, decodeJSON(t, resp)))
+
+	// since_id
+	resp = feverRequest(p, cfg, url.Values{"api_key": {key}, "items": {"1"}, "since_id": {midCompact}})
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, []string{strconv.FormatInt(compactFeverID(newerID), 10)}, feverItemIDs(t, decodeJSON(t, resp)))
+
+	// with_ids 用紧凑 ID 精确取回
+	resp = feverRequest(p, cfg, url.Values{"api_key": {key}, "items": {"1"}, "with_ids": {midCompact}})
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, []string{midCompact}, feverItemIDs(t, decodeJSON(t, resp)))
+
+	// feed_ids / group_ids 用紧凑 ID 过滤
+	feedCompact := strconv.FormatInt(compactFeverID(feedID), 10)
+	resp = feverRequest(p, cfg, url.Values{"api_key": {key}, "items": {"1"}, "feed_ids": {feedCompact}})
+	require.Equal(t, 200, resp.Status)
+	assert.Len(t, feverItemIDs(t, decodeJSON(t, resp)), 3)
+	resp = feverRequest(p, cfg, url.Values{"api_key": {key}, "items": {"1"}, "group_ids": {strconv.FormatInt(compactFeverID(folderID), 10)}})
+	require.Equal(t, 200, resp.Status)
+	assert.Len(t, feverItemIDs(t, decodeJSON(t, resp)), 3)
+
+	// 标记：item / feed / group 的紧凑 ID 都还原为宿主 ID
+	resp = feverRequest(p, cfg, url.Values{"api_key": {key}, "mark": {"item"}, "as": {"read"}, "id": {midCompact}})
+	require.Equal(t, 200, resp.Status)
+	require.NotEmpty(t, host.stateOps)
+	assert.Equal(t, []string{strconv.FormatInt(midID, 10)}, host.stateOps[len(host.stateOps)-1].IDs)
+
+	resp = feverRequest(p, cfg, url.Values{"api_key": {key}, "mark": {"feed"}, "as": {"read"}, "id": {feedCompact}, "before": {"1800000000"}})
+	require.Equal(t, 200, resp.Status)
+	require.NotEmpty(t, host.markOps)
+	assert.Equal(t, strconv.FormatInt(feedID, 10), host.markOps[len(host.markOps)-1].FeedID)
+
+	resp = feverRequest(p, cfg, url.Values{"api_key": {key}, "mark": {"group"}, "as": {"read"}, "id": {strconv.FormatInt(compactFeverID(folderID), 10)}, "before": {"1800000000"}})
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, strconv.FormatInt(folderID, 10), host.markOps[len(host.markOps)-1].FolderID)
+
+	// 重启后（新 Plugin 实例、复用同一 store）仍能靠持久化 node 反解
+	store := p.store
+	restarted := New(host, store)
+	resp = feverRequest(restarted, cfg, url.Values{"api_key": {key}, "items": {"1"}, "with_ids": {midCompact}})
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, []string{midCompact}, feverItemIDs(t, decodeJSON(t, resp)))
 }
