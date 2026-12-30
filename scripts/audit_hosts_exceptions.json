@@ -6,5 +6,10 @@
     "hosts": {
       "www.google.com": "仅拼接首页 favicon 地址返回给前端加载，插件进程不请求。"
     }
+  },
+  "reader-api": {
+    "files": {
+      "plugins/reader-api/internal/readerapi/helpers.go": "Google Reader 条目 ID 的 XML tag 命名空间前缀（tag:google.com,2005:reader/item/），仅用于字符串拼接，插件进程不请求该域名。"
+    }
   }
 }
