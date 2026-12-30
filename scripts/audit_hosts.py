@@ -65,6 +65,8 @@ KNOWN_TLDS = {
     "tech", "pro", "link", "sh", "top", "cc", "gg", "ly", "so", "to", "uk",
 }
 URL_RE = re.compile(r"(?i)\b(?:https?|wss?)://([^/\s\"'`<>)]+)")
+# RFC 4151 tag URI（如 tag:google.com,2005:reader/item/）是命名空间/条目标识，不是可请求地址。
+TAG_URI_RE = re.compile(r"(?i)\btag:[a-z0-9.-]+,\d{4}:[^\s]+")
 DOMAIN_RE = re.compile(
     r"(?i)(?<![a-z0-9-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})(?![a-z0-9-])"
 )
@@ -161,7 +163,7 @@ def extract_host_candidates(source: str) -> set[str]:
     hosts: set[str] = set()
     for lit in literals:
         # Go 原始字符串里的正则转义（\.）不影响域名本身；统一还原后再提取。
-        text = lit.replace("\\.", ".")
+        text = TAG_URI_RE.sub(" ", lit.replace("\\.", "."))
         for m in URL_RE.finditer(text):
             host = canonical_host(m.group(1))
             if host:
