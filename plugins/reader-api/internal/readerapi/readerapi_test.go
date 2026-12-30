@@ -18,7 +18,7 @@ const testPassword = "dedicated-password-1234567890"
 const testBaseURL = "https://reader.example.com"
 
 func testConfig() Config {
-	return Config{GReaderEnabled: true, FeverEnabled: true, Username: "krss", Password: testPassword}
+	return Config{GReaderEnabled: true, FeverEnabled: true, GReaderUsername: "krss", GReaderPassword: testPassword, FeverUsername: "krss", FeverPassword: testPassword}
 }
 
 func newTestFixture() (*Plugin, *fakeHost, *memStore, Config) {
@@ -121,7 +121,7 @@ func TestClientLoginAndGReaderAuth(t *testing.T) {
 
 	// ClientLogin 成功：文本格式
 	resp := gRequest(p, cfg, "POST", "/api/greader.php/accounts/ClientLogin", url.Values{
-		"Email": {cfg.Username}, "Passwd": {cfg.Password},
+		"Email": {cfg.GReaderUsername}, "Passwd": {cfg.GReaderPassword},
 	}, nil, false)
 	require.Equal(t, 200, resp.Status)
 	auth := cfg.authToken()
@@ -141,7 +141,7 @@ func TestClientLoginAndGReaderAuth(t *testing.T) {
 
 	// ClientLogin JSON 格式
 	resp = gRequest(p, cfg, "POST", "/reader/accounts/ClientLogin", url.Values{
-		"Email": {cfg.Username}, "Passwd": {cfg.Password}, "output": {"json"},
+		"Email": {cfg.GReaderUsername}, "Passwd": {cfg.GReaderPassword}, "output": {"json"},
 	}, nil, false)
 	require.Equal(t, 200, resp.Status)
 	loginJSON := decodeJSON(t, resp)
@@ -150,7 +150,7 @@ func TestClientLoginAndGReaderAuth(t *testing.T) {
 
 	// 错误密码：401 + 响应头
 	resp = gRequest(p, cfg, "POST", "/reader/accounts/ClientLogin", url.Values{
-		"Email": {cfg.Username}, "Passwd": {"wrong"},
+		"Email": {cfg.GReaderUsername}, "Passwd": {"wrong"},
 	}, nil, false)
 	require.Equal(t, 401, resp.Status)
 	assert.Equal(t, "true", resp.Headers["X-Reader-Google-Bad-Token"])
@@ -158,11 +158,11 @@ func TestClientLoginAndGReaderAuth(t *testing.T) {
 	assert.Equal(t, "Unauthorized\r\n", string(resp.Body))
 
 	// Basic 认证
-	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(cfg.Username+":"+cfg.Password))
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(cfg.GReaderUsername+":"+cfg.GReaderPassword))
 	resp = gRequest(p, cfg, "GET", "/reader/api/0/user-info", nil, map[string]string{"Authorization": basic}, false)
 	require.Equal(t, 200, resp.Status)
 	// 错误 Basic
-	badBasic := "Basic " + base64.StdEncoding.EncodeToString([]byte(cfg.Username+":nope"))
+	badBasic := "Basic " + base64.StdEncoding.EncodeToString([]byte(cfg.GReaderUsername+":nope"))
 	resp = gRequest(p, cfg, "GET", "/reader/api/0/user-info", nil, map[string]string{"Authorization": badBasic}, false)
 	require.Equal(t, 401, resp.Status)
 
@@ -710,7 +710,7 @@ func TestGReaderDisabledAndHostErrors(t *testing.T) {
 
 func TestPluginPanelAndActions(t *testing.T) {
 	p, _, store, _ := newTestFixture()
-	// 清空配置，首次 settingsPanel 生成密码并持久化
+	// 清空配置，首次 settingsPanel 生成两服务独立密码并持久化
 	store.data = map[string]string{}
 	panelAction := p.Actions()[0]
 	invokeReq := plugin.InvokeRequest{BaseURL: testBaseURL, Lang: "zh-CN"}
@@ -719,31 +719,76 @@ func TestPluginPanelAndActions(t *testing.T) {
 	assert.Equal(t, plugin.ResultKindPanel, res.Kind)
 	var panel plugin.PanelSpec
 	require.NoError(t, json.Unmarshal(res.Payload, &panel))
-	require.Len(t, panel.Sections, 2)
-	info := panel.Sections[0]
-	assert.Equal(t, "info", info.Type)
-	assert.Equal(t, "客户端接入", info.Title.Literal)
-	require.Len(t, info.Groups, 2)
-	require.Len(t, info.Groups[0].Items, 3)
-	password := info.Groups[0].Items[2].Value
-	assert.GreaterOrEqual(t, len(password), 24)
-	assert.Equal(t, testBaseURL+"/api/greader.php", info.Groups[0].Items[0].Value)
-	assert.Equal(t, "https://reader.example.com/fever/", info.Groups[1].Items[0].Value)
-	assert.Equal(t, md5hex("krss:"+password), info.Groups[1].Items[1].Value)
-	assert.Equal(t, "success", info.Groups[0].Badges[0].Tone)
-	require.Len(t, info.Actions, 1)
-	assert.Equal(t, "rotatePassword", info.Actions[0].Action)
-	form := panel.Sections[1]
-	assert.Equal(t, "form", form.Type)
-	require.Len(t, form.Fields, 3)
-	assert.Equal(t, "greaderEnabled", form.Fields[0].Key)
+	require.Len(t, panel.Sections, 1)
+	tabsSection := panel.Sections[0]
+	assert.Equal(t, "tabs", tabsSection.Type)
+	require.Len(t, tabsSection.Tabs, 2)
+	assert.Equal(t, []string{"fever", "greader"}, []string{tabsSection.Tabs[0].Key, tabsSection.Tabs[1].Key})
+	assert.Equal(t, "Fever API", tabsSection.Tabs[0].Title.Literal)
+	assert.Equal(t, "Google Reader API", tabsSection.Tabs[1].Title.Literal)
+
+	require.Len(t, tabsSection.Tabs[0].Sections, 1)
+	feverInfo := tabsSection.Tabs[0].Sections[0]
+	assert.Equal(t, "info", feverInfo.Type)
+	require.Len(t, feverInfo.Groups, 1)
+	feverGroup := feverInfo.Groups[0]
+	require.Len(t, feverGroup.Items, 3)
+	require.NotNil(t, feverGroup.Toggle)
+	assert.Equal(t, "feverEnabled", feverGroup.Toggle.Key)
+	assert.True(t, feverGroup.Toggle.Checked)
+	require.Len(t, feverGroup.Actions, 1)
+	assert.Equal(t, "rotateFeverPassword", feverGroup.Actions[0].Action)
+	assert.Equal(t, testBaseURL+"/fever/", feverGroup.Items[0].Value)
+	assert.Equal(t, testBaseURL+"/api/fever.php", feverGroup.Items[1].Value)
+	// hint 不得把标点粘在地址上
+	assert.NotContains(t, feverGroup.Items[1].Hint.Literal, "/api/fever.php。")
+	require.Len(t, feverGroup.Fields, 2)
+	assert.Equal(t, []string{"feverUsername", "feverPassword"},
+		[]string{feverGroup.Fields[0].Key, feverGroup.Fields[1].Key})
+	assert.True(t, feverGroup.Fields[0].Copyable)
+	assert.True(t, feverGroup.Fields[1].Copyable)
+	assert.Equal(t, "krss", feverGroup.Fields[0].Default)
+	fPassword, ok := feverGroup.Fields[1].Default.(string)
+	require.True(t, ok)
+	assert.GreaterOrEqual(t, len(fPassword), 24)
+	assert.Equal(t, md5hex("krss:"+fPassword), feverGroup.Items[2].Value)
+	require.NotNil(t, feverGroup.Submit)
+	assert.Equal(t, "saveSettings", feverGroup.Submit.Action)
+	assert.Equal(t, "保存 Fever API 设置", feverGroup.Submit.Label.Literal)
+	require.Len(t, tabsSection.Tabs[1].Sections, 1)
+	gInfo := tabsSection.Tabs[1].Sections[0]
+	assert.Equal(t, "info", gInfo.Type)
+	require.Len(t, gInfo.Groups, 1)
+	gReaderGroup := gInfo.Groups[0]
+	require.Len(t, gReaderGroup.Items, 1)
+	require.NotNil(t, gReaderGroup.Toggle)
+	assert.Equal(t, "greaderEnabled", gReaderGroup.Toggle.Key)
+	assert.True(t, gReaderGroup.Toggle.Checked)
+	require.Len(t, gReaderGroup.Actions, 1)
+	assert.Equal(t, "rotateGReaderPassword", gReaderGroup.Actions[0].Action)
+	assert.Equal(t, testBaseURL+"/api/greader.php", gReaderGroup.Items[0].Value)
+	assert.True(t, gReaderGroup.Items[0].Copyable)
+	require.Len(t, gReaderGroup.Fields, 2)
+	assert.Equal(t, []string{"greaderUsername", "greaderPassword"},
+		[]string{gReaderGroup.Fields[0].Key, gReaderGroup.Fields[1].Key})
+	assert.True(t, gReaderGroup.Fields[0].Copyable)
+	assert.True(t, gReaderGroup.Fields[1].Copyable)
+	assert.Equal(t, "krss", gReaderGroup.Fields[0].Default)
+	gPassword, ok := gReaderGroup.Fields[1].Default.(string)
+	require.True(t, ok)
+	assert.GreaterOrEqual(t, len(gPassword), 24)
+	assert.NotEqual(t, gPassword, fPassword)
+	require.NotNil(t, gReaderGroup.Submit)
+	assert.Equal(t, "saveSettings", gReaderGroup.Submit.Action)
+	assert.Equal(t, "保存 Google Reader API 设置", gReaderGroup.Submit.Label.Literal)
 	require.NotNil(t, panel.Refresh)
 	assert.Equal(t, "settingsPanel", panel.Refresh.Action)
 
 	// 已持久化配置与生成的密码
 	loaded, err := p.loadConfig(context.Background())
 	require.NoError(t, err)
-	assert.Equal(t, password, loaded.Password)
+	assert.Equal(t, gPassword, loaded.GReaderPassword)
+	assert.Equal(t, fPassword, loaded.FeverPassword)
 	storedOnce := store.puts
 
 	// 再次读取不重复写
@@ -751,55 +796,188 @@ func TestPluginPanelAndActions(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, storedOnce, store.puts)
 
-	// saveSettings：合法保存
+	// saveSettings：两服务独立保存
 	saveAction := p.Actions()[1]
 	res, err = saveAction.(plugin.Invoker).Invoke(context.Background(), plugin.InvokeRequest{
 		Lang: "en-US",
 		Params: map[string]any{
-			"username":       "alice@example.com",
-			"greaderEnabled": false,
-			"feverEnabled":   true,
+			"greaderUsername": "alice@example.com",
+			"greaderPassword": "g-pass-123",
+			"feverUsername":   "bob@example.com",
+			"feverPassword":   "f-pass-456",
+			"greaderEnabled":  false,
+			"feverEnabled":    true,
 		},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "Settings saved", res.Message)
 	loaded, _ = p.loadConfig(context.Background())
-	assert.Equal(t, "alice@example.com", loaded.Username)
+	assert.Equal(t, "alice@example.com", loaded.GReaderUsername)
+	assert.Equal(t, "g-pass-123", loaded.GReaderPassword)
+	assert.Equal(t, "bob@example.com", loaded.FeverUsername)
+	assert.Equal(t, "f-pass-456", loaded.FeverPassword)
 	assert.False(t, loaded.GReaderEnabled)
 	assert.True(t, loaded.FeverEnabled)
 
-	// saveSettings：非法用户名
+	// 关闭 Google Reader 后，对应标签页的分组开关为 false（折叠由宿主渲染），字段默认值随保存更新
+	res, err = panelAction.(plugin.Invoker).Invoke(context.Background(), invokeReq)
+	require.NoError(t, err)
+	var collapsed plugin.PanelSpec
+	require.NoError(t, json.Unmarshal(res.Payload, &collapsed))
+	require.Len(t, collapsed.Sections, 1)
+	require.Len(t, collapsed.Sections[0].Tabs, 2)
+	require.Len(t, collapsed.Sections[0].Tabs[0].Sections[0].Groups, 1)
+	feverGroup = collapsed.Sections[0].Tabs[0].Sections[0].Groups[0]
+	assert.True(t, feverGroup.Toggle.Checked)
+	assert.Equal(t, "bob@example.com", feverGroup.Fields[0].Default)
+	assert.Equal(t, "f-pass-456", feverGroup.Fields[1].Default)
+	assert.Equal(t, md5hex("bob@example.com:f-pass-456"), feverGroup.Items[2].Value)
+	require.Len(t, collapsed.Sections[0].Tabs[1].Sections[0].Groups, 1)
+	gReaderGroup = collapsed.Sections[0].Tabs[1].Sections[0].Groups[0]
+	assert.False(t, gReaderGroup.Toggle.Checked)
+	assert.Equal(t, "alice@example.com", gReaderGroup.Fields[0].Default)
+	assert.Equal(t, "g-pass-123", gReaderGroup.Fields[1].Default)
+
+	// 非法用户名 / 密码
 	_, err = saveAction.(plugin.Invoker).Invoke(context.Background(), plugin.InvokeRequest{
-		Params: map[string]any{"username": "bad/name"},
+		Params: map[string]any{"feverUsername": "bad/name"},
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "用户名")
+	_, err = saveAction.(plugin.Invoker).Invoke(context.Background(), plugin.InvokeRequest{
+		Params: map[string]any{"greaderPassword": "bad\npass"},
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "密码")
 
-	// rotatePassword：旧 token 失效，新密码有效
-	oldCfg := loaded
-	rotateAction := p.Actions()[2]
-	res, err = rotateAction.(plugin.Invoker).Invoke(context.Background(), plugin.InvokeRequest{Lang: "zh-CN"})
+	// 恢复 GReader 启用，保存两服务独立凭据供后续互不串用验证
+	_, err = saveAction.(plugin.Invoker).Invoke(context.Background(), plugin.InvokeRequest{
+		Params: map[string]any{
+			"greaderUsername": "alice@example.com",
+			"greaderPassword": "g-pass-123",
+			"feverUsername":   "bob@example.com",
+			"feverPassword":   "f-pass-456",
+			"greaderEnabled":  true,
+		},
+	})
 	require.NoError(t, err)
-	assert.Contains(t, res.Message, "新密码")
-	newCfg, _ := p.loadConfig(context.Background())
-	assert.NotEqual(t, oldCfg.Password, newCfg.Password)
+	beforeRotate, _ := p.loadConfig(context.Background())
 
-	store.setConfig(Config{GReaderEnabled: true, FeverEnabled: true, Username: oldCfg.Username, Password: newCfg.Password})
-	resp := gRequest(p, oldCfg, "GET", "/reader/api/0/token", nil, map[string]string{
-		"Authorization": "GoogleLogin auth=" + oldCfg.authToken(),
+	// rotateGReaderPassword：只改 GReader 密码，旧 GoogleLogin 失效，新密码有效，Fever 凭据与 API Key 不变
+	rotateGReader := p.Actions()[2]
+	res, err = rotateGReader.(plugin.Invoker).Invoke(context.Background(), plugin.InvokeRequest{Lang: "zh-CN"})
+	require.NoError(t, err)
+	assert.Contains(t, res.Message, "Google Reader API 密码")
+	afterGRotate, _ := p.loadConfig(context.Background())
+	assert.NotEqual(t, beforeRotate.GReaderPassword, afterGRotate.GReaderPassword)
+	assert.Equal(t, beforeRotate.FeverPassword, afterGRotate.FeverPassword)
+	assert.Equal(t, beforeRotate.FeverUsername, afterGRotate.FeverUsername)
+	assert.Equal(t, md5hex("bob@example.com:f-pass-456"), configAPIKey(afterGRotate))
+
+	resp := gRequest(p, beforeRotate, "GET", "/reader/api/0/token", nil, map[string]string{
+		"Authorization": "GoogleLogin auth=" + beforeRotate.authToken(),
 	}, false)
 	require.Equal(t, 401, resp.Status)
-	resp = gRequest(p, newCfg, "GET", "/reader/api/0/token", nil, map[string]string{
-		"Authorization": "GoogleLogin auth=" + newCfg.authToken(),
+	resp = gRequest(p, afterGRotate, "GET", "/reader/api/0/token", nil, map[string]string{
+		"Authorization": "GoogleLogin auth=" + afterGRotate.authToken(),
 	}, false)
 	require.Equal(t, 200, resp.Status)
+	// Fever 旧凭据仍然有效（未受 GReader 重置影响）
+	resp = feverRequest(p, afterGRotate, url.Values{"api_key": {md5hex("bob@example.com:f-pass-456")}})
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, float64(1), decodeJSON(t, resp)["auth"])
+
+	// rotateFeverPassword：只改 Fever 密码，GReader 凭据与 token 不变
+	rotateFever := p.Actions()[3]
+	res, err = rotateFever.(plugin.Invoker).Invoke(context.Background(), plugin.InvokeRequest{Lang: "zh-CN"})
+	require.NoError(t, err)
+	assert.Contains(t, res.Message, "Fever API 密码")
+	afterFRotate, _ := p.loadConfig(context.Background())
+	assert.Equal(t, afterGRotate.GReaderPassword, afterFRotate.GReaderPassword)
+	assert.NotEqual(t, afterGRotate.FeverPassword, afterFRotate.FeverPassword)
+	assert.NotEqual(t, md5hex("bob@example.com:f-pass-456"), configAPIKey(afterFRotate))
+	// 旧 Fever key 失效，新 key = MD5(Fever 用户名:Fever 新密码) 有效
+	resp = feverRequest(p, afterFRotate, url.Values{"api_key": {md5hex("bob@example.com:f-pass-456")}})
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, float64(0), decodeJSON(t, resp)["auth"])
+	resp = feverRequest(p, afterFRotate, url.Values{"api_key": {configAPIKey(afterFRotate)}})
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, float64(1), decodeJSON(t, resp)["auth"])
+	// GReader 仍用原密码
+	resp = gRequest(p, afterFRotate, "GET", "/reader/api/0/token", nil, map[string]string{
+		"Authorization": "GoogleLogin auth=" + afterFRotate.authToken(),
+	}, false)
+	require.Equal(t, 200, resp.Status)
+}
+
+func TestLegacyConfigMigrationAndServiceIsolation(t *testing.T) {
+	p, _, store, _ := newTestFixture()
+	store.data = map[string]string{
+		collectionConfig + "/" + keyConfig: `{"greaderEnabled":true,"feverEnabled":true,"username":"legacy-user","password":"legacy-pass-123"}`,
+	}
+	cfg, err := p.loadConfig(context.Background())
+	require.NoError(t, err)
+	// 旧配置迁移：两服务复制旧凭据，原来的 GReader 连接与旧 Fever API Key 都继续有效
+	assert.Equal(t, "legacy-user", cfg.GReaderUsername)
+	assert.Equal(t, "legacy-pass-123", cfg.GReaderPassword)
+	assert.Equal(t, "legacy-user", cfg.FeverUsername)
+	assert.Equal(t, "legacy-pass-123", cfg.FeverPassword)
+	assert.Empty(t, cfg.Username)
+	assert.Empty(t, cfg.Password)
+	_, err = p.ensureConfig(context.Background())
+	require.NoError(t, err)
+	raw, ok, _ := store.Get(context.Background(), collectionConfig, keyConfig)
+	require.True(t, ok)
+	assert.NotContains(t, raw, `"username"`)
+	assert.NotContains(t, raw, `"password"`)
+
+	resp := gRequest(p, cfg, "POST", "/reader/accounts/ClientLogin", url.Values{
+		"Email": {"legacy-user"}, "Passwd": {"legacy-pass-123"},
+	}, nil, false)
+	require.Equal(t, 200, resp.Status)
+	legacyKey := md5hex("legacy-user:legacy-pass-123")
+	resp = feverRequest(p, cfg, url.Values{"api_key": {legacyKey}})
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, float64(1), decodeJSON(t, resp)["auth"])
+
+	// 迁移后两服务独立：改 GReader 用户名/密码不影响 Fever 认证，反之亦然
+	store.setConfig(Config{
+		GReaderEnabled: true, FeverEnabled: true,
+		GReaderUsername: "g-new", GReaderPassword: "g-new-pass",
+		FeverUsername: "f-new", FeverPassword: "f-new-pass",
+	})
+	cfg2, _ := p.loadConfig(context.Background())
+	// GReader 不接受 Fever 凭据
+	resp = gRequest(p, cfg2, "POST", "/reader/accounts/ClientLogin", url.Values{
+		"Email": {"f-new"}, "Passwd": {"f-new-pass"},
+	}, nil, false)
+	require.Equal(t, 401, resp.Status)
+	// 旧 GReader 凭据失效
+	resp = gRequest(p, cfg2, "POST", "/reader/accounts/ClientLogin", url.Values{
+		"Email": {"legacy-user"}, "Passwd": {"legacy-pass-123"},
+	}, nil, false)
+	require.Equal(t, 401, resp.Status)
+	// 新 GReader 凭据有效
+	resp = gRequest(p, cfg2, "POST", "/reader/accounts/ClientLogin", url.Values{
+		"Email": {"g-new"}, "Passwd": {"g-new-pass"},
+	}, nil, false)
+	require.Equal(t, 200, resp.Status)
+	// Fever Key 必须用 Fever 凭据，不能串用 GReader 凭据或旧 Key
+	for _, key := range []string{md5hex("g-new:g-new-pass"), md5hex("g-new:f-new-pass"), legacyKey} {
+		resp = feverRequest(p, cfg2, url.Values{"api_key": {key}})
+		require.Equal(t, 200, resp.Status)
+		assert.Equal(t, float64(0), decodeJSON(t, resp)["auth"], "key %s must not authenticate", key)
+	}
+	resp = feverRequest(p, cfg2, url.Values{"api_key": {md5hex("f-new:f-new-pass")}})
+	require.Equal(t, 200, resp.Status)
+	assert.Equal(t, float64(1), decodeJSON(t, resp)["auth"])
 }
 
 func TestMetaAndManifestConsistency(t *testing.T) {
 	p, _, _, _ := newTestFixture()
 	meta := p.Meta()
 	assert.Equal(t, "reader-api", meta.ID)
-	assert.Equal(t, "阅读器 API", meta.Name)
+	assert.Equal(t, "Google Reader API、Fever API 适配", meta.Name)
 	assert.Equal(t, "0.0.1", meta.Version)
 	assert.Equal(t, "0.1.7", meta.SDKVersion)
 	assert.Equal(t, "1.4.8", meta.MinHostVersion)
@@ -811,19 +989,20 @@ func TestMetaAndManifestConsistency(t *testing.T) {
 	require.NoError(t, plugin.ValidateAPIRoutes(meta.APIRoutes))
 	assert.Len(t, meta.APIRoutes, 4)
 	contribs := p.Contributions()
-	require.Len(t, contribs, 3)
+	require.Len(t, contribs, 4)
 	assert.True(t, contribs[0].Panel)
 	assert.Equal(t, "settingsPanel", contribs[0].Action)
 	assert.Equal(t, "saveSettings", contribs[1].Action)
-	assert.Equal(t, "rotatePassword", contribs[2].Action)
+	assert.Equal(t, "rotateGReaderPassword", contribs[2].Action)
+	assert.Equal(t, "rotateFeverPassword", contribs[3].Action)
 }
 
 func TestMultipartFormAndQueryMerge(t *testing.T) {
 	p, host, _, cfg := newTestFixture()
 
 	boundary := "testboundary123"
-	body := "--" + boundary + "\r\nContent-Disposition: form-data; name=\"Email\"\r\n\r\n" + cfg.Username +
-		"\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"Passwd\"\r\n\r\n" + cfg.Password +
+	body := "--" + boundary + "\r\nContent-Disposition: form-data; name=\"Email\"\r\n\r\n" + cfg.GReaderUsername +
+		"\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"Passwd\"\r\n\r\n" + cfg.GReaderPassword +
 		"\r\n--" + boundary + "--\r\n"
 	resp, err := p.ServeAPI(context.Background(), plugin.APIHTTPRequest{
 		Prefix:  "/api/greader.php",
@@ -861,13 +1040,13 @@ func TestRelativePathForwardingFromHost(t *testing.T) {
 	resp, err := p.ServeAPI(context.Background(), plugin.APIHTTPRequest{
 		Prefix: "/api/greader.php", Method: "POST", Path: "/accounts/ClientLogin", BaseURL: testBaseURL,
 		Headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded"},
-		Body:    []byte(url.Values{"Email": {cfg.Username}, "Passwd": {cfg.Password}}.Encode()),
+		Body:    []byte(url.Values{"Email": {cfg.GReaderUsername}, "Passwd": {cfg.GReaderPassword}}.Encode()),
 	})
 	require.NoError(t, err)
 	require.Equal(t, 200, resp.Status)
 
 	// /reader + /api/0/token（Basic 认证）
-	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(cfg.Username+":"+cfg.Password))
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(cfg.GReaderUsername+":"+cfg.GReaderPassword))
 	resp, err = p.ServeAPI(context.Background(), plugin.APIHTTPRequest{
 		Prefix: "/reader", Method: "GET", Path: "/api/0/token", BaseURL: testBaseURL,
 		Headers: map[string]string{"Authorization": basic},

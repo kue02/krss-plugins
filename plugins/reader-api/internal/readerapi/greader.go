@@ -68,7 +68,7 @@ func validateGReaderAuthHeader(cfg Config, req plugin.APIHTTPRequest) bool {
 		if !ok {
 			return false
 		}
-		return constantTimeEqual(user, cfg.Username) && constantTimeEqual(pass, cfg.Password)
+		return constantTimeEqual(user, cfg.GReaderUsername) && constantTimeEqual(pass, cfg.GReaderPassword)
 	default:
 		return false
 	}
@@ -125,10 +125,10 @@ func (p *Plugin) serveGReader(ctx context.Context, cfg Config, req plugin.APIHTT
 		return textResponse(200, cfg.actionToken()), nil
 	case sub == "user-info":
 		return jsonResponse(200, map[string]any{
-			"userId":        cfg.Username,
-			"userName":      cfg.Username,
-			"userProfileId": cfg.Username,
-			"userEmail":     cfg.Username,
+			"userId":        cfg.GReaderUsername,
+			"userName":      cfg.GReaderUsername,
+			"userProfileId": cfg.GReaderUsername,
+			"userEmail":     cfg.GReaderUsername,
 		}), nil
 	case sub == "subscription/list":
 		return p.handleSubscriptionList(ctx, req), nil
@@ -171,7 +171,7 @@ func (p *Plugin) serveGReader(ctx context.Context, cfg Config, req plugin.APIHTT
 func (p *Plugin) handleClientLogin(cfg Config, req plugin.APIHTTPRequest, values url.Values) plugin.APIHTTPResponse {
 	email := strings.TrimSpace(firstValue(values, "Email"))
 	passwd := firstValue(values, "Passwd")
-	if !constantTimeEqual(email, cfg.Username) || !constantTimeEqual(passwd, cfg.Password) {
+	if !constantTimeEqual(email, cfg.GReaderUsername) || !constantTimeEqual(passwd, cfg.GReaderPassword) {
 		return greaderUnauthorized()
 	}
 	token := cfg.authToken()

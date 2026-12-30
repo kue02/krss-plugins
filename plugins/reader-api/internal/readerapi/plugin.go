@@ -17,7 +17,7 @@ import (
 
 const (
 	pluginID       = "reader-api"
-	pluginName     = "阅读器 API"
+	pluginName     = "Google Reader API、Fever API 适配"
 	pluginVersion  = "0.0.1"
 	sdkVersion     = "0.1.7"
 	minHostVersion = "1.4.8"
@@ -52,24 +52,35 @@ type Store interface {
 	Put(ctx context.Context, collection, key, value string) error
 }
 
-// Config 是插件持久化配置；专用密码与 Krss 登录密码相互独立。
+// Config 是插件持久化配置；Google Reader API 与 Fever API 各自独立的用户名与密码，
+// 均与 Krss 登录密码相互独立。Username/Password 仅用于读取并迁移旧版配置，保存时清空。
 type Config struct {
-	GReaderEnabled bool   `json:"greaderEnabled"`
-	FeverEnabled   bool   `json:"feverEnabled"`
-	Username       string `json:"username"`
-	Password       string `json:"password"`
+	GReaderEnabled  bool   `json:"greaderEnabled"`
+	FeverEnabled    bool   `json:"feverEnabled"`
+	GReaderUsername string `json:"greaderUsername,omitempty"`
+	GReaderPassword string `json:"greaderPassword,omitempty"`
+	FeverUsername   string `json:"feverUsername,omitempty"`
+	FeverPassword   string `json:"feverPassword,omitempty"`
+	Username        string `json:"username,omitempty"`
+	Password        string `json:"password,omitempty"`
 }
 
 func defaultConfig() Config {
-	return Config{GReaderEnabled: true, FeverEnabled: true, Username: defaultUsername}
+	return Config{
+		GReaderEnabled: true,
+		FeverEnabled:   true,
+	}
 }
 
-// Plugin 阅读器 API 插件本体。
+// Plugin Google Reader API、Fever API 适配插件本体。
 type Plugin struct {
 	host  Host
 	store Store
 	now   func() time.Time
 	mu    sync.Mutex
+
+	idMu       sync.Mutex
+	feverNodes map[string]int64
 }
 
 var (
@@ -123,9 +134,10 @@ func (p *Plugin) Meta() plugin.Meta {
 // Actions 返回界面桥 / 面板可调用的动作。
 func (p *Plugin) Actions() []plugin.Action {
 	return []plugin.Action{
-		&action{p: p, id: "settingsPanel", label: "阅读器 API 设置面板"},
-		&action{p: p, id: "saveSettings", label: "保存阅读器 API 设置"},
-		&action{p: p, id: "rotatePassword", label: "重新生成阅读器 API 专用密码"},
+		&action{p: p, id: "settingsPanel", label: "Google Reader API、Fever API 适配设置面板"},
+		&action{p: p, id: "saveSettings", label: "保存 Google Reader API、Fever API 适配设置"},
+		&action{p: p, id: "rotateGReaderPassword", label: "重新生成 Google Reader API 密码"},
+		&action{p: p, id: "rotateFeverPassword", label: "重新生成 Fever API 密码"},
 	}
 }
 
@@ -145,14 +157,21 @@ func (p *Plugin) Contributions() []plugin.Contribution {
 			ID:        "act-save-settings",
 			Surface:   plugin.SurfaceSettingsSection,
 			Action:    "saveSettings",
-			Label:     "保存阅读器 API 设置",
+			Label:     "保存 Google Reader API、Fever API 适配设置",
 			Selection: plugin.SelectionNone,
 		},
 		{
-			ID:        "act-rotate-password",
+			ID:        "act-rotate-greader-password",
 			Surface:   plugin.SurfaceSettingsSection,
-			Action:    "rotatePassword",
-			Label:     "重新生成阅读器 API 专用密码",
+			Action:    "rotateGReaderPassword",
+			Label:     "重新生成 Google Reader API 密码",
+			Selection: plugin.SelectionNone,
+		},
+		{
+			ID:        "act-rotate-fever-password",
+			Surface:   plugin.SurfaceSettingsSection,
+			Action:    "rotateFeverPassword",
+			Label:     "重新生成 Fever API 密码",
 			Selection: plugin.SelectionNone,
 		},
 	}
@@ -178,7 +197,7 @@ func (a *action) Label() string          { return a.label }
 func (a *action) Fields() []plugin.Field { return nil }
 
 func (a *action) Execute(context.Context, plugin.ActionRequest) error {
-	return errors.New("阅读器 API 动作请在「设置 → 插件」面板中使用")
+	return errors.New("Google Reader API、Fever API 适配动作请在「设置 → 插件」面板中使用")
 }
 
 func jsonPayload(v any) (json.RawMessage, error) {
@@ -203,40 +222,66 @@ func (a *action) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugin.I
 		}
 		return plugin.InvokeResult{Kind: plugin.ResultKindPanel, Payload: raw}, nil
 	case "saveSettings":
-		username, _ := paramString(req.Params, "username")
-		username = strings.TrimSpace(username)
-		if !usernameRE.MatchString(username) {
-			return plugin.InvokeResult{}, errors.New(pick(req.Lang,
-				"用户名只能包含字母、数字、点、下划线、@、加号和短横线（1–64 个字符）",
-				"Username must be 1–64 characters of letters, digits, . _ @ + -"))
+		usernameErr := pick(req.Lang,
+			"用户名只能包含字母、数字、点、下划线、@、加号和短横线（1–64 个字符）",
+			"Username must be 1–64 characters of letters, digits, . _ @ + -")
+		passwordErr := pick(req.Lang, "密码不能为空且不能超过 128 个字符", "Password must be 1–128 characters")
+		readUsername := func(key string) (string, bool, error) {
+			raw, present := paramString(req.Params, key)
+			if !present {
+				return "", false, nil
+			}
+			value := strings.TrimSpace(raw)
+			if !usernameRE.MatchString(value) {
+				return "", true, errors.New(usernameErr)
+			}
+			return value, true, nil
 		}
-		cfg, err := a.p.mutateConfig(ctx, func(c *Config) error {
-			c.Username = username
+		readPassword := func(key string) (string, bool, error) {
+			raw, present := paramString(req.Params, key)
+			if !present {
+				return "", false, nil
+			}
+			if len(raw) == 0 || len(raw) > 128 || strings.ContainsAny(raw, "\r\n\x00") {
+				return "", true, errors.New(passwordErr)
+			}
+			return raw, true, nil
+		}
+		gUser, hasGUser, err := readUsername("greaderUsername")
+		if err != nil {
+			return plugin.InvokeResult{}, err
+		}
+		gPass, hasGPass, err := readPassword("greaderPassword")
+		if err != nil {
+			return plugin.InvokeResult{}, err
+		}
+		fUser, hasFUser, err := readUsername("feverUsername")
+		if err != nil {
+			return plugin.InvokeResult{}, err
+		}
+		fPass, hasFPass, err := readPassword("feverPassword")
+		if err != nil {
+			return plugin.InvokeResult{}, err
+		}
+		if _, err := a.p.mutateConfig(ctx, func(c *Config) error {
+			if hasGUser {
+				c.GReaderUsername = gUser
+			}
+			if hasGPass {
+				c.GReaderPassword = gPass
+			}
+			if hasFUser {
+				c.FeverUsername = fUser
+			}
+			if hasFPass {
+				c.FeverPassword = fPass
+			}
 			if v, ok := paramBool(req.Params, "greaderEnabled"); ok {
 				c.GReaderEnabled = v
 			}
 			if v, ok := paramBool(req.Params, "feverEnabled"); ok {
 				c.FeverEnabled = v
 			}
-			return nil
-		})
-		if err != nil {
-			return plugin.InvokeResult{}, err
-		}
-		_ = cfg
-		raw, _ := jsonPayload(map[string]any{"ok": true})
-		return plugin.InvokeResult{
-			Kind:    plugin.ResultKindData,
-			Payload: raw,
-			Message: pick(req.Lang, "设置已保存", "Settings saved"),
-		}, nil
-	case "rotatePassword":
-		if _, err := a.p.mutateConfig(ctx, func(c *Config) error {
-			password, err := generatePassword()
-			if err != nil {
-				return err
-			}
-			c.Password = password
 			return nil
 		}); err != nil {
 			return plugin.InvokeResult{}, err
@@ -245,16 +290,50 @@ func (a *action) Invoke(ctx context.Context, req plugin.InvokeRequest) (plugin.I
 		return plugin.InvokeResult{
 			Kind:    plugin.ResultKindData,
 			Payload: raw,
-			Message: pick(req.Lang, "已生成新密码，请更新已连接的客户端", "New password generated; update connected clients"),
+			Message: pick(req.Lang, "设置已保存", "Settings saved"),
 		}, nil
+	case "rotateGReaderPassword":
+		return a.rotateServicePassword(ctx, req, "greader")
+	case "rotateFeverPassword":
+		return a.rotateServicePassword(ctx, req, "fever")
 	default:
 		return plugin.InvokeResult{}, fmt.Errorf("未知动作：%s", a.id)
 	}
 }
 
+func (a *action) rotateServicePassword(ctx context.Context, req plugin.InvokeRequest, service string) (plugin.InvokeResult, error) {
+	if _, err := a.p.mutateConfig(ctx, func(c *Config) error {
+		password, err := generatePassword()
+		if err != nil {
+			return err
+		}
+		if service == "greader" {
+			c.GReaderPassword = password
+		} else {
+			c.FeverPassword = password
+		}
+		return nil
+	}); err != nil {
+		return plugin.InvokeResult{}, err
+	}
+	raw, _ := jsonPayload(map[string]any{"ok": true})
+	if service == "greader" {
+		return plugin.InvokeResult{
+			Kind:    plugin.ResultKindData,
+			Payload: raw,
+			Message: pick(req.Lang, "已生成新的 Google Reader API 密码，请更新已连接的 Google Reader 客户端", "New Google Reader API password generated; update connected Google Reader clients"),
+		}, nil
+	}
+	return plugin.InvokeResult{
+		Kind:    plugin.ResultKindData,
+		Payload: raw,
+		Message: pick(req.Lang, "已生成新的 Fever API 密码，请更新已连接的 Fever 客户端", "New Fever API password generated; update connected Fever clients"),
+	}, nil
+}
+
 // ServeAPI 按声明前缀把请求分发给 Google Reader API / Fever API。
 func (p *Plugin) ServeAPI(ctx context.Context, req plugin.APIHTTPRequest) (plugin.APIHTTPResponse, error) {
-	cfg, err := p.loadConfig(ctx)
+	cfg, err := p.ensureConfig(ctx)
 	if err != nil {
 		return errorResp(500, "failed to load reader-api settings"), nil
 	}
@@ -276,25 +355,74 @@ func generatePassword() (string, error) {
 
 func (p *Plugin) configStoreKey() (string, string) { return collectionConfig, keyConfig }
 
-// loadConfig 读取配置；缺省值合并为默认值，不生成密码（读请求不写库）。
-func (p *Plugin) loadConfig(ctx context.Context) (Config, error) {
+// normalizeConfig 把旧版单一 username/password 迁移到两种服务各自的凭据，并清空旧字段。
+// 返回 true 表示内存中的配置与持久化内容不同（需要回写）。
+func normalizeConfig(cfg *Config) bool {
+	changed := false
+	legacyUser := strings.TrimSpace(cfg.Username)
+	legacyPass := cfg.Password
+	if strings.TrimSpace(cfg.GReaderUsername) == "" {
+		cfg.GReaderUsername = legacyUser
+		if cfg.GReaderUsername == "" {
+			cfg.GReaderUsername = defaultUsername
+		}
+		changed = true
+	} else {
+		cfg.GReaderUsername = strings.TrimSpace(cfg.GReaderUsername)
+	}
+	if strings.TrimSpace(cfg.FeverUsername) == "" {
+		cfg.FeverUsername = legacyUser
+		if cfg.FeverUsername == "" {
+			cfg.FeverUsername = defaultUsername
+		}
+		changed = true
+	} else {
+		cfg.FeverUsername = strings.TrimSpace(cfg.FeverUsername)
+	}
+	if cfg.GReaderPassword == "" && legacyPass != "" {
+		cfg.GReaderPassword = legacyPass
+		changed = true
+	}
+	if cfg.FeverPassword == "" && legacyPass != "" {
+		cfg.FeverPassword = legacyPass
+		changed = true
+	}
+	if cfg.Username != "" {
+		cfg.Username = ""
+		changed = true
+	}
+	if cfg.Password != "" {
+		cfg.Password = ""
+		changed = true
+	}
+	return changed
+}
+
+// loadConfigState 读取配置并迁移旧配置；changed 表示需要落库（旧字段迁移或补默认用户名）。
+func (p *Plugin) loadConfigState(ctx context.Context) (Config, bool, error) {
 	cfg := defaultConfig()
 	if p.store == nil {
-		return cfg, errors.New("插件数据通道不可用")
+		return cfg, false, errors.New("插件数据通道不可用")
 	}
 	raw, ok, err := p.store.Get(ctx, collectionConfig, keyConfig)
 	if err != nil {
-		return Config{}, err
+		return Config{}, false, err
 	}
+	hadLegacy := false
 	if ok && strings.TrimSpace(raw) != "" {
 		if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
-			return Config{}, fmt.Errorf("读取配置失败：%w", err)
+			return Config{}, false, fmt.Errorf("读取配置失败：%w", err)
 		}
+		hadLegacy = cfg.Username != "" || cfg.Password != ""
 	}
-	if strings.TrimSpace(cfg.Username) == "" {
-		cfg.Username = defaultUsername
-	}
-	return cfg, nil
+	changed := normalizeConfig(&cfg) || hadLegacy
+	return cfg, changed, nil
+}
+
+// loadConfig 读取配置（含旧配置兼容迁移，但不落库；由 ensureConfig/mutateConfig 负责写回）。
+func (p *Plugin) loadConfig(ctx context.Context) (Config, error) {
+	cfg, _, err := p.loadConfigState(ctx)
+	return cfg, err
 }
 
 func (p *Plugin) saveConfig(ctx context.Context, cfg Config) error {
@@ -308,20 +436,32 @@ func (p *Plugin) saveConfig(ctx context.Context, cfg Config) error {
 	return p.store.Put(ctx, collectionConfig, keyConfig, string(raw))
 }
 
-// ensureConfig 确保首次访问已生成专用密码并落库。
+// ensureConfig 确保首次访问已为两种服务各生成密码、迁移旧配置并落库。
 func (p *Plugin) ensureConfig(ctx context.Context) (Config, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	cfg, err := p.loadConfig(ctx)
+	cfg, changed, err := p.loadConfigState(ctx)
 	if err != nil {
 		return Config{}, err
 	}
-	if cfg.Password == "" {
+	needSave := changed
+	if cfg.GReaderPassword == "" {
 		password, err := generatePassword()
 		if err != nil {
 			return Config{}, err
 		}
-		cfg.Password = password
+		cfg.GReaderPassword = password
+		needSave = true
+	}
+	if cfg.FeverPassword == "" {
+		password, err := generatePassword()
+		if err != nil {
+			return Config{}, err
+		}
+		cfg.FeverPassword = password
+		needSave = true
+	}
+	if needSave {
 		if err := p.saveConfig(ctx, cfg); err != nil {
 			return Config{}, err
 		}
@@ -333,16 +473,14 @@ func (p *Plugin) ensureConfig(ctx context.Context) (Config, error) {
 func (p *Plugin) mutateConfig(ctx context.Context, mutate func(*Config) error) (Config, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	cfg, err := p.loadConfig(ctx)
+	cfg, _, err := p.loadConfigState(ctx)
 	if err != nil {
 		return Config{}, err
 	}
 	if err := mutate(&cfg); err != nil {
 		return Config{}, err
 	}
-	if strings.TrimSpace(cfg.Username) == "" {
-		cfg.Username = defaultUsername
-	}
+	normalizeConfig(&cfg)
 	if err := p.saveConfig(ctx, cfg); err != nil {
 		return Config{}, err
 	}

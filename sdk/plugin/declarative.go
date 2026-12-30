@@ -57,6 +57,7 @@ type FormField struct {
 	Searchable     bool                     `json:"searchable,omitempty"`
 	ExclusiveGroup string                   `json:"exclusiveGroup,omitempty"`
 	Rows           int                      `json:"rows,omitempty"`
+	Copyable       bool                     `json:"copyable,omitempty"`
 }
 
 // FormRule 跨字段校验规则：anyOf = keys 至少一项非空；allOf = keys 都必须非空。
@@ -139,19 +140,41 @@ type InfoItemSpec struct {
 	Copyable bool   `json:"copyable,omitempty"`
 }
 
+// PanelToggleSpec 信息组标题行右侧的开关：Checked 为当前状态，切换时宿主调用 Action，
+// 并把 {Key: 新状态} 合并进 Action.Params；Checked=false 时该组内容折叠不渲染。
+type PanelToggleSpec struct {
+	Key     string     `json:"key"`
+	Label   Text       `json:"label,omitempty"`
+	Checked bool       `json:"checked"`
+	Action  ActionSpec `json:"action"`
+}
+
 // InfoGroupSpec 信息段里的一组连接信息/状态（例如一种协议接口）。
+// Items 为只读可复制项；Fields + Submit 为组内可编辑字段（例如凭据），随 Toggle 一起折叠。
 type InfoGroupSpec struct {
-	Key         string         `json:"key,omitempty"`
-	Title       Text           `json:"title"`
-	Description Text           `json:"description,omitempty"`
-	Badges      []PanelBadge   `json:"badges,omitempty"`
-	Items       []InfoItemSpec `json:"items"`
+	Key         string           `json:"key,omitempty"`
+	Title       Text             `json:"title"`
+	Description Text             `json:"description,omitempty"`
+	Badges      []PanelBadge     `json:"badges,omitempty"`
+	Items       []InfoItemSpec   `json:"items,omitempty"`
+	Fields      []FormField      `json:"fields,omitempty"`
+	Submit      *ActionSpec      `json:"submit,omitempty"`
+	Toggle      *PanelToggleSpec `json:"toggle,omitempty"`
+	Actions     []ActionSpec     `json:"actions,omitempty"`
+}
+
+// PanelTabSpec 一个标签页：标题 + 自己的若干面板段（不可再嵌套 tabs）。
+type PanelTabSpec struct {
+	Key      string         `json:"key"`
+	Title    Text           `json:"title"`
+	Sections []PanelSection `json:"sections"`
 }
 
 // PanelSection 面板的一段：
 //   - type=form 时用 Fields/Rules/Submit；
 //   - type=linkList 时用 Count/Rows/空态文案；
-//   - type=info 时用 Groups（label + 可复制纯文本值 + 徽标）与 Actions（段级动作）。
+//   - type=info 时用 Groups（label + 可复制纯文本值 + 徽标）与 Actions（段级动作）；
+//   - type=tabs 时用 Tabs（每个标签页自带若干非 tabs 子段）。
 type PanelSection struct {
 	Type             string          `json:"type"`
 	Title            Text            `json:"title,omitempty"`
@@ -165,6 +188,7 @@ type PanelSection struct {
 	EmptyTitle       Text            `json:"emptyTitle,omitempty"`
 	EmptyDescription Text            `json:"emptyDescription,omitempty"`
 	Groups           []InfoGroupSpec `json:"groups,omitempty"`
+	Tabs             []PanelTabSpec  `json:"tabs,omitempty"`
 	Actions          []ActionSpec    `json:"actions,omitempty"`
 }
 
