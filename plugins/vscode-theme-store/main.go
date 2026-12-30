@@ -41,17 +41,20 @@ var manifestJSON []byte
 // Manifest 插件自带的 plugin.json。宿主读的是磁盘上那份；插件自己只用到其中几段
 // （身份、权限、域名白名单、area 贡献、字典），形状与宿主 pluginManifest 对齐。
 type Manifest struct {
-	ID          string                       `json:"id"`
-	Name        string                       `json:"name"`
-	Title       json.RawMessage              `json:"title"`
-	Version     string                       `json:"version"`
-	Transport   string                       `json:"transport"`
-	Entrypoint  string                       `json:"entrypoint"`
-	Autostart   bool                         `json:"autostart"`
-	Permissions []string                     `json:"permissions"`
-	Network     *plugin.NetworkConfig        `json:"network"`
-	Areas       []plugin.AreaContribution    `json:"areas"`
-	I18n        map[string]map[string]string `json:"i18n"`
+	ID             string                       `json:"id"`
+	Name           string                       `json:"name"`
+	Title          json.RawMessage              `json:"title"`
+	Version        string                       `json:"version"`
+	SDKVersion     string                       `json:"sdkVersion"`
+	MinHostVersion string                       `json:"minHostVersion"`
+	Icon           string                       `json:"icon"`
+	Transport      string                       `json:"transport"`
+	Entrypoint     string                       `json:"entrypoint"`
+	Autostart      bool                         `json:"autostart"`
+	Permissions    []string                     `json:"permissions"`
+	Network        *plugin.NetworkConfig        `json:"network"`
+	Areas          []plugin.AreaContribution    `json:"areas"`
+	I18n           map[string]map[string]string `json:"i18n"`
 }
 
 // LoadManifest 解析内嵌的 plugin.json。
@@ -108,10 +111,13 @@ const (
 	galleryValueThemes         = "Themes"
 	galleryValueThemeTag       = "4096"
 
-	// invokeBudget 单次 invoke 的总预算。宿主给外部插件的 RPC 超时是 15s
-	// （sdk/plugin/remote.go remoteRequestTimeout），超了宿主只会报 502「插件没有响应」；
-	// 这里留 1s 余量，把超时收成插件自己的错误原因。
-	invokeBudget = 14 * time.Second
+	// invokeBudget 单次 invoke 的总预算：5 分钟，与宿主给动作直调的预算同值
+	// （sdk/plugin/remote.go 的 remoteActionInvokeTimeout）。
+	// 导入要经宿主代抓下载最多 40MiB 的 VSIX（base64 回传 ≈53MiB）并解包最多 64MiB 主题：
+	// 40MiB 按 512KiB/s 的慢链路要 ≈80s，加上 Gallery 查询、解包与回传，最坏约 2 分钟，
+	// 取 5 分钟留 2.5× 余量。宿主代抓（pluginNetTimeout）与插件 → 宿主（sdk 的 hostNetTimeout）
+	// 两层同为 5 分钟，不比这里短。
+	invokeBudget = 5 * time.Minute
 )
 
 // themeIDRe 扩展 id 形如 publisher.extension。
@@ -238,15 +244,18 @@ func NewWithHost(host *sdk.Host) *Plugin { return &Plugin{host: host} }
 
 func (p *Plugin) Meta() plugin.Meta {
 	return plugin.Meta{
-		ID:          manifest.ID,
-		Name:        manifest.Name,
-		Title:       manifest.Title,
-		Description: "搜索 VS Code Marketplace 的配色主题并一键导入；删除已导入主题请到「外观」页。",
-		Version:     manifest.Version,
-		Transport:   plugin.TransportHTTP,
-		Permissions: manifest.Permissions,
-		Network:     manifest.Network,
-		I18n:        manifest.I18n,
+		ID:             manifest.ID,
+		Name:           manifest.Name,
+		Title:          manifest.Title,
+		Description:    "搜索 VS Code Marketplace 的配色主题并一键导入；删除已导入主题请到「外观」页。",
+		Version:        manifest.Version,
+		SDKVersion:     manifest.SDKVersion,
+		MinHostVersion: manifest.MinHostVersion,
+		Icon:           manifest.Icon,
+		Transport:      plugin.TransportHTTP,
+		Permissions:    manifest.Permissions,
+		Network:        manifest.Network,
+		I18n:           manifest.I18n,
 	}
 }
 

@@ -303,6 +303,10 @@ func TestManifest_Shape(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, pluginID, m.ID)
+	require.Equal(t, "0.1.0", m.Version)
+	require.Equal(t, "0.1.7", m.SDKVersion, "与宿主内置 SDK 0.1.7 同 minor；不可高于宿主")
+	require.Equal(t, "1.4.9", m.MinHostVersion, "areas 与 theme.write 从 1.4.9 起提供")
+	require.Equal(t, "icon.svg", m.Icon)
 	require.Equal(t, "http", m.Transport)
 	require.False(t, m.Autostart, "外部插件不自动启动")
 	require.Equal(t, []string{"network", "theme.write"}, m.Permissions)
@@ -441,6 +445,9 @@ func TestMeta(t *testing.T) {
 
 	require.Equal(t, pluginID, meta.ID)
 	require.Equal(t, "0.1.0", meta.Version)
+	require.Equal(t, "0.1.7", meta.SDKVersion)
+	require.Equal(t, "1.4.9", meta.MinHostVersion)
+	require.Equal(t, "icon.svg", meta.Icon)
 	require.Equal(t, plugin.TransportHTTP, meta.Transport)
 	require.Equal(t, []string{"network", "theme.write"}, meta.Permissions)
 	require.NotNil(t, meta.Network)
