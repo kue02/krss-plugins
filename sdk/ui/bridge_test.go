@@ -158,6 +158,20 @@ func TestBridgeScript_LoginVerifyTokens(t *testing.T) {
 	}
 }
 
+// TestBridgeScript_HostEffectsTokens 钉住宿主效果通用通道（apply/read）的命名空间与协议 token。
+func TestBridgeScript_HostEffectsTokens(t *testing.T) {
+	for _, token := range []string{
+		"hostEffects:",
+		"plugin:hostEffects.apply",
+		"plugin:hostEffects.read",
+		"host:hostEffects.result",
+	} {
+		if !strings.Contains(bridgeJS, token) {
+			t.Fatalf("bridge.js 缺宿主效果 token %q", token)
+		}
+	}
+}
+
 // TestBridgeScript_HostEventThemeTokens 静态钉住 host:event 的主题分支：
 // type==="theme" 时走共享的主题刷新（applyAndNotifyTheme），而不是只派发 eventHandlers。
 func TestBridgeScript_HostEventThemeTokens(t *testing.T) {

@@ -25,6 +25,8 @@
  *               plugin:credentials.set            {id, site, values}（只限本插件声明过的站点）
  *               plugin:loginVerify.createSession  {id, descriptor}（扫码风控内嵌安全验证）
  *               plugin:loginVerify.resume         {id, token}（验证完成后续扫，token 来自 createSession）
+ *               plugin:hostEffects.apply         {id, effect, input?}（宿主效果通用通道，如整页显示效果）
+ *               plugin:hostEffects.read          {id, effect}（读回某宿主效果当前持久化入参）
  *   宿主 → 插件  host:init                         {version, pluginId, permissions, locale, theme, entry?, feed?, view?, context?}
  *               host:theme                        {theme}（主题变化时主动推送，theme 与 host:init 的 theme 同形）
  *               host:data.result                  {id, value?, error?}
@@ -38,6 +40,7 @@
  *               host:net.result                   {id, status?, headers?, body?, error?}
  *               host:credentials.result           {id, values?, error?}
  *               host:loginVerify.result           {id, session? | result?, error?}
+ *               host:hostEffects.result           {id, result? | input?, error?}
  *               host:export.result                {id, error?}
  *               host:event                        {type:"theme", theme, locale} 等（主题/语言变化；selection 等主动事件预留）
  *
@@ -197,6 +200,16 @@
       // 动作回执：成功 {kind, message, payload}、失败走上面的 payload.error。
       // payload 必须原样带回：扫码登录的二维码在 payload.image 里，丢了插件就拿不到图。
       waiter.resolve({ kind: payload.kind, message: payload.message, payload: payload.payload });
+      return;
+    }
+    if (type === "host:hostEffects.result") {
+      // 宿主效果回执：apply 回 {result: {applied, skipped, failed}}，read 回 {input}（可空）；
+      // 出错已在上面按 payload.error reject 掉。
+      waiter.resolve(
+        payload.result !== undefined
+          ? payload.result
+          : (payload.input === undefined ? null : payload.input)
+      );
       return;
     }
     if (type === "host:net.result") {
@@ -416,6 +429,27 @@
           actionId: requireText("actionId", opts.actionId),
           params: opts.params && typeof opts.params === "object" ? opts.params : {}
         }, HEAVY_TIMEOUT_MS);
+      }
+    },
+
+    /**
+     * 宿主效果通用通道：apply 把中性参数交给宿主写状态（如整页显示效果 `screen.write`），
+     * read 读回某效果当前持久化入参。需要对应能力权限（如 `screen.write`）；未声明 / 未授权
+     * 宿主回 `permission denied: <capability>`。
+     *   apply(effect, input?) → Promise<{applied, skipped, failed}>
+     *   read(effect)          → Promise<unknown | null>（执行器无读回能力时为 null）
+     */
+    hostEffects: {
+      apply: function (effect, input) {
+        return request("plugin:hostEffects.apply", {
+          effect: requireText("effect", effect),
+          input: input === undefined || input === null ? null : input
+        });
+      },
+      read: function (effect) {
+        return request("plugin:hostEffects.read", {
+          effect: requireText("effect", effect)
+        });
       }
     },
 
