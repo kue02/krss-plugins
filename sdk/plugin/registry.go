@@ -77,11 +77,25 @@ func (r *Registry) Register(p Plugin) error {
 	if len(meta.PublicRoutes) > 0 && !DeclaresPermission(meta, PermissionPublicHTTP) {
 		return fmt.Errorf("plugin %s: 公开路由声明无效: 声明 publicRoutes 必须同时声明 public:http 权限", meta.ID)
 	}
+	if err := ValidateAPIRoutes(meta.APIRoutes); err != nil {
+		return fmt.Errorf("plugin %s: API 路由声明无效: %w", meta.ID, err)
+	}
+	if len(meta.APIRoutes) > 0 && !DeclaresPermission(meta, PermissionAPIHTTP) {
+		return fmt.Errorf("plugin %s: API 路由声明无效: 声明 apiRoutes 必须同时声明 api:http 权限", meta.ID)
+	}
 	existingRoutes := make(map[string][]PublicRoute, len(r.plugins))
+	existingAPIRoutes := make(map[string][]APIRoute, len(r.plugins))
 	for id, existing := range r.plugins {
 		existingRoutes[id] = existing.Meta().PublicRoutes
+		existingAPIRoutes[id] = existing.Meta().APIRoutes
 	}
 	if err := PublicRouteConflictWith(meta.ID, existingRoutes, meta.PublicRoutes); err != nil {
+		return fmt.Errorf("plugin %s: %w", meta.ID, err)
+	}
+	if err := APIRouteConflictWith(meta.ID, existingAPIRoutes, meta.APIRoutes); err != nil {
+		return fmt.Errorf("plugin %s: %w", meta.ID, err)
+	}
+	if err := APIRouteCrossConflictWith(meta.ID, existingRoutes, existingAPIRoutes, meta.PublicRoutes, meta.APIRoutes); err != nil {
 		return fmt.Errorf("plugin %s: %w", meta.ID, err)
 	}
 	r.plugins[meta.ID] = p

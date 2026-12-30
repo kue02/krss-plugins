@@ -1,0 +1,67 @@
+{
+  "id": "reader-api",
+  "name": "阅读器 API",
+  "description": "把 Krss 开放为 Google Reader API 与 Fever API 服务端，供 Reeder、NetNewsWire、ReadYou、Fluent Reader 等第三方阅读器连接。",
+  "version": "0.0.1",
+  "sdkVersion": "0.1.7",
+  "minHostVersion": "1.4.8",
+  "transport": "http",
+  "entrypoint": "./reader-api",
+  "autostart": false,
+  "capabilities": [
+    "action",
+    "settings",
+    "api-http"
+  ],
+  "icon": "rss",
+  "permissions": [
+    "data",
+    "entries:read",
+    "entries:full",
+    "entries:write",
+    "feeds:read",
+    "feeds:write",
+    "folders:write",
+    "api:http"
+  ],
+  "apiRoutes": [
+    {
+      "prefix": "/api/greader.php"
+    },
+    {
+      "prefix": "/reader"
+    },
+    {
+      "prefix": "/api/fever.php"
+    },
+    {
+      "prefix": "/fever"
+    }
+  ],
+  "contributions": [
+    {
+      "id": "panel",
+      "surface": "settings.section",
+      "action": "settingsPanel",
+      "panel": true,
+      "label": "",
+      "icon": "rss",
+      "selection": "none"
+    },
+    {
+      "id": "act-save-settings",
+      "surface": "settings.section",
+      "action": "saveSettings",
+      "label": "保存阅读器 API 设置",
+      "selection": "none"
+    },
+    {
+      "id": "act-rotate-password",
+      "surface": "settings.section",
+      "action": "rotatePassword",
+      "label": "重新生成阅读器 API 专用密码",
+      "selection": "none"
+    }
+  ],
+  "publish": false
+}

@@ -128,19 +128,44 @@ type PanelRow struct {
 	Actions []ActionSpec   `json:"actions,omitempty"`
 }
 
-// PanelSection 面板的一段：type=form 时用 Fields/Rules/Submit；type=linkList 时用 Count/Rows/空态文案。
+// InfoItemSpec 信息段里的一条 label + 纯文本值，可按需提供复制按钮。
+// Value 是纯文本（不解析链接、不接收 HTML）；宿主按文本渲染。
+type InfoItemSpec struct {
+	Key      string `json:"key,omitempty"`
+	Label    Text   `json:"label"`
+	Value    string `json:"value"`
+	Hint     Text   `json:"hint,omitempty"`
+	Mono     bool   `json:"mono,omitempty"`
+	Copyable bool   `json:"copyable,omitempty"`
+}
+
+// InfoGroupSpec 信息段里的一组连接信息/状态（例如一种协议接口）。
+type InfoGroupSpec struct {
+	Key         string         `json:"key,omitempty"`
+	Title       Text           `json:"title"`
+	Description Text           `json:"description,omitempty"`
+	Badges      []PanelBadge   `json:"badges,omitempty"`
+	Items       []InfoItemSpec `json:"items"`
+}
+
+// PanelSection 面板的一段：
+//   - type=form 时用 Fields/Rules/Submit；
+//   - type=linkList 时用 Count/Rows/空态文案；
+//   - type=info 时用 Groups（label + 可复制纯文本值 + 徽标）与 Actions（段级动作）。
 type PanelSection struct {
-	Type             string      `json:"type"`
-	Title            Text        `json:"title,omitempty"`
-	Description      Text        `json:"description,omitempty"`
-	Fields           []FormField `json:"fields,omitempty"`
-	Rules            []FormRule  `json:"rules,omitempty"`
-	Submit           *ActionSpec `json:"submit,omitempty"`
-	CancelLabel      Text        `json:"cancelLabel,omitempty"`
-	Count            Text        `json:"count,omitempty"`
-	Rows             []PanelRow  `json:"rows,omitempty"`
-	EmptyTitle       Text        `json:"emptyTitle,omitempty"`
-	EmptyDescription Text        `json:"emptyDescription,omitempty"`
+	Type             string          `json:"type"`
+	Title            Text            `json:"title,omitempty"`
+	Description      Text            `json:"description,omitempty"`
+	Fields           []FormField     `json:"fields,omitempty"`
+	Rules            []FormRule      `json:"rules,omitempty"`
+	Submit           *ActionSpec     `json:"submit,omitempty"`
+	CancelLabel      Text            `json:"cancelLabel,omitempty"`
+	Count            Text            `json:"count,omitempty"`
+	Rows             []PanelRow      `json:"rows,omitempty"`
+	EmptyTitle       Text            `json:"emptyTitle,omitempty"`
+	EmptyDescription Text            `json:"emptyDescription,omitempty"`
+	Groups           []InfoGroupSpec `json:"groups,omitempty"`
+	Actions          []ActionSpec    `json:"actions,omitempty"`
 }
 
 // PanelSpec 设置卡片内嵌的宿主渲染面板：表单段 + 链接列表段，动作后按 Refresh 动作重新拉取。
