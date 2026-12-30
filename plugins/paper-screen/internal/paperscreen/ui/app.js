@@ -103,11 +103,11 @@
     return dict[key] || DICT.zh[key] || key;
   }
 
-  // Papiro 自定义色相增益：k = hue*6 落在色环上的位置；
+  // Papiro 自定义色相增益：每个通道带各自偏移 off 算 k = ((off + hue*6) % 6 + 6) % 6；
   // channel(off) = 1 - 0.9 * max(0, min(k, 4-k, 1))；gains = [channel(5), channel(3), channel(1)]。
   function customGains(hue) {
-    var k = (((hue * 6) % 6) + 6) % 6;
-    function channel(/* off */) {
+    function channel(off) {
+      var k = (((off + hue * 6) % 6) + 6) % 6;
       return 1 - 0.9 * Math.max(0, Math.min(k, 4 - k, 1));
     }
     return [channel(5), channel(3), channel(1)];
@@ -119,10 +119,11 @@
   }
 
   function gainsToRgb(gains) {
+    // 加 1e-9 抵消浮点误差：0.1*255 这类 25.5 边界值按半数上进（对齐 Papiro 取色）。
     return [
-      Math.round(gains[0] * 255),
-      Math.round(gains[1] * 255),
-      Math.round(gains[2] * 255)
+      Math.round(gains[0] * 255 + 1e-9),
+      Math.round(gains[1] * 255 + 1e-9),
+      Math.round(gains[2] * 255 + 1e-9)
     ];
   }
 
@@ -251,8 +252,14 @@
       if (look.tone === "custom") look.hue = identified.hue;
     }
     if (typeof input.grayscale === "boolean") {
-      look.grayscale = input.grayscale;
-      if (look.tone !== "natural") prefGrayscale = input.grayscale;
+      if (look.tone === "natural") {
+        // Natural 存的是有效灰度 false（强制彩色），不能覆盖用户灰度偏好；
+        // 复选框按偏好显示但禁用，切回彩色色调时恢复。
+        look.grayscale = prefGrayscale;
+      } else {
+        look.grayscale = input.grayscale;
+        prefGrayscale = input.grayscale;
+      }
     }
   }
 
