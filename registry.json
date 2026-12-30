@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:14:23Z",
+  "generatedAt": "2026-12-30T12:18:43Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -706,42 +706,42 @@
       "platforms": {
         "darwin-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/tailscale/v0.0.2/tailscale-0.0.2-darwin_amd64.zip",
-          "sha256": "b6fef978051a8b09005fe8dfb2b91c20a759b929e07a3d1ab31cd50d1c80492c",
-          "size": 8940506,
+          "sha256": "2047dc294590e69435ad029fc815639130bdb9015360f3728757fc4e38e6dd54",
+          "size": 8959544,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "X6i0sydl0oI2ZIAge7cFfZutnEL48iHZvQSVKRdoNHO0-F78q9gFHTyt9ccUJ1yEzZ6ZrjQ4gVXeuv7cPmQnBQ"
+            "signature": "NPUf95gmFLm7md8YyyjRQ1PR5zvV_vqMUHyTIz4BRAekGMs9x3LKMxNJCSqPNeXVwGWpZnCbQ4J6NfZGCI0yAw"
           }
         },
         "darwin-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/tailscale/v0.0.2/tailscale-0.0.2-darwin_arm64.zip",
-          "sha256": "84a28ad0aec024d9ae1e2d1ea919c8d4af230ccddfc2ce9dcd634f1a3565bc64",
-          "size": 8315504,
+          "sha256": "29fe643d93781f32704b51ac083fc3507aa8747f559a7e367d46d96c225ccbd7",
+          "size": 8335291,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "OBwUI76uKwwLB2Q2qhc1XfePvUNfi8UGuDX0EvMK2GEZkLmZhTRcbG6i0DNK8GccRMJb0oKQWmz8Pwni0qUZBg"
+            "signature": "rliBKJqTip_bWCAe-iIHxKD7btfUQ0G-fd_wA9wssmKMTJs0e3-qcViWPbwCkcWf92BgNR7mTXm8ydPLJIxNDA"
           }
         },
         "linux-amd64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/tailscale/v0.0.2/tailscale-0.0.2-linux_amd64.zip",
-          "sha256": "0ff5825b5439226244a9050fabbe9e01cd33cb42189844b931468c78bcbb7640",
-          "size": 9014031,
+          "sha256": "77b1b6f30fbcde1b6e77118ef705edd41a6a07414f09a36e1e713b9a823532b7",
+          "size": 9034738,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "9DmzMPPHfZI0WrOa3SRBd5UkHtUF6lc85VuKiTiixNPLU_o-wpFgSEVOlppiIEQKFVGGYMoOqnd5zA9BCeZjAQ"
+            "signature": "TAoKwYcC3OW-eag1AnEsB9k-Z8XR0gr29REEhEgwtSkHDLDjKDjiSUBABV7b_Hgmz2e3uO4Jf-K1uPv2FFY7Ag"
           }
         },
         "linux-arm64": {
           "url": "https://github.com/kue02/krss-plugins/releases/download/tailscale/v0.0.2/tailscale-0.0.2-linux_arm64.zip",
-          "sha256": "ebae2b78a33c762c94fe99e92ee5383744172ed641efbbc00177bb80062bb018",
-          "size": 8197543,
+          "sha256": "5f2d5e0dd2f111a1894777cbcf2f173c96f6fc2029e0b0e69aa6ccdc5e26b479",
+          "size": 8215566,
           "signature": {
             "alg": "ed25519",
             "keyId": "official-2026-12",
-            "signature": "hI1sTlnlXh0a1nqSpH0M7okOQhjUGHOqmJ2uDth8ws9T6irY4D29MmjQU3ddQ-7oBk6BR64X3zB73gr_CBjpDw"
+            "signature": "gCy9BXu24O-m7bZO93N3jNG-ngU3oju7e9twJEP7hzonDUWyIMBxZv0Ornu-Stvjn4rDbJ1pGYntMiCNlt0GAg"
           }
         }
       },
