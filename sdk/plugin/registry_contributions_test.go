@@ -207,6 +207,32 @@ func TestRegistry_Contributions_FeedEditSurface(t *testing.T) {
 	require.Equal(t, plugin.PermissionUICustom, kept[0].Permissions[0])
 }
 
+// TestRegistry_Contributions_NewSidebarSurfaces 新增的三个挂点（add-feed.source /
+// reader.sidebar / entry.detail.sidebar）：动作类贡献保留；带 Page 的沙箱面板在声明
+// ui:custom 时保留，没声明 ui:custom 的 Page 项丢弃（动作类不受影响）。
+func TestRegistry_Contributions_NewSidebarSurfaces(t *testing.T) {
+	r := plugin.NewRegistry()
+	require.NoError(t, r.Register(panelPlugin{id: "new-panel", items: []plugin.Contribution{
+		{ID: "source-page", Surface: plugin.SurfaceAddFeedSource, Page: "source.html", Label: "来源面板"},
+		{ID: "reader-page", Surface: plugin.SurfaceReaderSidebar, Page: "reader.html", Label: "阅读器侧栏"},
+		{ID: "detail-page", Surface: plugin.SurfaceEntryDetailSidebar, Page: "detail.html", Label: "详情侧栏"},
+		{ID: "source-action", Surface: plugin.SurfaceAddFeedSource, Action: "openSource", Label: "从插件添加"},
+		{ID: "reader-action", Surface: plugin.SurfaceReaderSidebar, Action: "openReader", Label: "阅读器动作"},
+		{ID: "detail-action", Surface: plugin.SurfaceEntryDetailSidebar, Action: "openDetail", Label: "详情动作"},
+	}}))
+	// 没声明 ui:custom：三个挂点上带 Page 的贡献都丢，动作类保留。
+	require.NoError(t, r.Register(contributionPlugin{id: "new-no-custom", items: []plugin.Contribution{
+		{ID: "nc-source", Surface: plugin.SurfaceAddFeedSource, Page: "x.html", Label: "没权限"},
+		{ID: "nc-reader", Surface: plugin.SurfaceReaderSidebar, Page: "x.html", Label: "没权限"},
+		{ID: "nc-detail", Surface: plugin.SurfaceEntryDetailSidebar, Page: "x.html", Label: "没权限"},
+	}}))
+
+	surfaces := r.AllContributions()
+	require.Len(t, surfaces[plugin.SurfaceAddFeedSource], 2)
+	require.Len(t, surfaces[plugin.SurfaceReaderSidebar], 2)
+	require.Len(t, surfaces[plugin.SurfaceEntryDetailSidebar], 2)
+}
+
 // TestRegistry_Contributions_PanelNeedsUICustom 带 Page 但没声明 ui:custom 一律丢。
 func TestRegistry_Contributions_PanelNeedsUICustom(t *testing.T) {
 	r := plugin.NewRegistry()

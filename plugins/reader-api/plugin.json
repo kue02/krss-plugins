@@ -4,7 +4,7 @@
   "description": "把 Krss 开放为 Google Reader API 与 Fever API 服务端，供 Reeder、NetNewsWire、ReadYou、Fluent Reader 等第三方阅读器连接。",
   "version": "0.0.1",
   "sdkVersion": "0.1.7",
-  "minHostVersion": "1.4.8",
+  "minHostVersion": "1.4.9-dev.54",
   "transport": "http",
   "entrypoint": "./reader-api",
   "autostart": false,
@@ -13,7 +13,7 @@
     "settings",
     "api-http"
   ],
-  "icon": "rss",
+  "icon": "icon.svg",
   "permissions": [
     "data",
     "entries:read",
@@ -69,6 +69,5 @@
       "label": "重新生成 Fever API 密码",
       "selection": "none"
     }
-  ],
-  "publish": false
+  ]
 }

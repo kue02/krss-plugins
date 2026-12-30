@@ -202,7 +202,7 @@ func TestPlugin_MetaAndManifestNameAndVersion(t *testing.T) {
 	require.Equal(t, "miniflux", manifest.ID, "插件 id 不变，设置/授权/映射不丢")
 	require.Equal(t, "Miniflux适配", manifest.Name)
 	require.Equal(t, "0.0.2", manifest.Version)
-	require.Equal(t, "0.1.6", manifest.SDKVersion)
+	require.Equal(t, "0.1.7", manifest.SDKVersion)
 	require.True(t, manifest.Sync.MetadataSync, "必须声明 sync.metadataSync 以支持 op=feeds")
 	require.Equal(t, "Miniflux适配", manifest.I18n["zh"]["title"])
 	require.Equal(t, "Miniflux Adapter", manifest.I18n["en"]["title"])
@@ -263,7 +263,7 @@ func TestPlugin_RegistryEntry(t *testing.T) {
 	}
 	require.NotNil(t, entry, "registry 必须包含 miniflux 条目")
 	require.Equal(t, "0.0.2", entry.Version)
-	require.Equal(t, "0.1.6", entry.SDKVersion)
+	require.Equal(t, "0.1.7", entry.SDKVersion)
 
 	wantPlatforms := []string{"darwin-amd64", "darwin-arm64", "linux-amd64", "linux-arm64"}
 	require.Len(t, entry.Platforms, len(wantPlatforms))

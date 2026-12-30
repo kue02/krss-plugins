@@ -34,7 +34,7 @@ func (p *Plugin) Meta() plugin.Meta {
 		ID:          "tailscale",
 		Name:        "Tailscale",
 		Description: "通过 Tailscale 内网或 Funnel 公网访问 Krss。",
-		Version:     "0.0.1",
+		Version:     "0.0.2",
 		Transport:   plugin.TransportHTTP,
 		Permissions: []string{plugin.PermissionRemoteAccess},
 		Settings:    settingsSchema(),

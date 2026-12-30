@@ -53,7 +53,7 @@ func TestManifestFields(t *testing.T) {
 	require.Equal(t, "paper-screen", m.ID)
 	require.Equal(t, "0.0.1", m.Version)
 	require.Equal(t, "0.1.7", m.SDKVersion)
-	require.Equal(t, "1.4.8", m.MinHostVersion)
+	require.Equal(t, "1.4.9-dev.54", m.MinHostVersion)
 	require.Equal(t, plugin.TransportHTTP, m.Transport)
 	require.Contains(t, m.Permissions, "ui:custom")
 	require.Contains(t, m.Permissions, plugin.PermissionScreenWrite)

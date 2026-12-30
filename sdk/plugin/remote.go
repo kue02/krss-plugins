@@ -274,12 +274,20 @@ type metaResponse struct {
 	TaskHandlers []TaskHandlerMeta `json:"taskHandlers,omitempty"`
 	// PipelineStages 流水线阶段清单（P4-5）。
 	PipelineStages []remoteStage `json:"pipelineStages,omitempty"`
+	// FavoriteSources 收藏来源清单（favorites 扩展点）。
+	FavoriteSources []FavoriteSourceDescriptor `json:"favoriteSources,omitempty"`
+	// MCPTools MCP 出站工具清单（mcp.tool 扩展点）。
+	MCPTools []MCPToolDescriptor `json:"mcpTools,omitempty"`
+	// SearchProviders 搜索扩展来源清单（search.provider 扩展点）。
+	SearchProviders []SearchProviderInfo `json:"searchProviders,omitempty"`
+	// CommentProviders 评论来源清单（comments.provider 扩展点）。
+	CommentProviders []CommentProviderInfo `json:"commentProviders,omitempty"`
+	// APIRoutes 插件声明的需鉴权 API 路由前缀（manifest 的 apiRoutes）。
+	APIRoutes []APIRoute `json:"apiRoutes,omitempty"`
 	// I18n 插件自报的字典（K0 · F1）；宿主 manifest 里有则以 manifest 为准。
 	I18n map[string]map[string]string `json:"i18n,omitempty"`
 	// RemoteAccess 插件实现了 RemoteAccessProvider（/meta.capabilities 含 "remote-access"）。
 	RemoteAccess bool `json:"remoteAccess,omitempty"`
-	// APIRoutes 插件声明的需鉴权 API 路由前缀（manifest 的 apiRoutes）。
-	APIRoutes []APIRoute `json:"apiRoutes,omitempty"`
 }
 
 type remoteStage struct {
@@ -458,6 +466,8 @@ type remotePlugin struct {
 	manifestPermissions     []string
 	manifestNetwork         *NetworkConfig
 	manifestCredentialSites []string
+	// manifestCredentialSiteFrom 自托管实例 URL 的设置项 key（manifest 的 credentialSiteFrom）。
+	manifestCredentialSiteFrom string
 	// 设置分区同样属于「宿主信任边界」：以 plugin.json 为准，插件进程 /meta 自报仅作过渡兜底。
 	manifestSections []SettingsSection
 	// manifestSettings 是 plugin.json 声明的 settings.schema；宿主信任边界以磁盘为准。
@@ -476,10 +486,16 @@ type remotePlugin struct {
 	manifestTitle json.RawMessage
 	// manifestIcon 是 manifest 里声明的插件图标名（宿主信任边界，以磁盘为准）。
 	manifestIcon string
+	// manifestEvents 是 manifest 里声明订阅的宿主事件（宿主信任边界，以磁盘为准）。
+	manifestEvents []string
 	// manifestPublicRoutes 是 manifest 里声明的匿名公开路由前缀（宿主信任边界，以磁盘为准）。
 	manifestPublicRoutes []PublicRoute
 	// manifestAPIRoutes 是 manifest 里声明的需鉴权 API 路由前缀（宿主信任边界，以磁盘为准）。
 	manifestAPIRoutes []APIRoute
+	// manifestBadges 是 manifest 里声明的通用订阅图标角标（SDK 0.1.9，以磁盘为准）。
+	manifestBadges []FeedBadgeSpec
+	// manifestDependencies 是 manifest 里声明的插件依赖（宿主信任边界，以磁盘为准）。
+	manifestDependencies []PluginDependency
 }
 
 // APIVersion 外部适配器自报的协议版本（供宿主注册时校验；不属于 plugin.Plugin 主契约）。
@@ -501,6 +517,12 @@ func (p *remotePlugin) WithManifest(contributions []Contribution, views []View, 
 	p.manifestCredentialSites = credentialSites
 	p.manifestSections = sections
 	p.manifestSettings = settings
+	return p
+}
+
+// WithCredentialSiteFrom 挂上自托管实例 URL 对应的设置项 key（宿主信任边界在 manifest）。
+func (p *remotePlugin) WithCredentialSiteFrom(settingKey string) *remotePlugin {
+	p.manifestCredentialSiteFrom = settingKey
 	return p
 }
 
@@ -526,9 +548,27 @@ func (p *remotePlugin) WithIcon(icon string) *remotePlugin {
 	return p
 }
 
+// WithEvents 把 manifest 里声明订阅的宿主事件挂到适配器上。
+func (p *remotePlugin) WithEvents(events []string) *remotePlugin {
+	p.manifestEvents = append([]string(nil), events...)
+	return p
+}
+
 // WithPublicRoutes 把 manifest 里声明的匿名公开路由前缀挂到适配器上（宿主信任边界，以磁盘为准）。
 func (p *remotePlugin) WithPublicRoutes(routes []PublicRoute) *remotePlugin {
 	p.manifestPublicRoutes = append([]PublicRoute(nil), routes...)
+	return p
+}
+
+// WithDependencies 把 manifest 里声明的插件依赖挂到适配器上（宿主信任边界，以磁盘为准）。
+func (p *remotePlugin) WithDependencies(deps []PluginDependency) *remotePlugin {
+	p.manifestDependencies = append([]PluginDependency(nil), deps...)
+	return p
+}
+
+// WithBadges 把 manifest 里声明的通用订阅图标角标挂到适配器上。
+func (p *remotePlugin) WithBadges(badges []FeedBadgeSpec) *remotePlugin {
+	p.manifestBadges = append([]FeedBadgeSpec(nil), badges...)
 	return p
 }
 
@@ -578,22 +618,26 @@ func (p *remotePlugin) Meta() Meta {
 		i18n = p.meta.I18n
 	}
 	return Meta{
-		ID:              p.meta.ID,
-		Name:            p.meta.Name,
-		Description:     p.meta.Description,
-		Version:         p.meta.Version,
-		Icon:            p.manifestIcon,
-		Builtin:         false,
-		Transport:       TransportHTTP,
-		Permissions:     p.manifestPermissions,
-		Network:         p.manifestNetwork,
-		CredentialSites: p.manifestCredentialSites,
-		Settings:        settings,
-		Sync:            p.manifestSync,
-		I18n:            i18n,
-		Title:           p.manifestTitle,
-		PublicRoutes:    p.manifestPublicRoutes,
-		APIRoutes:       p.manifestAPIRoutes,
+		ID:                 p.meta.ID,
+		Name:               p.meta.Name,
+		Description:        p.meta.Description,
+		Version:            p.meta.Version,
+		Icon:               p.manifestIcon,
+		Builtin:            false,
+		Transport:          TransportHTTP,
+		Permissions:        p.manifestPermissions,
+		Network:            p.manifestNetwork,
+		CredentialSites:    p.manifestCredentialSites,
+		CredentialSiteFrom: p.manifestCredentialSiteFrom,
+		Settings:           settings,
+		Sync:               p.manifestSync,
+		I18n:               i18n,
+		Title:              p.manifestTitle,
+		PublicRoutes:       p.manifestPublicRoutes,
+		APIRoutes:          p.manifestAPIRoutes,
+		Events:             p.manifestEvents,
+		Dependencies:       p.manifestDependencies,
+		Badges:             p.manifestBadges,
 	}
 }
 
@@ -728,6 +772,34 @@ func (p *remotePlugin) FeedIconWithBadge(ctx context.Context, feed model.Feed) (
 	return FeedIconResult{Icon: out.Icon, BadgeIcon: out.BadgeIcon}, nil
 }
 
+// FeedBadges 实现 FeedBadgeProvider：把「这条订阅命中哪些 manifest.badges 徽标及其动态内容」转给插件进程。
+// 旧版插件没有 feed-badges 能力时直接返回空列表，不发 RPC。
+func (p *remotePlugin) FeedBadges(ctx context.Context, feed model.FeedBadgeContext) ([]FeedBadgeHit, error) {
+	if !p.hasCapability("feed-badges") {
+		return nil, nil
+	}
+	var out struct {
+		Badges []FeedBadgeHit `json:"badges"`
+		// 兼容旧 SDK 返回的 badgeIds：只有新版返回 badges 为空时才回落，防止混装老插件进程时丢徽标。
+		BadgeIDs []string `json:"badgeIds"`
+		Error    string   `json:"error"`
+	}
+	if err := p.client.do(ctx, http.MethodPost, RouteFeedBadges, map[string]any{"feed": feed}, &out); err != nil {
+		return nil, err
+	}
+	if out.Error != "" {
+		return nil, errors.New(out.Error)
+	}
+	if len(out.Badges) == 0 && len(out.BadgeIDs) > 0 {
+		hits := make([]FeedBadgeHit, 0, len(out.BadgeIDs))
+		for _, id := range out.BadgeIDs {
+			hits = append(hits, FeedBadgeHit{ID: id})
+		}
+		return hits, nil
+	}
+	return out.Badges, nil
+}
+
 // MatchReadability 实现 ReadabilityExtractor：命中判定走插件进程（未声明能力直接 false，不发 RPC）。
 func (p *remotePlugin) MatchReadability(ctx context.Context, u *url.URL) bool {
 	if !p.hasCapability("readability") {
@@ -794,6 +866,15 @@ func (p *remotePlugin) RenderOriginalSite(ctx context.Context, u *url.URL, body 
 	return out.HTML, nil
 }
 
+// AttachCredentialSiteFrom 将 manifest 的自托管站点来源设置项 key 挂到远端适配器。
+// 单独提供 helper 而不扩 AttachManifest 签名，避免既有调用点与测试被迫改动。
+func AttachCredentialSiteFrom(p Plugin, settingKey string) Plugin {
+	if rp, ok := p.(*remotePlugin); ok {
+		rp.WithCredentialSiteFrom(settingKey)
+	}
+	return p
+}
+
 // AttachManifest 给外部插件适配器挂上 manifest 声明（界面贡献 / 视图 / 权限 / 出网策略 / 站点凭证）。
 // 宿主拿到的 Plugin 是接口，WithManifest 在包内，所以用这个函数做类型断言；
 // 非外部插件（内置、壳、占位）原样返回，不影响。
@@ -840,6 +921,15 @@ func AttachIcon(p Plugin, icon string) Plugin {
 	return p
 }
 
+// AttachEvents 给外部插件适配器挂上 manifest 里声明订阅的宿主事件。
+// 非外部插件原样返回，不影响。
+func AttachEvents(p Plugin, events []string) Plugin {
+	if remote, ok := p.(*remotePlugin); ok {
+		return remote.WithEvents(events)
+	}
+	return p
+}
+
 // AttachPublicRoutes 给外部插件适配器挂上 manifest 里声明的匿名公开路由前缀（宿主信任边界，以磁盘为准）。
 // 非外部插件原样返回，不影响。
 func AttachPublicRoutes(p Plugin, routes []PublicRoute) Plugin {
@@ -854,6 +944,24 @@ func AttachPublicRoutes(p Plugin, routes []PublicRoute) Plugin {
 func AttachAPIRoutes(p Plugin, routes []APIRoute) Plugin {
 	if remote, ok := p.(*remotePlugin); ok {
 		return remote.WithAPIRoutes(routes)
+	}
+	return p
+}
+
+// AttachBadges 给外部插件适配器挂上 manifest 里声明的通用订阅图标角标（宿主信任边界以磁盘为准）。
+// 非外部插件原样返回，不影响。
+func AttachBadges(p Plugin, badges []FeedBadgeSpec) Plugin {
+	if remote, ok := p.(*remotePlugin); ok {
+		return remote.WithBadges(badges)
+	}
+	return p
+}
+
+// AttachDependencies 给外部插件适配器挂上 manifest 里声明的插件依赖（宿主信任边界，以磁盘为准）。
+// 非外部插件原样返回，不影响。
+func AttachDependencies(p Plugin, deps []PluginDependency) Plugin {
+	if remote, ok := p.(*remotePlugin); ok {
+		return remote.WithDependencies(deps)
 	}
 	return p
 }

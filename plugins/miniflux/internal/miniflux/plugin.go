@@ -61,7 +61,7 @@ func (Plugin) Meta() plugin.Meta {
 		Name:        "Miniflux适配",
 		Description: "把 Miniflux 实例的订阅与条目双向同步到 Krss：拉取订阅与条目，回写已读/未读与星标，并支持在 Krss 侧新建、修改、删除订阅。",
 		Version:     "0.0.2",
-		Icon:        "miniflux",
+		Icon:        "icon.svg",
 		Builtin:     false,
 		Permissions: []string{plugin.PermissionNetwork, plugin.PermissionSyncSource},
 		Network: &plugin.NetworkConfig{

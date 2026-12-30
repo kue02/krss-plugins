@@ -1,16 +1,37 @@
 # rsshub
 
-RSSHub 实例适配插件（官方）。
+RSSHub 适配（官方外部插件）：把没有原生 RSS 的站点通过 RSSHub 路由变成可订阅源，并把 Krss 的 RSSHub 地址统一换到你的自有实例。
 
-- **抓取失败归类**：订阅指向自建 RSSHub 实例时，把实例错误页里的真实原因翻成人话
-  （`rsshub route not found:` / `rsshub upstream error:` / `rsshub unreachable:`）。
-- **实例设置**：`base_url`（自有实例地址）、`access_key`（可选，拼进地址的 key 参数）。
-- **地址改写 hook**：`url.rewrite` 动作（`result: "urlRewrite"`）。宿主在添加订阅等链路把待提交地址
-  通过 `params: { url }` 传给插件，插件按上面的实例配置把 RSSHub 地址换到自有实例，回包
-  `kind: "urlRewrite"`、payload `{ url, changed }`；未配置实例 / 不匹配 / 无效地址 / 换了等于没换
-  时 `changed: false`、`url: ""`。该动作不要求动作级权限（只读插件自己的设置），也不在设置页渲染按钮。
+## 功能
 
-设置经 SDK 的 `SettingsReceiver` 注入（`sdk.Serve` 自动调用 `ConfigureSettings`），
-插件代码用 `plugin.Settings` 读取；宿主对外部插件用裸键，SDK 负责抹平 `plugin.<id>.` 前缀。
+- **抓取失败归类**：订阅指向 RSSHub 实例时，把实例错误页里的真实原因翻成可读提示（`rsshub route not found` / `rsshub upstream error` / `rsshub unreachable`）。
+- **自有实例设置**：填写 `base_url`（例如 `https://rsshub.example.com`）与可选的 `access_key`；带 ACCESS_KEY 的地址自动拼出 `?key=` 参数。
+- **地址改写**：宿主在添加订阅等链路调用 `url.rewrite`，把待提交的 RSSHub 地址换到你的实例；未配置、不匹配或替换后无变化时保持原地址。
+- **一键切换**：设置页可预览受影响的订阅并「换到该实例」。
 
-源码与本体内置轨同源，纯搬迁；停用本插件 = 回到「只存 HTTP xxx」的老样子。
+## 设置
+
+| 字段 | 说明 |
+| --- | --- |
+| `base_url` | 自有 RSSHub 实例地址 |
+| `access_key` | 可选访问密钥，密码框掩码保存 |
+
+## 权限与网络
+
+| 项 | 说明 |
+| --- | --- |
+| 权限 | `feeds:read`、`feeds:write`、`credentials`、`settings` |
+| 出网 | 经宿主代抓访问实例地址（`network.hosts: *`，支持自填域名） |
+| 凭据站点 | 由 `base_url` 推导（`credentialSiteFrom: base_url`） |
+
+## 兼容性
+
+- 插件 SDK：`0.1.7`
+- 最低宿主：`1.4.9-dev.54`（对应 1.4.9 正式版）
+
+## 开发
+
+```bash
+cd plugins/rsshub
+go test ./...
+```

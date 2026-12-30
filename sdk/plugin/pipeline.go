@@ -47,14 +47,47 @@ func ValidPipelineStage(stage string) bool {
 	return false
 }
 
+// FetchRequestOverride fetch.request 阶段插件回填的请求改写。
+//
+// 插件只改这一次抓取的请求，不写库、不改订阅记录；返回的字段经宿主校验后生效。
+type FetchRequestOverride struct {
+	// URL 改写后的抓取地址（空串 = 沿用原订阅地址）。
+	URL string `json:"url,omitempty"`
+	// Headers 追加 / 覆盖的请求头（Host / Cookie 等敏感头由宿主决定是否采纳）。
+	Headers map[string]string `json:"headers,omitempty"`
+	// Skip 为 true 时宿主跳过本次抓取（不记失败、不阻塞后续订阅）。
+	Skip bool `json:"skip,omitempty"`
+}
+
+// FetchResponseDecision fetch.response 阶段插件回填的响应判定。
+type FetchResponseDecision struct {
+	// Accept 为 true 时宿主认这次抓取；false 时按拒绝处理（不解析入库）。
+	// 缺省（nil）= 沿用宿主默认判定（状态码 < 400 即接受）。
+	Accept *bool `json:"accept,omitempty"`
+	// RejectReason 拒绝原因（Accept=false 时回传给宿主记账 / 展示）。
+	RejectReason string `json:"rejectReason,omitempty"`
+}
+
 // PipelineContext 一次流水线执行的上下文，在阶段间就地传递。
 type PipelineContext struct {
 	// Stage 当前阶段（宿主注入；处理器不必填）。
-	Stage string `json:"stage"`
-	Feed  model.Feed `json:"feed"`
+	Stage string      `json:"stage"`
+	Feed  model.Feed  `json:"feed"`
 	Entry model.Entry `json:"entry"`
 	// Payload 阶段间透传的不透明载荷（key → JSON）；宿主不解释。
 	Payload map[string]json.RawMessage `json:"payload,omitempty"`
+
+	// FetchRequest fetch.request 阶段插件回填的请求改写（仅该阶段读取）。
+	FetchRequest *FetchRequestOverride `json:"fetchRequest,omitempty"`
+	// FetchResponse fetch.response 阶段插件回填的响应判定（仅该阶段读取）。
+	FetchResponse *FetchResponseDecision `json:"fetchResponse,omitempty"`
+	// RankWeight rank 阶段插件回填的排序权重（数值越大越靠前；nil = 不调权重）。
+	RankWeight *float64 `json:"rankWeight,omitempty"`
+
+	// ResponseStatusCode fetch.response 阶段宿主注入的响应状态码（输入，插件不必填）。
+	ResponseStatusCode int `json:"responseStatusCode,omitempty"`
+	// ResponseBodyHead fetch.response 阶段宿主注入的响应体摘要（输入，插件不必填）。
+	ResponseBodyHead string `json:"responseBodyHead,omitempty"`
 }
 
 // PipelineStage 一个流水线阶段处理器。

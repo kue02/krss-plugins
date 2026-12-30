@@ -20,7 +20,7 @@ const (
 	pluginName     = "Google Reader API、Fever API 适配"
 	pluginVersion  = "0.0.1"
 	sdkVersion     = "0.1.7"
-	minHostVersion = "1.4.8"
+	minHostVersion = "1.4.9-dev.54"
 
 	collectionConfig = "reader-api"
 	keyConfig        = "config"
@@ -108,7 +108,7 @@ func (p *Plugin) Meta() plugin.Meta {
 		Name:           pluginName,
 		Description:    "把 Krss 开放为 Google Reader API 与 Fever API 服务端，供 Reeder、NetNewsWire、ReadYou、Fluent Reader 等第三方阅读器连接。",
 		Version:        pluginVersion,
-		Icon:           "rss",
+		Icon:           "icon.svg",
 		SDKVersion:     sdkVersion,
 		MinHostVersion: minHostVersion,
 		Transport:      plugin.TransportHTTP,

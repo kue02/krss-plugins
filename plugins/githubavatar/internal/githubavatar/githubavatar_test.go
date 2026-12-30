@@ -223,7 +223,7 @@ func TestPlugin_Meta(t *testing.T) {
 	meta := p.Meta()
 	require.Equal(t, "githubavatar", meta.ID)
 	require.Equal(t, "githubavatar", p.ID())
-	require.Equal(t, "0.1.0", meta.Version)
+	require.Equal(t, "0.0.2", meta.Version)
 	require.False(t, meta.Builtin)
 	require.Nil(t, meta.DefaultEnabled, "默认启用")
 }

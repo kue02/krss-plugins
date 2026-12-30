@@ -7,10 +7,13 @@
 
 ```
 registry.json          插件注册表（Krss 插件页从这里搜索/安装）
+bundles/<id>.json      插件包清单（由 gen-registry.py 合并进 registry.json 的 bundles[]）
 plugins/<id>/          每个插件一个目录，各自是独立 Go module
   go.mod
   main.go
   plugin.json          外部插件清单（见 Krss docs/plugins/manifest.md）
+  README.md            插件详情页展示文档
+  CHANGELOG.md         插件自己的更新日志（Keep a Changelog，版本节同时用作该插件 Release 说明）
 scripts/build.sh       跨平台编译 + 打包 dist/<id>/<version>/<os>_<arch>.zip
 .github/workflows/release.yml  tag 触发构建与发布
 ```
@@ -51,21 +54,30 @@ scripts/build.sh       跨平台编译 + 打包 dist/<id>/<version>/<os>_<arch>.
 
 ## registry.json 由脚本自动生成
 
-`registry.json` **不要手写**。它由 `scripts/gen-registry.py` 扫描 `plugins/*/plugin.json`
-和 `dist/` 里的构建产物生成；打 tag 发版时 GitHub Actions 会自动重建并提交到 `main`。
+`registry.json` **不要手写**。它由 `scripts/gen-registry.py` 扫描 `plugins/*/plugin.json`、
+`bundles/*.json` 和 `dist/` 里的构建产物生成；打 per-plugin 标签发版时 GitHub Actions 会自动重建并提交到 `main`。
 所以新增插件只有两步：
 
 1. 新建 `plugins/<id>/`（`plugin.json` + `main.go` + `go.mod`）；
-2. 打 tag 发版（`v<版本>`），CI 构建各平台包、上传 Release、重建 `registry.json`。
+2. 打 per-plugin 标签 `<plugin-id>/v<版本>`（如 `bark/v0.0.2`），CI 只构建该插件四平台包、
+   上传对应 Release、重建 `registry.json`。Release 正文取 `plugins/<id>/CHANGELOG.md` 中
+   与标签版本一致的小节（`scripts/release-notes.py`），未写对应小节会直接失败。
+
+发版只给有改动的插件打标签并递增它自己的 `version`：插件版本从 `0.0.1` 起，
+按 `0.0.1` → `0.0.2` → `0.0.3` … 依次递增（不因新功能升 `0.1.0`，也不跳号）；
+不再用全仓统一版本号，其他插件不构建、不发 Release、不动它们的版本与更新日志。
 
 Krss 插件页读的就是这份 `registry.json`，仓库里有哪些插件，商店就显示哪些，不需要手动登记。
 标签发版时发布工作流会用 GitHub Actions Secret `KRSS_PLUGIN_SIGNING_PRIVATE_KEY` 给每个平台包写
 Ed25519 签名（keyId `official-2026-12`），并回写 `registry.json` 到 `main`。
+平台包下载地址按插件分目录：`https://github.com/<owner>/<repo>/releases/download/<plugin-id>/v<version>/<artifact>.zip`。
+
 本机也可以随时校验/生成：
 
 ```bash
-python3 scripts/gen-registry.py          # 生成
-python3 scripts/gen-registry.py --check  # 校验是否最新（CI 用）
+python3 scripts/gen-registry.py            # 生成
+./scripts/check-registry.sh                # 校验是否最新（CI 用，元数据/平台地址口径）
+./scripts/check-registry.sh --check-hashes # 额外比对每个平台包的 sha256/size
 ```
 
 生成后的结构：
@@ -74,6 +86,20 @@ python3 scripts/gen-registry.py --check  # 校验是否最新（CI 用）
 {
   "version": 1,
   "generatedAt": "2026-12-03T00:00:00Z",
+  "bundles": [
+    {
+      "schemaVersion": 1,
+      "id": "starter",
+      "name": "开箱即用",
+      "description": "...",
+      "author": "Krss",
+      "icon": "package",
+      "homepage": "https://github.com/kue02/krss-plugins",
+      "plugins": [
+        { "url": "https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json#bilicomments" }
+      ]
+    }
+  ],
   "plugins": [
     {
       "id": "bark",
@@ -90,17 +116,26 @@ python3 scripts/gen-registry.py --check  # 校验是否最新（CI 用）
 }
 ```
 
+
+### 插件包（bundles/）
+
+`bundles/<id>.json` 一个文件声明一个插件包，格式与仓库根 `bundle.json` 同构：
+
+- `schemaVersion` 固定 `1`；`id` 必须与文件名一致且在包内唯一、不得与插件 id 重复；`name` 必填；`plugins` 为 1..64 个成员。
+- 成员必须使用链接格式 `{ "url": "https://.../registry.json#<plugin-id>", "minVersion": "可选" }`，不再接受裸 id；链接指向其他仓库的 registry.json 可实现跨仓库混放。
+- 指向本仓库 `https://raw.githubusercontent.com/kue02/krss-plugins/main/registry.json` 的成员会在生成时校验插件 id 存在，防止死链。
+
 ## 本地开发
 
 SDK 随 Krss 仓 `sdk/` 以子目录 module 发布（tag 形如 `sdk/vX.Y.Z`）。SDK 已发版后直接：
 
 ```bash
-go get github.com/kue02/krss/sdk@v0.1.3
+go get github.com/kue02/krss/sdk@v0.1.7
 ```
 
-当前多数插件基于 SDK `v0.1.3` 构建（Linux `RLIMIT_NPROC` 上调至 4096，避免 Go 插件建线程 `newosproc` 失败）；Miniflux 适配插件基于 SDK `v0.1.6`（新增轻量订阅元数据同步 `op=feeds`）。
-
-有插件依赖尚未打 tag 的 SDK 能力（`cloudflare-tunnel` / `tailscale` 的 `remote.access`，以及 `bilicomments` / `zhihucomments` / `deepl` 的凭证与翻译能力）：仓库根 `sdk/` 是同批 Krss `sdk/` 的源副本（当前 `0.1.9`），这些插件的 `go.mod` 通过相对 `replace github.com/kue02/krss/sdk => ../../sdk` 引用，CI 克隆本仓即可构建、无需本机 Krss 检出，也不依赖新的 SDK tag；待 SDK 对应版本发布后再切回正式模块版本并移除 `replace` 与副本。
+当前各插件清单统一声明 SDK `0.1.7`；仓库根 `sdk/` 是同批 Krss `sdk/` 的源副本，各插件 `go.mod`
+通过相对 `replace github.com/kue02/krss/sdk => ../../sdk` 引用，CI 克隆本仓即可构建、无需本机 Krss
+检出，也不依赖尚未发布的 SDK tag；待 SDK 对应版本发布后再切回正式模块版本并移除 `replace` 与副本。
 
 SDK 尚未发对应 tag 时，用 workspace 指向本机 Krss 的 `sdk/` 目录（见 `go.work.example`）：
 

@@ -4,7 +4,7 @@ go 1.25.5
 
 require (
 	github.com/cloudflare/cloudflared v0.0.0-20260306125340-d2a87e9b9345
-	github.com/kue02/krss/sdk v0.1.6
+	github.com/kue02/krss/sdk v0.1.7
 	github.com/stretchr/testify v1.12.1
 	github.com/urfave/cli/v2 v2.3.0
 )

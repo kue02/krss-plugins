@@ -39,7 +39,7 @@ type Meta struct {
 	// 稳定能力（bark/rsshub）留 nil ⇒ 老实例升级后行为零变化；样板/实验插件设 false。
 	DefaultEnabled *bool `json:"defaultEnabled,omitempty"`
 	// Permissions 是插件向宿主申请的数据能力；只对**外部插件**生效。
-	// 合法值：entries:read / entries:full / feeds:read / feeds:write / filters:read / data / export / network / theme.write / ui:custom。
+	// 合法值：entries:read / entries:full / feeds:read / feeds:write / filters:read / data / export / network / theme.write / screen.write / ui:custom。
 	Permissions []string `json:"permissions,omitempty"`
 	// Replaces 声明本插件要接管（替换）的宿主核心设施，取值见 ReplaceTargets()
 	// （如 CoreReadability = "core.readability"）。声明 ≠ 授权：必须用户在授权页显式同意后才生效；
@@ -47,16 +47,28 @@ type Meta struct {
 	Replaces []string `json:"replaces,omitempty"`
 	// Network 插件出网策略（manifest 的 network 段）。nil / inherit = 跟随域名规则与全局设置。
 	Network *NetworkConfig `json:"network,omitempty"`
-	// CredentialSites 显式指定凭证站点 key 列表（如 ["bilibili"]、["cloudflare.com"]）；
-	// 声明后只使用这里列出的站点，不再从 network.hosts 自动推导。
-	// 凭证存在 site.<site>.<field>，同站点跨插件共享；空 = 不读任何站点凭证。
+	// CredentialSites 显式指定凭证站点 key 列表（如 ["bilibili"]、["cloudflare.com"]）。
+	// 声明后只使用这里列出的站点，不再从 network.hosts 自动推导——真实出网域名多于
+	// 用户凭证站点时必须写它；未声明时宿主从 network.hosts 推导，自托管插件用
+	// CredentialSiteFrom 指定「哪个设置项里填了实例 URL」。
 	CredentialSites []string `json:"credentialSites,omitempty"`
+	// CredentialSiteFrom 自托管插件填写实例地址的设置项 key（如 "serverUrl"）。宿主保存设置后
+	// 解析该 URL 的 host[:非默认端口] 作为站点身份；固定域名插件不需要它。
+	CredentialSiteFrom string `json:"credentialSiteFrom,omitempty"`
 	// Settings 插件声明的 settings.schema（v2 §3.2）。nil = 没走 schema，退回 legacy sections。
 	// 宿主把这份作者态 schema 原样下发给前端 SettingsSchemaForm 通用渲染。
 	Settings *SettingsSchema `json:"settings,omitempty"`
 	// Sync 同步源插件声明的通用订阅能力（manifest 的 "sync" 段）：订阅写操作、额外编辑字段、
 	// 文件夹约束、新增订阅路由。nil = 旧插件只读行为。宿主只按声明通用路由，不写死具体同步源语义。
 	Sync *SyncCapabilities `json:"sync,omitempty"`
+	// Events 插件在 manifest 里声明订阅的宿主事件名（见 events.go）；缺省 = 不订阅任何事件，
+	// 向后兼容。宿主只向已启用且声明了对应事件的插件投递。
+	Events []string `json:"events,omitempty"`
+	// Badges 通用「订阅图标角标」声明（manifest 的 "badges" 段，SDK 0.1.9）：每项是一个可挂到订阅头像
+	// 右下角角标栈里的徽标（id/label/description/icon；label 与 description 必填，description 用于悬浮解释）。
+	// 插件实现 FeedBadgeProvider 按订阅返回命中的徽标 id；
+	// 宿主负责把 id 规范成 "<pluginId>:<badgeId>"、解析标签图标并缓存到订阅上。
+	Badges []FeedBadgeSpec `json:"badges,omitempty"`
 	// I18n 插件自带的多语言字典（K0 · F1）：lang（zh / en）→ key → 文案。
 	// 界面贡献里用 {"$t":"key"} 引用；宿主把字典下发给前端，缺失键回落成 key 本身。
 	// 中英必须同步（契约测试会查两边的键集合是否一致）。
@@ -69,6 +81,8 @@ type Meta struct {
 	PublicRoutes []PublicRoute `json:"publicRoutes,omitempty"`
 	// APIRoutes 需鉴权的对外 API 路由前缀（manifest 的 apiRoutes；声明后还需 api:http 授权）。
 	APIRoutes []APIRoute `json:"apiRoutes,omitempty"`
+	// Dependencies 插件声明的依赖（manifest 的 dependencies；宿主按声明校验启停 / 卸载门禁）。
+	Dependencies []PluginDependency `json:"dependencies,omitempty"`
 }
 
 // NetworkConfig 插件 manifest 的网络策略。插件只能声明「怎么走」（模式），

@@ -50,7 +50,6 @@ func TestManifestMatchesMeta(t *testing.T) {
 	assert.Equal(t, meta.Transport, manifest.Transport)
 	assert.Equal(t, "./reader-api", manifest.Entrypoint)
 	assert.False(t, manifest.Autostart)
-	assert.False(t, manifest.Publish)
 
 	assert.ElementsMatch(t, []string{"action", "settings", "api-http"}, manifest.Capabilities)
 	assert.Equal(t, meta.Permissions, manifest.Permissions)

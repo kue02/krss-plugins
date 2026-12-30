@@ -26,7 +26,7 @@ func TestPluginConformance(t *testing.T) {
 	var m testManifest
 	require.NoError(t, json.Unmarshal(raw, &m))
 
-	report := conformance.Run(context.Background(), bilicomments.New(), conformance.Options{
+	report := conformance.Run(context.Background(), bilicomments.New(nil, nil), conformance.Options{
 		Areas: m.Areas,
 		I18n:  m.I18n,
 		Hosts: manifestHosts(m.Network),

@@ -4,7 +4,7 @@ Miniflux 官方同步源插件：把自托管 Miniflux 实例的订阅与条目�
 
 ## 安装
 
-1. 在 Krss 插件市场 / 本地导入本插件包（`miniflux-0.0.1-<os>_<arch>.zip`）。
+1. 在 Krss 插件市场 / 本地导入本插件包（`miniflux-0.0.2-<os>_<arch>.zip`）。
 2. 进入插件设置，填写：
    - **服务器地址**：Miniflux 实例根地址，如 `https://reader.example.org`（不带尾斜杠），需含 `http://` 或 `https://` scheme。
    - **API Token**：在 Miniflux 里生成的 API Key（见下节）。
@@ -108,7 +108,8 @@ Token 只用于请求头 `X-Auth-Token`，插件不打印、不外泄；错误�
 
 ## 权限与网络要求
 
-- 插件申请 `network` 与 `sync.source` 权限；出网一律走宿主代抓（`Host.Net`），插件进程不直连 Miniflux。
+- 插件申请 `network`、`sync.source` 与 `credentials` 权限；出网一律走宿主代抓（`Host.Net`），插件进程不直连 Miniflux。
+- API Token 由 `credentialSiteFrom: serverUrl` 推导站点并存入宿主凭证库；最低宿主 `1.4.9-dev.54`（对应 1.4.9 正式版），SDK `0.1.7`。
 - 网络主机声明为 `*`（允许访问用户自填的 Miniflux 实例地址）；请求头 `x-auth-token` 用于携带 API Token。
 
 ## 限制

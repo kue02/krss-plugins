@@ -9,6 +9,175 @@ import (
 	"github.com/kue02/krss/sdk/model"
 )
 
+// ---------------------------------------------------------------------------
+// 收藏来源 / MCP 工具 / 搜索扩展点的外部轨实现：清单来自 /meta，调用体走既有能力派发
+// （/capabilities/<permission>），与内置轨同形。载荷里的 op 区分动作：
+//   favorites.sync  → {op:"pull", sourceId, cursor}     → {items, nextCursor, done}
+//   favorites.write  → {op:"remove", sourceId, ref}
+//   mcp.tool         → {op:"call", toolId, args}         → {content, error}
+//   search.provider  → {op:"search", query}              → {hits}
+// ---------------------------------------------------------------------------
+
+// FavoriteSources 实现 FavoriteSourceProvider：清单来自 /meta.favoriteSources。
+func (p *remotePlugin) FavoriteSources() []FavoriteSourceDescriptor {
+	return p.meta.FavoriteSources
+}
+
+// PullFavorites 经 favorites.sync 能力分页拉取收藏。
+func (p *remotePlugin) PullFavorites(ctx context.Context, sourceID, cursor string) (FavoriteList, error) {
+	raw, _ := json.Marshal(map[string]any{"op": "pull", "sourceId": sourceID, "cursor": cursor})
+	res, err := p.client.capability(ctx, PermissionFavoritesSync, CapabilityRequest{Payload: raw})
+	if err != nil {
+		return FavoriteList{}, err
+	}
+	var out struct {
+		Items      []FavoriteItem `json:"items"`
+		NextCursor string         `json:"nextCursor"`
+		Done       bool           `json:"done"`
+	}
+	if len(res.Payload) > 0 {
+		if err := json.Unmarshal(res.Payload, &out); err != nil {
+			return FavoriteList{}, err
+		}
+	}
+	if out.Items == nil {
+		out.Items = []FavoriteItem{}
+	}
+	return FavoriteList{Items: out.Items, NextCursor: out.NextCursor, Done: out.Done}, nil
+}
+
+// RemoveFavorite 经 favorites.write 能力取消收藏。
+func (p *remotePlugin) RemoveFavorite(ctx context.Context, sourceID string, ref FavoriteRef) error {
+	raw, _ := json.Marshal(map[string]any{"op": "remove", "sourceId": sourceID, "ref": ref})
+	res, err := p.client.capability(ctx, PermissionFavoritesWrite, CapabilityRequest{Payload: raw})
+	if err != nil {
+		return err
+	}
+	var back struct {
+		Error string `json:"error"`
+	}
+	if len(res.Payload) > 0 {
+		_ = json.Unmarshal(res.Payload, &back)
+	}
+	if back.Error != "" {
+		return errors.New(back.Error)
+	}
+	return nil
+}
+
+// MCPTools 实现 MCPToolProvider：清单来自 /meta.mcpTools。
+func (p *remotePlugin) MCPTools() []MCPToolDescriptor {
+	return p.meta.MCPTools
+}
+
+// CallMCPTool 经 mcp.tool 能力调用插件工具。
+func (p *remotePlugin) CallMCPTool(ctx context.Context, toolID string, args map[string]any) (MCPToolResult, error) {
+	raw, _ := json.Marshal(map[string]any{"op": "call", "toolId": toolID, "args": args})
+	res, err := p.client.capability(ctx, PermissionMCPTool, CapabilityRequest{Payload: raw})
+	if err != nil {
+		return MCPToolResult{}, err
+	}
+	var out MCPToolResult
+	if len(res.Payload) > 0 {
+		if err := json.Unmarshal(res.Payload, &out); err != nil {
+			return MCPToolResult{}, err
+		}
+	}
+	return out, nil
+}
+
+// SearchProviders 实现 SearchProvider：清单来自 /meta.searchProviders。
+func (p *remotePlugin) SearchProviders() []SearchProviderInfo {
+	return p.meta.SearchProviders
+}
+
+// Search 经 search.provider 能力补充搜索结果。
+func (p *remotePlugin) Search(ctx context.Context, query string) ([]SearchHit, error) {
+	raw, _ := json.Marshal(map[string]any{"op": "search", "query": query})
+	res, err := p.client.capability(ctx, PermissionSearchProvider, CapabilityRequest{Payload: raw})
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Hits []SearchHit `json:"hits"`
+	}
+	if len(res.Payload) > 0 {
+		if err := json.Unmarshal(res.Payload, &out); err != nil {
+			return nil, err
+		}
+	}
+	return out.Hits, nil
+}
+
+// CommentProviders 实现 CommentProvider：清单来自 /meta.commentProviders。
+func (p *remotePlugin) CommentProviders() []CommentProviderInfo {
+	return p.meta.CommentProviders
+}
+
+// ListComments 经 comments.provider 能力拉取顶层评论。
+func (p *remotePlugin) ListComments(ctx context.Context, req CommentListRequest) (CommentPage, error) {
+	raw, _ := json.Marshal(map[string]any{"op": "list", "list": req})
+	return p.callCommentPage(ctx, raw)
+}
+
+// ListCommentReplies 经 comments.provider 能力拉取楼中楼回复。
+func (p *remotePlugin) ListCommentReplies(ctx context.Context, req CommentRepliesRequest) (CommentPage, error) {
+	raw, _ := json.Marshal(map[string]any{"op": "replies", "replies": req})
+	return p.callCommentPage(ctx, raw)
+}
+
+// callCommentPage 通用评论派发：解析 {page, error}；payload.error 非空返回 *CommentError；
+// 网络 / 协议失败按错误类型归类为 network / unsupported / unknown。
+//
+// 不走 client.capability()：通用能力响应结构把顶层 error 当成字符串；这里自带响应结构
+// 直接 do，并按 SDK 真实封包（{"payload": ...}）解包后再读 payload 里的 page / error 对象。
+func (p *remotePlugin) callCommentPage(ctx context.Context, raw json.RawMessage) (CommentPage, error) {
+	var env struct {
+		Payload json.RawMessage `json:"payload"`
+		Error   string          `json:"error"`
+	}
+	req := CapabilityRequest{Key: PermissionCommentsProvider, Payload: raw}
+	if err := p.client.do(ctx, http.MethodPost, CapabilityPath(PermissionCommentsProvider), req, &env); err != nil {
+		return CommentPage{}, classifyCommentTransportError(err)
+	}
+	if env.Error != "" {
+		return CommentPage{}, NewCommentError(CommentErrorUnknown, env.Error, false)
+	}
+	var out struct {
+		Page  *CommentPage  `json:"page"`
+		Error *CommentError `json:"error"`
+	}
+	if len(env.Payload) > 0 {
+		if err := json.Unmarshal(env.Payload, &out); err != nil {
+			return CommentPage{}, NewCommentError(CommentErrorUnknown, "comments.provider 响应解析失败: "+err.Error(), false)
+		}
+	}
+	if out.Error != nil {
+		return CommentPage{}, out.Error
+	}
+	page := CommentPage{Items: []CommentItem{}}
+	if out.Page != nil {
+		page = *out.Page
+	}
+	normalizeCommentPage(&page)
+	return page, nil
+}
+
+// classifyCommentTransportError 把 RPC 层错误归一成评论错误：
+// 传输 / 网络故障 → network；能力未注册（404）→ unsupported；其余 → unknown。
+func classifyCommentTransportError(err error) error {
+	var sc statusCoder
+	if errors.As(err, &sc) && sc.StatusCode() == http.StatusNotFound {
+		return NewCommentError(CommentErrorUnsupported, err.Error(), false)
+	}
+	switch {
+	case errors.Is(err, ErrTransport):
+		return NewCommentError(CommentErrorNetwork, err.Error(), true)
+	default:
+		return NewCommentError(CommentErrorUnknown, err.Error(), false)
+	}
+}
+
 // 外部插件适配器的 P4-3 / P4-4 / P4-5 扩展点实现：与内置轨同一组可选接口，
 // 方法体走 Unix socket RPC。宿主注册表分不清对面是内置还是外部。
 
@@ -37,6 +206,49 @@ func (p *remotePlugin) PipelineStages() []PipelineStage {
 		}
 	}
 	return out
+}
+
+// HandleEvent 实现 EventHandler：把宿主事件经 RPC 推给插件进程（外部轨与内置轨同形）。
+func (p *remotePlugin) HandleEvent(ctx context.Context, ev Event) error {
+	return p.client.deliverEvent(ctx, ev)
+}
+
+// HandleLifecycle 实现 LifecycleHandler：把生命周期钩子经 RPC 推给插件进程的 /lifecycle。
+// 插件未实现 LifecycleHandler 时 SDK 端点回空对象（no-op），这里等同成功。
+func (p *remotePlugin) HandleLifecycle(ctx context.Context, ev LifecycleEvent) error {
+	return p.client.deliverLifecycle(ctx, ev)
+}
+
+// deliverLifecycle 把一次生命周期事件 POST 给插件进程的 /lifecycle。
+func (c *RemoteClient) deliverLifecycle(ctx context.Context, ev LifecycleEvent) error {
+	var out struct {
+		Error string `json:"error"`
+	}
+	if err := c.do(ctx, http.MethodPost, RouteLifecycle, ev, &out); err != nil {
+		// 旧版 SDK 没有 /lifecycle 端点（404）：视为插件未实现钩子，不当作错误刷日志。
+		if isNotFound(err) {
+			return nil
+		}
+		return err
+	}
+	if out.Error != "" {
+		return errors.New(out.Error)
+	}
+	return nil
+}
+
+// deliverEvent 把一次宿主事件 POST 给插件进程的 /events。
+func (c *RemoteClient) deliverEvent(ctx context.Context, ev Event) error {
+	var out struct {
+		Error string `json:"error"`
+	}
+	if err := c.do(ctx, http.MethodPost, RouteEvents, ev, &out); err != nil {
+		return err
+	}
+	if out.Error != "" {
+		return errors.New(out.Error)
+	}
+	return nil
 }
 
 // remoteTaskHandler 把一个外部插件任务处理器包成进程内 TaskHandler。
@@ -91,8 +303,11 @@ func (s *remotePipelineStage) Process(ctx context.Context, req PipelineContext) 
 		return req, err
 	}
 	var back struct {
-		Entry *model.Entry `json:"entry"`
-		Feed  *model.Feed  `json:"feed"`
+		Entry         *model.Entry           `json:"entry"`
+		Feed          *model.Feed            `json:"feed"`
+		FetchRequest  *FetchRequestOverride  `json:"fetchRequest"`
+		FetchResponse *FetchResponseDecision `json:"fetchResponse"`
+		RankWeight    *float64               `json:"rankWeight"`
 	}
 	if len(res.Payload) > 0 {
 		if err := json.Unmarshal(res.Payload, &back); err != nil {
@@ -104,6 +319,15 @@ func (s *remotePipelineStage) Process(ctx context.Context, req PipelineContext) 
 	}
 	if back.Feed != nil {
 		req.Feed = *back.Feed
+	}
+	if back.FetchRequest != nil {
+		req.FetchRequest = back.FetchRequest
+	}
+	if back.FetchResponse != nil {
+		req.FetchResponse = back.FetchResponse
+	}
+	if back.RankWeight != nil {
+		req.RankWeight = back.RankWeight
 	}
 	return req, nil
 }

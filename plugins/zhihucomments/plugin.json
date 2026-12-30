@@ -1,34 +1,21 @@
 {
   "id": "zhihucomments",
   "name": "知乎评论",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "transport": "http",
   "entrypoint": "./zhihucomments",
   "capabilities": [
-    "contributions",
-    "ui"
+    "comments-provider"
   ],
   "permissions": [
     "network",
-    "ui:custom",
+    "comments.provider",
     "settings",
     "credentials"
   ],
-  "contributions": [
-    {
-      "id": "comments",
-      "surface": "entry.detail.footer",
-      "page": "index.html",
-      "match": "zhihu.com",
-      "label": "知乎评论",
-      "icon": "message-circle",
-      "selection": "none",
-      "action": ""
-    }
-  ],
-  "description": "在条目页展示知乎回答评论",
+  "description": "提供知乎文章 / 回答 / 想法的评论数据（需登录），由宿主内置评论区渲染",
   "author": "Krss",
-  "icon": "message-circle",
+  "icon": "icon.svg",
   "network": {
     "hosts": [
       "zhihu.com",
@@ -77,7 +64,7 @@
             "style": "danger",
             "confirm": {
               "title": "清除知乎 Cookie？",
-              "body": "将删除凭证库中知乎的全部已保存账号，收藏登录与评论面板都会回到未登录状态。",
+              "body": "将删除凭证库中知乎的全部已保存账号，收藏登录与评论区都会回到未登录状态。",
               "danger": true
             },
             "result": "toast",
@@ -88,5 +75,5 @@
     ]
   },
   "sdkVersion": "0.1.7",
-  "minHostVersion": "1.4.8"
+  "minHostVersion": "1.4.9-dev.54"
 }

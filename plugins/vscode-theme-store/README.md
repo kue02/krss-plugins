@@ -16,7 +16,8 @@
 
 ## 宿主要求
 
-需要 Krss 1.4.9 及以上（需要区域贡献 `areas` 与 `theme.write` 宿主效果）。
+需要 Krss `1.4.9-dev.54` 及以上（对应 1.4.9 正式版；需要区域贡献 `areas` 与 `theme.write` 宿主效果）。
+插件 SDK：`0.1.7`。
 
 ## 开发
 
@@ -27,4 +28,4 @@
 
     ./scripts/build.sh vscode-theme-store
 
-源码与 Krss 仓库 `backend/cmd/plugins/vscode-theme-store` 同源；本目录按插件仓库的约定，把进程入口与逻辑放在同一个 `package main` 里。
+逻辑由 Krss 宿主内置的主题商店迁移而来；本目录按插件仓库的约定，把进程入口与逻辑放在同一个 `package main` 里。

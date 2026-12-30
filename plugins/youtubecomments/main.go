@@ -1,5 +1,4 @@
-// youtubecomments: official external plugin — YouTube 评论 (entry.detail.footer rich panel;
-// page rendered in sandbox iframe, network via host krss.net proxy).
+// youtubecomments: 外部插件——YouTube 评论数据源（宿主内置评论区渲染，comments.provider）。
 package main
 
 import (
@@ -11,7 +10,7 @@ import (
 )
 
 func main() {
-	if err := sdk.Serve(context.Background(), youtubecomments.New()); err != nil {
+	if err := sdk.Serve(context.Background(), youtubecomments.NewPlugin(sdk.NewHost())); err != nil {
 		log.Fatalf("youtubecomments: %v", err)
 	}
 }

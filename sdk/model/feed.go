@@ -26,9 +26,17 @@ type Feed struct {
 	// 代理覆盖（迁移 26）：nil = 跟随文件夹链 → 全局；ProxyConfig 空 = 用全局那套代理。
 	ProxyMode   *ProxyMode
 	ProxyConfig *ProxyOverrideConfig
-	IconPath      *string
+	IconPath    *string
 	// IconBadgePath 订阅图标右下角小徽标的文件名（由 FeedIconWithBadgeProvider 插件提供，迁移 89）。
 	IconBadgePath *string
+	// IconBadgeOverrides 订阅级「订阅图标角标」覆盖（迁移 91）：nil = 全部跟随全局设置。
+	IconBadgeOverrides *FeedIconBadgeOverrides
+	// PluginBadges 由通用插件徽标能力（FeedBadgeProvider + manifest.badges）挂到这条订阅上的徽标键
+	// （"<pluginId>:<badgeId>"，迁移 91）；宿主只存键，标签和图标从插件清单解析。
+	PluginBadges []string
+	// BadgeStates 每枚动态徽标的宿主侧状态（迁移 92）：键同徽标键（"<pluginId>:<badgeId>" / "sync:<pluginId>"），
+	// 存插件返回的动态标题 / 解释 / 内容版本 / 最近一次变化时间（UTC RFC3339Nano）。
+	BadgeStates map[string]FeedBadgeState
 	Type        string // article, picture, video, notification, social
 	// IsR18 R18 内容标记（迁移 43）：true = 该订阅为 R18 内容，默认 false。
 	IsR18 bool
@@ -53,6 +61,109 @@ type Feed struct {
 	NoChangeStreak int
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+}
+
+// FeedBadgeContext 传给 FeedBadgeProvider 的精简订阅上下文。
+// 只包含判定徽标所需的非敏感字段；ProxyConfig / MCPConfig / SyncFields / Description 等
+// 可能携带凭据或内部配置的数据不得进入插件 RPC。
+type FeedBadgeContext struct {
+	ID         int64   `json:"id"`
+	Title      string  `json:"title"`
+	URL        string  `json:"url"`
+	SiteURL    *string `json:"siteUrl,omitempty"`
+	Type       string  `json:"type,omitempty"`
+	SourceType string  `json:"sourceType,omitempty"`
+}
+
+// BadgeContext 从完整订阅投影出精简上下文（见 FeedBadgeContext）。
+func (f Feed) BadgeContext() FeedBadgeContext {
+	return FeedBadgeContext{
+		ID:         f.ID,
+		Title:      f.Title,
+		URL:        f.URL,
+		SiteURL:    f.SiteURL,
+		Type:       f.Type,
+		SourceType: f.SourceType,
+	}
+}
+
+// FeedBadgeState 一枚动态徽标的宿主侧状态（feeds.badge_states，迁移 92）。
+// Label / Description 非空时覆盖插件清单里的静态文案（显示内容由插件控制）；
+// Revision 是插件给的内容版本（省略时宿主按文案变化 / 新出现判定）；
+// ChangedAt 是宿主观测到「最近一次变化」的时间（UTC RFC3339Nano），前端按它排最前并判断一次性徽标是否已被消费。
+type FeedBadgeState struct {
+	Label       string `json:"label,omitempty"`
+	Description string `json:"description,omitempty"`
+	Revision    string `json:"revision,omitempty"`
+	ChangedAt   string `json:"changedAt,omitempty"`
+}
+
+// FeedIconBadgeOverrides 订阅级「订阅图标角标」覆盖（feeds.icon_badge_overrides，迁移 91）。
+// 所有字段缺省 / nil = 跟随全局；visibility 的键是徽标键（view / icon / sync:<pluginId> /
+// <pluginId>:<badgeId>），值为 "show" 或 "hide"。
+type FeedIconBadgeOverrides struct {
+	Enabled    *bool             `json:"enabled,omitempty"`
+	Scope      *string           `json:"scope,omitempty"`
+	Visibility map[string]string `json:"visibility,omitempty"`
+}
+
+// 角标显示范围（全局 UI 设置与订阅覆盖共用）。
+const (
+	FeedBadgeScopeSidebar = "sidebar"
+	FeedBadgeScopeEntries = "entries"
+	FeedBadgeScopeBoth    = "both"
+)
+
+// IsValidFeedBadgeScope 判断角标显示范围取值是否合法。
+func IsValidFeedBadgeScope(scope string) bool {
+	switch scope {
+	case FeedBadgeScopeSidebar, FeedBadgeScopeEntries, FeedBadgeScopeBoth:
+		return true
+	default:
+		return false
+	}
+}
+
+// 订阅级逐徽标可见性覆盖取值。
+const (
+	FeedBadgeVisibilityShow = "show"
+	FeedBadgeVisibilityHide = "hide"
+)
+
+// Normalize 合并空覆盖并校验取值；空对象返回 nil（等价于跟随全局）。
+// 非法 scope 会被丢弃（跟随全局），visibility 只保留合法取值。
+func (o *FeedIconBadgeOverrides) Normalize() *FeedIconBadgeOverrides {
+	if o == nil {
+		return nil
+	}
+	out := &FeedIconBadgeOverrides{}
+	if o.Enabled != nil {
+		v := *o.Enabled
+		out.Enabled = &v
+	}
+	if o.Scope != nil && IsValidFeedBadgeScope(*o.Scope) {
+		v := *o.Scope
+		out.Scope = &v
+	}
+	if len(o.Visibility) > 0 {
+		clean := make(map[string]string, len(o.Visibility))
+		for key, value := range o.Visibility {
+			if key == "" {
+				continue
+			}
+			if value != FeedBadgeVisibilityShow && value != FeedBadgeVisibilityHide {
+				continue
+			}
+			clean[key] = value
+		}
+		if len(clean) > 0 {
+			out.Visibility = clean
+		}
+	}
+	if out.Enabled == nil && out.Scope == nil && len(out.Visibility) == 0 {
+		return nil
+	}
+	return out
 }
 
 // 正文打开方式（feeds.article_mode，迁移 88）。

@@ -3,8 +3,8 @@
   "name": "只读分享链接",
   "description": "把视图、文件夹或订阅组合成匿名只读网页、JSON 与 Atom 链接。",
   "version": "0.0.1",
-  "sdkVersion": "0.1.9",
-  "minHostVersion": "1.4.8",
+  "sdkVersion": "0.1.7",
+  "minHostVersion": "1.4.9-dev.54",
   "transport": "http",
   "entrypoint": "./share-links",
   "autostart": false,
@@ -13,7 +13,7 @@
     "settings",
     "public-http"
   ],
-  "icon": "link",
+  "icon": "icon.svg",
   "permissions": [
     "data",
     "entries:full",
@@ -80,6 +80,5 @@
       "icon": "share2",
       "selection": "none"
     }
-  ],
-  "publish": false
+  ]
 }
