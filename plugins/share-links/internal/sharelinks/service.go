@@ -24,7 +24,7 @@ import (
 
 const (
 	pluginID       = "share-links"
-	pluginVersion  = "0.0.2"
+	pluginVersion  = "0.0.1"
 	sdkVersion     = "0.1.7"
 	minHostVersion = "1.4.9-dev.54"
 

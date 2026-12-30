@@ -2,7 +2,7 @@
 
 本插件遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/zh-CN/1.1.0/) 与 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。
 
-## [0.1.0] - 2026-12-30
+## [0.0.1] - 2026-12-30
 
 ### 新增
 - 设置 → 外观提供「从 VS Code 商店导入主题」入口：搜索 VS Code Marketplace 配色主题并一键导入 Krss 主题库。

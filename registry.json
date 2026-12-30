@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T09:40:52Z",
+  "generatedAt": "2026-12-30T09:46:25Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -228,28 +228,28 @@
       "id": "githubavatar",
       "name": "GitHub 头像",
       "description": "显示 GitHub 作者头像与仓库项目头像（扫描 README Logo / 项目图标），可设置哪一个为主头像、另一个作订阅图标右下角小徽标",
-      "version": "0.1.1",
+      "version": "0.0.2",
       "author": "Krss",
       "tier": "official",
       "platforms": {
         "darwin-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.1.1/githubavatar-0.1.1-darwin_amd64.zip",
-          "sha256": "ab2e0c5c35b857a71396c4cf1de80da63ee8c45e70cdd42522437ab1914acaca",
-          "size": 2969245
+          "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.0.2/githubavatar-0.0.2-darwin_amd64.zip",
+          "sha256": "9f8c8c8562572a6b70b5aaf243c853e036efe7cb76a9daba39e5eb90def25f33",
+          "size": 2969246
         },
         "darwin-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.1.1/githubavatar-0.1.1-darwin_arm64.zip",
-          "sha256": "5fb71252347d92a01f79ea1dbfc6cb91b7ecf45f1096f0a7d0f80535ea5c37bc",
-          "size": 2749700
+          "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.0.2/githubavatar-0.0.2-darwin_arm64.zip",
+          "sha256": "b167399244afe85664a79a8da8f7186370d87e108b09daecfe3a0fc155bc229b",
+          "size": 2749714
         },
         "linux-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.1.1/githubavatar-0.1.1-linux_amd64.zip",
-          "sha256": "f112dfeaa0a05a71fe280af69d8138093f822a2ade86cda69de7b363abca4273",
-          "size": 2931096
+          "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.0.2/githubavatar-0.0.2-linux_amd64.zip",
+          "sha256": "1dc0071af1d53d2292f44125a988422606e26655ec360f227c63fc3c7cbf143a",
+          "size": 2931129
         },
         "linux-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.1.1/githubavatar-0.1.1-linux_arm64.zip",
-          "sha256": "aa1029ef6d4c333692597677330b8aa16dad0367d363d0ccff15e031200bf5b7",
+          "url": "https://github.com/kue02/krss-plugins/releases/download/githubavatar/v0.0.2/githubavatar-0.0.2-linux_arm64.zip",
+          "sha256": "95246f99d7751e038d5827ae2b468c987ef50b54295a89132c390e7dac0224e9",
           "size": 2656007
         }
       },
@@ -457,28 +457,28 @@
       "id": "share-links",
       "name": "只读分享链接",
       "description": "把视图、文件夹或订阅组合成匿名只读网页、JSON 与 Atom 链接。",
-      "version": "0.0.2",
+      "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
       "platforms": {
         "darwin-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/share-links/v0.0.2/share-links-0.0.2-darwin_amd64.zip",
-          "sha256": "90b124725063fb831e456a808b4d9f8e158b717090de83a75f3851b116b91798",
-          "size": 3882152
+          "url": "https://github.com/kue02/krss-plugins/releases/download/share-links/v0.0.1/share-links-0.0.1-darwin_amd64.zip",
+          "sha256": "46b6d0d412c040e7fcba693f19c2bd3b106644e5f78ed008bf407dcd7a385262",
+          "size": 3882158
         },
         "darwin-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/share-links/v0.0.2/share-links-0.0.2-darwin_arm64.zip",
-          "sha256": "05c7746f20b1152613131619184c14b7c3014fc6cae08bf1c6bed144dae0389d",
-          "size": 3588000
+          "url": "https://github.com/kue02/krss-plugins/releases/download/share-links/v0.0.1/share-links-0.0.1-darwin_arm64.zip",
+          "sha256": "4f1f2a0ced42f8d153aa70e0642aeb5708864d8c2867f15103fc210eeb7ec03a",
+          "size": 3587977
         },
         "linux-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/share-links/v0.0.2/share-links-0.0.2-linux_amd64.zip",
-          "sha256": "ed066d9aa9cba2c99d5a7a22a119ca3dd55019d29f053caf41cdcec6a7fa32bf",
-          "size": 3818641
+          "url": "https://github.com/kue02/krss-plugins/releases/download/share-links/v0.0.1/share-links-0.0.1-linux_amd64.zip",
+          "sha256": "2417890c07eb67d11efba93045418c52dd6741b68661873c8c50ed2f1863042d",
+          "size": 3818634
         },
         "linux-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/share-links/v0.0.2/share-links-0.0.2-linux_arm64.zip",
-          "sha256": "71817a562dfea8108df4bcfdbdf2679147ca4fa3ed514460c4f105878b21a0c1",
+          "url": "https://github.com/kue02/krss-plugins/releases/download/share-links/v0.0.1/share-links-0.0.1-linux_arm64.zip",
+          "sha256": "d3b9998b35ba51693e01af5069d7822fc7149a3f0d1a5c0e8900feb51d34896e",
           "size": 3452203
         }
       },
@@ -548,29 +548,29 @@
       "id": "vscode-theme-store",
       "name": "VS Code 主题商店",
       "description": "从 VS Code Marketplace 搜索配色主题，一键导入到主题库",
-      "version": "0.1.0",
+      "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
       "platforms": {
         "darwin-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.1.0/vscode-theme-store-0.1.0-darwin_amd64.zip",
-          "sha256": "5b43f5fb65cae8958d92ae9aec58a965e5afad877e4b00dd677837b1e191c5a7",
-          "size": 3009342
+          "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.0.1/vscode-theme-store-0.0.1-darwin_amd64.zip",
+          "sha256": "ebb52ee4c9977ad22cf4eada9d9cf1c7d51c9abd66203d7ee69e76d9d456bc94",
+          "size": 3009346
         },
         "darwin-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.1.0/vscode-theme-store-0.1.0-darwin_arm64.zip",
-          "sha256": "0ece45db91db982f7071c0edd0578e50bc5f65919528b69f5398803bf53f227c",
-          "size": 2784471
+          "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.0.1/vscode-theme-store-0.0.1-darwin_arm64.zip",
+          "sha256": "2e3fd27a8095d9a889e4accea46fb46ba655ffb9f4eac86753bf2a0da75f0026",
+          "size": 2784476
         },
         "linux-amd64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.1.0/vscode-theme-store-0.1.0-linux_amd64.zip",
-          "sha256": "5c0105f9cbc379b7f8398c2c7b37631377c4a2230278e632b021e88255784dd7",
-          "size": 2972876
+          "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.0.1/vscode-theme-store-0.0.1-linux_amd64.zip",
+          "sha256": "4b37e16b4e0f924cdce248a7a52b0bf53d3b360f3845a0e744a93cda52d2eb58",
+          "size": 2972886
         },
         "linux-arm64": {
-          "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.1.0/vscode-theme-store-0.1.0-linux_arm64.zip",
-          "sha256": "3b0ff4ddc5768c44c1af646ab6927de1bbc5df8e79559320015d98e36596cc93",
-          "size": 2693878
+          "url": "https://github.com/kue02/krss-plugins/releases/download/vscode-theme-store/v0.0.1/vscode-theme-store-0.0.1-linux_arm64.zip",
+          "sha256": "12be178d2ef1a8620e2f42c6045268430a371da0b0be8be5c721cbfc5aa02638",
+          "size": 2693884
         }
       },
       "icon": "icon.svg",

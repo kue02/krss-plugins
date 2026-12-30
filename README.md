@@ -63,8 +63,9 @@ scripts/build.sh       跨平台编译 + 打包 dist/<id>/<version>/<os>_<arch>.
    上传对应 Release、重建 `registry.json`。Release 正文取 `plugins/<id>/CHANGELOG.md` 中
    与标签版本一致的小节（`scripts/release-notes.py`），未写对应小节会直接失败。
 
-发版只给有改动的插件打标签并递增它自己的 `version`（Patch 修复 / Minor 新能力），
-不再用全仓统一版本号；其他插件不构建、不发 Release、不动它们的版本与更新日志。
+发版只给有改动的插件打标签并递增它自己的 `version`：插件版本从 `0.0.1` 起，
+按 `0.0.1` → `0.0.2` → `0.0.3` … 依次递增（不因新功能升 `0.1.0`，也不跳号）；
+不再用全仓统一版本号，其他插件不构建、不发 Release、不动它们的版本与更新日志。
 
 Krss 插件页读的就是这份 `registry.json`，仓库里有哪些插件，商店就显示哪些，不需要手动登记。
 标签发版时发布工作流会用 GitHub Actions Secret `KRSS_PLUGIN_SIGNING_PRIVATE_KEY` 给每个平台包写
