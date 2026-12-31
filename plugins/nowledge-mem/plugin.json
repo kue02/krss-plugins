@@ -1,0 +1,70 @@
+{
+  "id": "nowledge-mem",
+  "name": "Nowledge Mem",
+  "version": "0.0.1",
+  "transport": "http",
+  "entrypoint": "./nowledge-mem",
+  "capabilities": [
+    "settings"
+  ],
+  "permissions": [
+    "memory.context",
+    "local.network"
+  ],
+  "description": "把本机 Nowledge Mem 的当前工作记忆与最近记忆接入 Krss 外部记忆通道（只读）：推荐时按你的工作上下文做小幅情境加分。",
+  "author": "Krss",
+  "icon": "icon.svg",
+  "network": {
+    "hosts": [
+      "127.0.0.1",
+      "localhost"
+    ]
+  },
+  "settings": {
+    "version": 1,
+    "schema": {
+      "groups": [
+        {
+          "id": "nowledgemem.connection",
+          "title": "Nowledge Mem 连接",
+          "description": "读取本机 Nowledge Mem 的工作记忆与最近记忆；只读，不会把内容写回 Krss 画像。",
+          "layout": "stack",
+          "fields": [
+            {
+              "type": "text",
+              "key": "base_url",
+              "label": "服务地址",
+              "default": "http://127.0.0.1:14242",
+              "placeholder": "http://127.0.0.1:14242",
+              "help": "本机 Nowledge Mem 默认 http://127.0.0.1:14242；使用云端或远端实例时改成对应地址。"
+            },
+            {
+              "type": "password",
+              "key": "api_key",
+              "label": "API Key（可选）",
+              "secret": true,
+              "placeholder": "本机默认无需填写",
+              "help": "仅云端 / 开启鉴权的实例需要；本机默认服务不需要。"
+            },
+            {
+              "type": "text",
+              "key": "space_id",
+              "label": "空间 ID",
+              "default": "default",
+              "placeholder": "default",
+              "help": "只读取该空间内的记忆；默认 default。"
+            }
+          ],
+          "actions": [
+            {
+              "id": "memory.test",
+              "label": "测试连接",
+              "style": "secondary",
+              "result": "inline"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
