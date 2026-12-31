@@ -158,15 +158,15 @@ python3 scripts/gen-registry.py            # 生成
 
 ## 本地开发
 
-SDK 随 Krss 仓 `sdk/` 以子目录 module 发布（tag 形如 `sdk/vX.Y.Z`，当前最新已发布 tag 为 `sdk/v0.1.6`）。等 SDK 0.1.7 的 tag 发出后，第三方插件直接：
+SDK 随 Krss 仓 `sdk/` 以子目录 module 发布（tag 形如 `sdk/vX.Y.Z`，当前最新已发布 tag 为 `sdk/v0.1.7`）。第三方插件直接：
 
 ```bash
 go get github.com/kue02/krss/sdk@v0.1.7
 ```
 
-当前各插件清单统一声明 SDK `0.1.7`；仓库根 `sdk/` 是同批 Krss `sdk/` 的源副本，各插件 `go.mod`
-通过相对 `replace github.com/kue02/krss/sdk => ../../sdk` 引用，CI 克隆本仓即可构建、无需本机 Krss
-检出，也不依赖尚未发布的 SDK tag；待 SDK 对应版本发布后再切回正式模块版本并移除 `replace` 与副本。
+当前各插件清单统一声明 SDK `0.1.7`；仓库根 `sdk/` 为同步源副本，各插件 `go.mod` 通过相对
+`replace github.com/kue02/krss/sdk => ../../sdk` 引用，CI 克隆本仓即可构建、无需本机 Krss
+检出。
 
 SDK 尚未发对应 tag 时，用 workspace 指向本机 Krss 的 `sdk/` 目录（见 `go.work.example`）：
 
