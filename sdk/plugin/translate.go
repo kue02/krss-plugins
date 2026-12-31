@@ -4,10 +4,10 @@ package plugin
 //
 // 插件通过 ProviderProvider 声明 kind="translate" 的 Provider，并注册 translate.text 能力；
 // 宿主在「AI 设置 → 翻译通道」里以 plugin:<pluginId>.<providerId> 的形式列出来，
-// 与内置免 key 通道（google / youdao / microsoft / bilibili）按用户配置的顺序一起轮询。
+// 按用户配置的顺序轮询。
 //
 // 请求 / 响应都是 JSON（经 CapabilityRequest.Payload 传递）：
-//   TranslateRequest{providerId, texts, targetLang, sourceLang?}
+//   TranslateRequest{providerId, texts, targetLang, sourceLang?, entryId?, feedId?}
 //   TranslateResponse{texts}
 //
 // 强约束：
@@ -17,7 +17,8 @@ package plugin
 // ProviderKindTranslate Provider 注册表里的「翻译通道」类别。
 const ProviderKindTranslate = "translate"
 
-// TranslateRequest 一次文本翻译请求。
+// TranslateRequest 一次文本翻译请求。宿主在条目翻译场景下会把条目 ID / 所属订阅 ID
+// 一并带上，供插件做条目级上下文（缓存、术语表等）；纯文本翻译场景这两个字段为 0。
 type TranslateRequest struct {
 	// ProviderID 插件内声明的翻译 Provider ID（如 "deepl"），供一个插件提供多个通道时区分。
 	ProviderID string `json:"providerId"`
@@ -27,6 +28,10 @@ type TranslateRequest struct {
 	TargetLang string `json:"targetLang"`
 	// SourceLang 源语言（可选；空 = 由翻译服务自动识别）。
 	SourceLang string `json:"sourceLang,omitempty"`
+	// EntryID 发起翻译的条目 ID；纯文本翻译场景为 0。
+	EntryID int64 `json:"entryId,omitempty"`
+	// FeedID 条目所属订阅 ID；宿主解析不到时为 0。
+	FeedID int64 `json:"feedId,omitempty"`
 }
 
 // TranslateResponse 文本翻译结果。

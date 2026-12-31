@@ -54,11 +54,12 @@ func TestNewCommentError_空kind回落unknown(t *testing.T) {
 
 func TestCapabilityWords_计数与权限词对齐(t *testing.T) {
 	words := CapabilityWords()
-	require.Len(t, words, 13, "能力词数量与既有契约一致；新增词需同步进 capabilityWords")
+	require.Len(t, words, 14, "能力词数量与既有契约一致；新增词需同步进 capabilityWords")
 	for _, w := range words {
 		require.True(t, IsValidPermission(w), "能力词必须同时是合法权限词: %s", w)
 	}
 	require.Contains(t, words, PermissionCommentsProvider)
+	require.Contains(t, words, PermissionEntryCardDecorate)
 }
 
 func TestCommentProvider_自动登记能力(t *testing.T) {

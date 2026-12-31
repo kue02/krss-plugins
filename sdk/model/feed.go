@@ -38,8 +38,6 @@ type Feed struct {
 	// 存插件返回的动态标题 / 解释 / 内容版本 / 最近一次变化时间（UTC RFC3339Nano）。
 	BadgeStates map[string]FeedBadgeState
 	Type        string // article, picture, video, notification, social
-	// IsR18 R18 内容标记（迁移 43）：true = 该订阅为 R18 内容，默认 false。
-	IsR18 bool
 	// SourceType：这条订阅「怎么取数」——rss（默认）/ mcp（16 批：MCP 取到的内容当 Feed 处理）。
 	// 老数据是列默认值 'rss' ⇒ 行为零变化。
 	SourceType string

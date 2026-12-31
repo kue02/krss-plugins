@@ -730,28 +730,32 @@ func sanitizeContributions(pluginID string, items []Contribution, permissions []
 	seen := make(map[string]bool, len(items))
 	for _, item := range items {
 		key := string(item.Surface) + "|" + item.ID
-		isPanel := strings.TrimSpace(item.Page) != ""
+		hasPage := strings.TrimSpace(item.Page) != ""
 		reason := ""
 		switch {
 		case !IsSupportedSurface(item.Surface):
 			reason = "unsupported surface"
 		case strings.TrimSpace(item.ID) == "":
 			reason = "empty id"
-		// feed.edit 是订阅编辑弹窗的富面板挂点：只接受带 Page 的沙箱面板贡献；
-		// 不带 Page 的动作类贡献在此丢弃并留 warn —— 不能静默保留成前端不渲染的死项。
-		case item.Surface == SurfaceFeedEdit && !isPanel:
-			reason = "feed.edit contribution requires page"
-		case isPanel && !isPanelSurface(item.Surface):
+		// feed.edit / folder.edit 是订阅与文件夹编辑弹窗的「来自插件」挂点：feed.edit 接受
+		// Page 沙箱面板或 Panel 声明式面板；folder.edit 只接受 Panel 声明式面板。
+		// 不带 Page/Panel 的动作类贡献在此丢弃并留 warn —— 不能静默保留成前端不渲染的死项。
+		case item.Surface == SurfaceFeedEdit && !hasPage && !item.Panel:
+			reason = "feed.edit contribution requires page or panel"
+		case item.Surface == SurfaceFolderEdit && !item.Panel:
+			reason = "folder.edit contribution requires panel"
+		case hasPage && !isPanelSurface(item.Surface):
 			reason = "page on non-panel surface"
-		case isPanel && !safePanelPage(item.Page):
+		case hasPage && !safePanelPage(item.Page):
 			reason = "unsafe page path"
-		case isPanel && !customAllowed:
+		case hasPage && !customAllowed:
 			reason = "page without ui:custom"
-		case item.Panel && item.Surface != SurfaceSettingsSection:
-			reason = "panel on non-settings surface"
-		case item.Panel && isPanel:
+		case item.Panel && item.Surface != SurfaceSettingsSection &&
+			item.Surface != SurfaceFeedEdit && item.Surface != SurfaceFolderEdit:
+			reason = "panel on unsupported surface"
+		case item.Panel && hasPage:
 			reason = "panel cannot have page"
-		case !isPanel && strings.TrimSpace(item.Action) == "":
+		case !hasPage && strings.TrimSpace(item.Action) == "":
 			// 富面板不带 Action（点不到动作，直接渲染面板）；其它挂点仍必须有 action。
 			reason = "empty action"
 		case seen[key]:

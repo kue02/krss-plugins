@@ -1,0 +1,21 @@
+{
+  "id": "microsoft-translate",
+  "name": "微软翻译（FREE）",
+  "version": "0.0.1",
+  "sdkVersion": "0.1.8",
+  "minHostVersion": "1.4.9-dev.55",
+  "transport": "http",
+  "entrypoint": "./microsoft-translate",
+  "description": "免密钥的微软翻译通道（由插件经宿主代抓出网）",
+  "author": "Krss",
+  "icon": "icon.svg",
+  "permissions": [
+    "translate.text",
+    "network"
+  ],
+  "network": {
+    "hosts": [
+      "edge.microsoft.com"
+    ]
+  }
+}

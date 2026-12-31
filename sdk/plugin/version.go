@@ -6,6 +6,12 @@ package plugin
 // `sdk/vX.Y.Z`（见 docs/plugins/README.md「SDK 怎么引用」）。打这个 tag 时，
 // 本常量必须与 tag 中的版本号一致；SDK 有破坏性改动就 bump minor/major。
 //
+// 0.1.8：
+//   - 新增 entry.card.decorate 权限词 / 能力词与条目卡片装饰契约（entry_card.go）：
+//     宿主按批把列表里的条目交给插件，插件返回需要装饰的条目（如 kind="blur" 整卡模糊）；
+//   - TranslateRequest 增加 FeedID / EntryID 上下文，插件可带 FeedID 经宿主 /net 走订阅代理；
+//   - 宿主 /net 对 translate.text 授权插件放宽限速档。
+//
 // 0.1.7：
 //   - translate.text 权限词、ProviderKindTranslate 与 TranslateRequest/TranslateResponse，
 //     支持外部插件提供翻译通道；credentials 权限词（PermissionCredentials）与宿主凭证库能力；
@@ -32,6 +38,7 @@ package plugin
 //   - 写权限词 entries:write / folders:write / filters:write，feeds:write 扩为通用订阅写；
 //   - comments.provider 权限词 + CommentProvider 契约（CommentPage / CommentItem / CommentError 等），
 //     插件提供评论数据、宿主内置评论区统一渲染。
-//   旧插件 / 旧宿主不声明相应能力则完全不受影响，全部向后兼容新增。
-// 上一发布 tag：sdk/v0.1.6。
-const SDKVersion = "0.1.7"
+//     旧插件 / 旧宿主不声明相应能力则完全不受影响，全部向后兼容新增。
+//
+// 上一发布 tag：sdk/v0.1.7。
+const SDKVersion = "0.1.8"

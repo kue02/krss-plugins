@@ -19,6 +19,10 @@ const PermissionSyncSource = "sync.source"
 // 契约类型见 sdk/plugin/translate.go。
 const PermissionTranslateText = "translate.text"
 
+// PermissionEntryCardDecorate 「给条目卡片加视觉装饰」——允许插件注册 entry.card.decorate 能力，
+// 宿主按批询问列表里的条目是否需要整卡模糊等装饰。契约见 entry_card.go。
+const PermissionEntryCardDecorate = "entry.card.decorate"
+
 // PermissionFavoritesSync 「提供收藏来源并拉取收藏」——允许插件声明收藏来源描述、
 // 并响应宿主对其收藏条目的分页拉取。只读侧（不取消收藏）。契约见 favorite_source.go。
 const PermissionFavoritesSync = "favorites.sync"
@@ -76,6 +80,7 @@ var permissionTable = []permissionEntry{
 	{PermissionScreenWrite, PermissionText{Zh: "设置整页显示效果（染色 / 纸纹 / 压暗 / 灰度）", En: "Set whole-page display effects (tint, paper grain, dim, grayscale)"}},
 	{PermissionSyncSource, PermissionText{Zh: "作为外部同步源（拉取订阅与条目、回写已读/星标状态）", En: "Act as an external sync source (pull feeds & entries, write back read/starred state)"}},
 	{PermissionTranslateText, PermissionText{Zh: "作为翻译通道（接收待翻译文本并返回译文）", En: "Act as a translation channel (receive texts and return translations)"}},
+	{PermissionEntryCardDecorate, PermissionText{Zh: "给条目卡片加视觉装饰（如整卡模糊）", En: "Decorate entry cards (e.g. blur)"}},
 	{PermissionSummaryGenerate, PermissionText{Zh: "作为摘要生成通道（接收标题与正文并返回摘要）", En: "Act as a summary channel (receive title and content and return a summary)"}},
 	{PermissionQualityJudge, PermissionText{Zh: "作为质量打分通道（接收标题与正文并返回分值判定）", En: "Act as a quality judge (receive title and content and return a score)"}},
 	{PermissionClassifyTag, PermissionText{Zh: "作为条目分类通道（接收条目并返回标签 / 分类）", En: "Act as a classifier (receive an entry and return tags)"}},

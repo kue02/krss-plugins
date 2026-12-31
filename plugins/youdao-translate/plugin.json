@@ -1,0 +1,21 @@
+{
+  "id": "youdao-translate",
+  "name": "有道翻译（FREE）",
+  "version": "0.0.1",
+  "sdkVersion": "0.1.8",
+  "minHostVersion": "1.4.9-dev.55",
+  "transport": "http",
+  "entrypoint": "./youdao-translate",
+  "description": "免密钥的有道翻译通道（由插件经宿主代抓出网）",
+  "author": "Krss",
+  "icon": "icon.svg",
+  "permissions": [
+    "translate.text",
+    "network"
+  ],
+  "network": {
+    "hosts": [
+      "aidemo.youdao.com"
+    ]
+  }
+}
