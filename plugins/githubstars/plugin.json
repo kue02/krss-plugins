@@ -23,6 +23,9 @@
       "github.com",
       "gist.github.com",
       "raw.githubusercontent.com"
+    ],
+    "requestHeaders": [
+      "authorization"
     ]
   },
   "credentialSites": [
