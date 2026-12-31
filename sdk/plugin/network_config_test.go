@@ -46,7 +46,7 @@ func TestNormalizeRequestHeaders(t *testing.T) {
 		"Authorization", "Cookie", "Host", "Proxy-Authorization", "Content-Length",
 		"X Bad!", "", "connection",
 	})
-	require.Equal(t, []string{"x-zse-96", "x-custom-abc", "x-auth-token"}, got)
+	require.Equal(t, []string{"x-zse-96", "x-custom-abc", "x-auth-token", "authorization"}, got)
 }
 
 // TestNormalizeNetworkConfigRequestHeaders 归一化后的附加头随 network 段一起保留。
@@ -55,7 +55,7 @@ func TestNormalizeNetworkConfigRequestHeaders(t *testing.T) {
 		Hosts:          []string{"zhihu.com"},
 		RequestHeaders: []string{"X-Zse-96", "Authorization"},
 	})
-	require.Equal(t, &NetworkConfig{Hosts: []string{"zhihu.com"}, RequestHeaders: []string{"x-zse-96"}}, got)
+	require.Equal(t, &NetworkConfig{Hosts: []string{"zhihu.com"}, RequestHeaders: []string{"x-zse-96", "authorization"}}, got)
 }
 
 // TestAttachManifestCarriesCredentialSites manifest 的 credentialSites 必须经 AttachManifest 挂到 Meta 上。

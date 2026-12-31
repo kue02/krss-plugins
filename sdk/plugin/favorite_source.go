@@ -86,6 +86,8 @@ type FavoriteStats struct {
 	LatestReleaseURL string `json:"latestReleaseUrl,omitempty"`
 	// LatestReleaseAt 最新版本发布时间（RFC3339，可选）。
 	LatestReleaseAt string `json:"latestReleaseAt,omitempty"`
+	// Platforms 支持的平台标识（确定性顺序，如 macos / windows / linux / ios / android / docker / web / cli）。
+	Platforms []string `json:"platforms,omitempty"`
 }
 
 // FavoriteItem 一条收藏在宿主侧的投影（字段对齐宿主收藏模型，不含站点私有登录态）。
@@ -104,6 +106,8 @@ type FavoriteItem struct {
 	FeedTitle string `json:"feedTitle,omitempty"`
 	// PublishedAt RFC3339 时间（可选；空 = 未知）。
 	PublishedAt string `json:"publishedAt,omitempty"`
+	// SavedAt 收藏到该来源的时间（RFC3339，可选；空 = 插件未提供，宿主按 sync 时间递减兜底并保留已有值）。
+	SavedAt string `json:"savedAt,omitempty"`
 	// Summary 可选摘要（纯文本）。
 	Summary string `json:"summary,omitempty"`
 	// ImageURL 可选封面 / 配图地址。
