@@ -4,10 +4,10 @@ package plugin
 //
 // 插件通过 ProviderProvider 声明 kind="translate" 的 Provider，并注册 translate.text 能力；
 // 宿主在「AI 设置 → 翻译通道」里以 plugin:<pluginId>.<providerId> 的形式列出来，
-// 与内置免 key 通道（google / youdao / microsoft / bilibili）按用户配置的顺序一起轮询。
+// 按用户配置的顺序轮询。
 //
 // 请求 / 响应都是 JSON（经 CapabilityRequest.Payload 传递）：
-//   TranslateRequest{providerId, texts, targetLang, sourceLang?}
+//   TranslateRequest{providerId, texts, targetLang, sourceLang?, feedId?, entryId?}
 //   TranslateResponse{texts}
 //
 // 强约束：
@@ -27,6 +27,10 @@ type TranslateRequest struct {
 	TargetLang string `json:"targetLang"`
 	// SourceLang 源语言（可选；空 = 由翻译服务自动识别）。
 	SourceLang string `json:"sourceLang,omitempty"`
+	// FeedID 发起本次翻译的条目所属订阅（可选；批量/摘要场景可能为 0）。
+	FeedID int64 `json:"feedId,omitempty"`
+	// EntryID 发起本次翻译的来源条目（可选）。
+	EntryID int64 `json:"entryId,omitempty"`
 }
 
 // TranslateResponse 文本翻译结果。
