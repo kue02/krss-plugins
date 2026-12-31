@@ -231,6 +231,58 @@ func TestFetchPublic_FallbackRSSHub(t *testing.T) {
 	require.Contains(t, list.Warnings[0], "回退 RSSHub")
 }
 
+func TestParseZhihuActivityTitle(t *testing.T) {
+	actor, action, title, ok := parseZhihuActivityTitle("张三 赞同了回答：如何看待某个问题")
+	require.True(t, ok)
+	require.Equal(t, "张三", actor)
+	require.Equal(t, "赞同了回答", action)
+	require.Equal(t, "如何看待某个问题", title)
+
+	// 标题混入 HTML 标签：截掉 < 之后部分再匹配。
+	_, _, _, ok2 := parseZhihuActivityTitle("李四 收藏了回答：<a href=\"/x\">链接</a>")
+	require.True(t, ok2)
+
+	// 无法解析动作 / 作者为空。
+	_, _, _, ok3 := parseZhihuActivityTitle("")
+	require.False(t, ok3)
+	_, _, _, ok4 := parseZhihuActivityTitle("评论了：某条评论")
+	require.False(t, ok4)
+
+	folder, supported := zhihuActivityFolder("赞同了回答")
+	require.Equal(t, "公开赞同", folder)
+	require.True(t, supported)
+	folder2, supported2 := zhihuActivityFolder("收藏了文章")
+	require.Equal(t, "公开收藏", folder2)
+	require.True(t, supported2)
+	_, supported3 := zhihuActivityFolder("关注了问题")
+	require.False(t, supported3)
+}
+
+func TestFetchPublic_ActivitiesRSSHub(t *testing.T) {
+	p := New(&fakeHost{
+		values: map[string]string{"cookie": validCookie},
+		handle: func(r plugin.NetRequest) (plugin.NetResponse, error) {
+			body := `<?xml version="1.0"?><rss><channel><title>知乎动态</title>` +
+				`<item><title>张三 赞同了回答：如何看待某个问题</title>` +
+				`<link>https://www.zhihu.com/question/1/answer/1001</link><description>正文</description></item>` +
+				`<item><title>张三 关注了问题：某问题</title>` +
+				`<link>https://www.zhihu.com/question/1</link><description>正文</description></item>` +
+				`<item><title>张三 回答了问题：如何看待另一个问题</title>` +
+				`<link>https://www.zhihu.com/question/2/answer/2002</link><description>正文</description></item>` +
+				`</channel></rss>`
+			return plugin.NetResponse{Status: 200, Body: body}, nil
+		},
+	})
+	list, err := p.FetchFavoritePublicAccount(context.Background(), sourceID,
+		plugin.FavoritePublicAccountSpec{UID: "12345", Routes: []string{"/zhihu/people/activities/12345"}})
+	require.NoError(t, err)
+	// 赞同入库；关注/回答（公开动态）跳过。
+	require.Len(t, list.Items, 1)
+	require.Equal(t, "如何看待某个问题", list.Items[0].Title)
+	require.Equal(t, "公开赞同", list.Items[0].FeedTitle)
+	require.Equal(t, "张三", list.Items[0].Author)
+}
+
 func TestClassify_LoginRequired(t *testing.T) {
 	require.Equal(t, plugin.FavoriteErrorLoginRequired, classify(401, "").Code)
 	require.Equal(t, plugin.FavoriteErrorLoginRequired, classify(403, `{"error":{"code":40353}}`).Code)

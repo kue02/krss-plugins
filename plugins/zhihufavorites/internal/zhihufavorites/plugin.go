@@ -653,16 +653,35 @@ func (p *Plugin) fetchPublicRSSHub(ctx context.Context, account plugin.FavoriteP
 	if err != nil {
 		return plugin.FavoriteList{}, err
 	}
-	folder := "收藏夹"
-	if strings.HasPrefix(route, zhihuRouteActivities) {
-		folder = "公开动态"
-	}
+	activities := strings.HasPrefix(route, zhihuRouteActivities)
 	items := make([]plugin.FavoriteItem, 0, len(feed.Items))
 	for _, entry := range feed.Items {
-		if item, ok := rssEntryToItem(sourceID, route, entry); ok {
-			item.FeedTitle = folder
-			items = append(items, item)
+		item, ok := rssEntryToItem(sourceID, route, entry)
+		if !ok {
+			continue
 		}
+		if activities {
+			actor, action, activityTitle, parsed := parseZhihuActivityTitle(entry.Title)
+			if !parsed {
+				continue
+			}
+			folder, supported := zhihuActivityFolder(action)
+			if !supported {
+				continue
+			}
+			// 动态流里的问题/专栏等没有可收藏正文，跳过。
+			if zhihuContentAPIPath(item.URL) == "" {
+				continue
+			}
+			item.Title = activityTitle
+			if strings.TrimSpace(item.Author) == "" {
+				item.Author = actor
+			}
+			item.FeedTitle = folder
+		} else {
+			item.FeedTitle = "公开收藏夹"
+		}
+		items = append(items, item)
 	}
 	if len(items) == 0 {
 		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "RSSHub 未返回可用的知乎内容", 0)

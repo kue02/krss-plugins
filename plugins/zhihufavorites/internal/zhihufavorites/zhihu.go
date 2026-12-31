@@ -419,6 +419,44 @@ func classify(status int, body string) *plugin.FavoriteError {
 	}
 }
 
+// zhihuActivityPattern 匹配公开动态标题「<用户><动作>: <内容标题>」。
+var zhihuActivityPattern = regexp.MustCompile(`^(.+?)\s*(赞同了[^:：]+|收藏了[^:：]+|喜欢了[^:：]+|回答了[^:：]+|发布了[^:：]+|提出了[^:：]+|关注了[^:：]+|评论了[^:：]+)[:：]\s*(.*)$`)
+
+// parseZhihuActivityTitle 解析 RSSHub 知乎动态标题「<用户><动作>: <内容标题>」。
+// 动态标题常混入 HTML（<br />、<a ...>），先截掉标签部分再匹配；
+// 支持全部动作词识别，最终由 zhihuActivityFolder 过滤掉关注/评论等非内容动态。
+func parseZhihuActivityTitle(raw string) (actor, action, title string, ok bool) {
+	plain := strings.TrimSpace(raw)
+	if idx := strings.IndexByte(plain, '<'); idx >= 0 {
+		plain = plain[:idx]
+	}
+	plain = stripHTML(plain)
+	match := zhihuActivityPattern.FindStringSubmatch(plain)
+	if len(match) != 4 {
+		return "", "", "", false
+	}
+	actor = strings.TrimSpace(match[1])
+	action = strings.TrimSpace(match[2])
+	title = strings.TrimSpace(match[3])
+	if actor == "" || action == "" {
+		return "", "", "", false
+	}
+	return actor, action, title, true
+}
+
+// zhihuActivityFolder 把公开动态动作映射到收藏夹：只保留赞同 / 收藏，
+// 回答、发布与关注、评论等一律跳过。
+func zhihuActivityFolder(action string) (folder string, ok bool) {
+	switch {
+	case strings.Contains(action, "赞同"):
+		return "公开赞同", true
+	case strings.Contains(action, "收藏"), strings.Contains(action, "喜欢"):
+		return "公开收藏", true
+	default:
+		return "", false
+	}
+}
+
 // normalizeCookie 清理 Cookie 串。
 func normalizeCookie(raw string) string {
 	s := strings.TrimSpace(raw)
