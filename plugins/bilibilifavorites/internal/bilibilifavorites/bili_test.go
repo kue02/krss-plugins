@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -26,6 +27,9 @@ func (f *fakeHost) Credentials(_ context.Context, _ string) (map[string]string, 
 }
 func (f *fakeHost) CredentialsForAccount(_ context.Context, _ string, _ string) (map[string]string, error) {
 	return f.values, nil
+}
+func (f *fakeHost) RSSHubConfig(_ context.Context) (plugin.RSSHubConfig, error) {
+	return plugin.RSSHubConfig{BaseURL: "https://rsshub.example.com", AccessKey: ""}, nil
 }
 
 const cookie = "SESSDATA=abc123; bili_jct=csrf; DedeUserID=100"
@@ -123,4 +127,42 @@ func TestParsePublicAccount(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "bilibili:10086", spec.ID)
 	require.Equal(t, "10086", spec.UID)
+}
+
+func TestFetchPublic_FallbackRSSHub(t *testing.T) {
+	var rsshubURL string
+	p := New(&fakeHost{
+		values: map[string]string{},
+		handle: func(r plugin.NetRequest) (plugin.NetResponse, error) {
+			if strings.Contains(r.URL, "/x/v3/fav/folder/created/list-all") {
+				return plugin.NetResponse{Status: 500, Body: "upstream fail"}, nil
+			}
+			rsshubURL = r.URL
+			body := `<?xml version="1.0"?><rss><channel><title>UP</title><item>` +
+				`<title>视频 A</title><link>https://www.bilibili.com/video/BV1abc</link>` +
+				`<description><img src="cover.jpg"/>简介文字</description></item></channel></rss>`
+			return plugin.NetResponse{Status: 200, Body: body}, nil
+		},
+	})
+	list, err := p.FetchFavoritePublicAccount(context.Background(), sourceID, plugin.FavoritePublicAccountSpec{UID: "10086"})
+	require.NoError(t, err)
+	require.Len(t, list.Items, 1)
+	require.Equal(t, "视频 A", list.Items[0].Title)
+	require.Contains(t, rsshubURL, "/bilibili/user/fav/10086")
+	require.Contains(t, list.Warnings[0], "回退 RSSHub")
+}
+
+func TestFetchPublic_DirectSuccess(t *testing.T) {
+	p := New(&fakeHost{
+		values: map[string]string{},
+		handle: func(r plugin.NetRequest) (plugin.NetResponse, error) {
+			if strings.Contains(r.URL, "/x/v3/fav/folder/created/list-all") {
+				return plugin.NetResponse{Status: 200, Body: `{"code":0,"data":{"list":[{"id":7,"title":"收藏夹","media_count":1}]}}`}, nil
+			}
+			return plugin.NetResponse{Status: 200, Body: `{"code":0,"data":{"info":{"title":"收藏夹"},"has_more":false,"count":1,"medias":[{"id":99,"bvid":"BV1xx","title":"视频","cover":"c.jpg","intro":"简介","upper":{"mid":10,"name":"UP"},"pubtime":1700000000,"type":2}]}}`}, nil
+		},
+	})
+	list, err := p.FetchFavoritePublicAccount(context.Background(), sourceID, plugin.FavoritePublicAccountSpec{UID: "10086"})
+	require.NoError(t, err)
+	require.Len(t, list.Items, 1)
 }

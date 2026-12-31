@@ -25,6 +25,7 @@ type HostClient interface {
 	Net(ctx context.Context, req plugin.NetRequest) (plugin.NetResponse, error)
 	Credentials(ctx context.Context, site string) (map[string]string, error)
 	CredentialsForAccount(ctx context.Context, site, accountID string) (map[string]string, error)
+	RSSHubConfig(ctx context.Context) (plugin.RSSHubConfig, error)
 }
 
 // Plugin B 站收藏插件。
@@ -86,7 +87,7 @@ func (p *Plugin) FavoriteSources() []plugin.FavoriteSourceDescriptor {
 	return []plugin.FavoriteSourceDescriptor{{
 		ID:                     sourceID,
 		Label:                  "B站收藏",
-		Order:                  20,
+		Order:                  10,
 		CredentialSite:         credentialSite,
 		SupportsScopes:         true,
 		SupportsPublicAccounts: true,
@@ -523,12 +524,20 @@ func (p *Plugin) RefreshFavoritePublicAccount(ctx context.Context, _ string, acc
 	return account, nil
 }
 
-// FetchFavoritePublicAccount 拉取公开 UP 主全部收藏夹的条目。
+// FetchFavoritePublicAccount 拉取公开 UP 主收藏；优先直连公开 API，失败回退 RSSHub 路由。
 func (p *Plugin) FetchFavoritePublicAccount(ctx context.Context, _ string, account plugin.FavoritePublicAccountSpec) (plugin.FavoriteList, error) {
 	uid := strings.TrimSpace(account.UID)
 	if uid == "" {
 		uid = extractBiliUID(account.Input)
 	}
+	if items, directErr := p.fetchPublicDirect(ctx, uid); directErr == nil {
+		return items, nil
+	}
+	return p.fetchPublicRSSHub(ctx, account, uid)
+}
+
+// fetchPublicDirect 直连公开 API 拉取 UP 主全部收藏夹第一页条目。
+func (p *Plugin) fetchPublicDirect(ctx context.Context, uid string) (plugin.FavoriteList, error) {
 	resp, err := p.do(ctx, "GET", "/x/v3/fav/folder/created/list-all?up_mid="+url.QueryEscape(uid)+"&type=0", "", "")
 	if err != nil {
 		return plugin.FavoriteList{}, err
@@ -555,6 +564,33 @@ func (p *Plugin) FetchFavoritePublicAccount(ctx context.Context, _ string, accou
 		}
 	}
 	return plugin.FavoriteList{Items: items, Done: true}, nil
+}
+
+// fetchPublicRSSHub 直连失败时回退 RSSHub 路由 /bilibili/user/fav/:uid。
+func (p *Plugin) fetchPublicRSSHub(ctx context.Context, account plugin.FavoritePublicAccountSpec, uid string) (plugin.FavoriteList, error) {
+	if uid == "" {
+		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "无法识别 B 站 UID", 0)
+	}
+	cfg, err := p.host.RSSHubConfig(ctx)
+	if err != nil {
+		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "读取 RSSHub 配置失败: "+err.Error(), 0)
+	}
+	route := "/bilibili/user/fav/" + uid
+	feed, err := fetchRSSHubFeed(ctx, p.host, cfg.BaseURL, cfg.AccessKey, route)
+	if err != nil {
+		return plugin.FavoriteList{}, err
+	}
+	items := make([]plugin.FavoriteItem, 0, len(feed.Items))
+	for _, entry := range feed.Items {
+		if item, ok := rssEntryToItem(sourceID, route, entry); ok {
+			item.FeedTitle = strings.TrimSpace(feed.Title)
+			items = append(items, item)
+		}
+	}
+	if len(items) == 0 {
+		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "RSSHub 未返回可用的 B 站收藏内容", 0)
+	}
+	return plugin.FavoriteList{Items: items, Done: true, Warnings: []string{"直连公开接口失败，已回退 RSSHub 路由 " + route}}, nil
 }
 
 // extractBiliUID 从 space 链接或裸数字解析 UID。

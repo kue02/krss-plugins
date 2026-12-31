@@ -7,7 +7,7 @@
 ### 新增
 - 新增 B 站收藏来源：自建收藏夹、收藏的收藏夹、订阅合集范围分页拉取；WBI 签名（mixinKey + w_rid）。
 - 取消收藏（`/x/v3/fav/resource/batch-del`）；收藏的收藏夹 / 合集暂不支持在 Krss 取消。
-- 公开 UP 主收藏夹：解析 space 链接 / UID，匿名拉取公开收藏夹条目，刷新昵称 / 头像。
+- 公开 UP 主收藏夹：解析 space 链接 / UID，优先直连公开 API，失败回退 RSSHub 路由 `/bilibili/user/fav/:uid` 解析 feed；刷新昵称 / 头像。
 - 扫码登录（passport 二维码 + 轮询）与 Cookie 清除；登录态接入宿主统一凭证库（站点 `bilibili`）。
 - 结构化错误归类：未登录 / 失效 `login_required`、风控 `risk_control`、不存在 `not_found`、其余 `other`。
 - 构建 SDK `0.2.0`，最低宿主 `1.4.9-dev.54`。

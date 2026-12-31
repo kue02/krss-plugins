@@ -6,7 +6,7 @@ B 站收藏（官方外部插件）。作为宿主收藏视图的 `favorite-sour
 - 范围分页：自建收藏夹、收藏的收藏夹、合集分别作为独立范围；合集条目在收藏夹页不二次展开。
 - 登录：扫码登录或粘贴含 `SESSDATA` 的 Cookie；凭证存本机宿主凭证库（站点 `bilibili`），支持多账号按账号读取。
 - 取消收藏：`/x/v3/fav/resource/batch-del`；收藏的收藏夹 / 合集暂不支持在 Krss 取消。
-- 公开账号：解析 `space.bilibili.com/<uid>` 或数字 UID，匿名拉取该 UP 主公开收藏夹。
+- 公开账号：解析 `space.bilibili.com/<uid>` 或数字 UID；优先直连公开 API，失败回退宿主 RSSHub 路由 `/bilibili/user/fav/:uid` 解析 feed。
 - 错误归类：未登录 / 失效 `login_required`、风控 `risk_control`、不存在 `not_found`、其余 `other`。
 - 出网：经宿主 `krss.net` 代抓（域名白名单 + 逐域名授权 + 限速），插件不直连（扫码登录的 passport 请求除外）。
 
