@@ -143,6 +143,84 @@ func TestPullScopeRepos_CacheHitSkipsRelease(t *testing.T) {
 	}
 }
 
+const platformRepoJSON = `[{
+  "starred_at": "2026-12-30T10:00:00Z",
+  "repo": {
+    "id": 987,
+    "name": "krss",
+    "full_name": "kue02/krss",
+    "html_url": "https://github.com/kue02/krss",
+    "description": "cross-platform desktop",
+    "language": "Go",
+    "topics": ["cli"],
+    "stargazers_count": 42,
+    "owner": { "login": "kue02", "html_url": "https://github.com/kue02", "avatar_url": "https://avat.githubusercontent.com/u/1.png" },
+    "pushed_at": "2026-12-30T12:00:00Z"
+  }
+}]`
+
+const platformReleaseJSON = `{
+  "tag_name": "v1.2.3",
+  "html_url": "https://github.com/kue02/krss/releases/tag/v1.2.3",
+  "published_at": "2026-12-20T00:00:00Z",
+  "assets": [
+    {"name": "krss-darwin-arm64.dmg", "content_type": "application/x-apple-diskimage"},
+    {"name": "krss-linux-amd64.deb", "content_type": "application/x-debian-package"}
+  ]
+}`
+
+func TestPullScopeRepos_PlatformsAndSavedAt(t *testing.T) {
+	h := &fakeHost{
+		values: map[string]string{"token": "ghp_test"},
+		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
+			switch {
+			case req.URL == apiBase+"/user/starred?per_page=100&page=1&sort=created":
+				return plugin.NetResponse{Status: 200, Body: platformRepoJSON}, nil
+			case req.URL == apiBase+"/repos/kue02/krss/releases/latest":
+				return plugin.NetResponse{Status: 200, Body: platformReleaseJSON}, nil
+			}
+			return plugin.NetResponse{Status: 404, Body: "n/a"}, nil
+		},
+	}
+	p := newPlugin(t, h)
+	page, err := p.PullFavoriteScope(context.Background(), plugin.FavoriteScopePullRequest{ScopeKey: scopeRepos})
+	require.NoError(t, err)
+	require.Len(t, page.Items, 1)
+	item := page.Items[0]
+	require.Equal(t, "2026-12-30T10:00:00Z", item.SavedAt)
+	require.Equal(t, "2026-12-30T10:00:00Z", item.PublishedAt)
+	require.Equal(t, "v1.2.3", item.Stats.LatestRelease)
+	require.Equal(t, []string{"macos", "linux", "cli"}, item.Stats.Platforms)
+}
+
+func TestPullScopeRepos_CacheHitReusesPlatforms(t *testing.T) {
+	cached, _ := json.Marshal(releaseCache{
+		PushedAt:    "2026-12-30T12:00:00Z",
+		Tag:         "v9.9.9",
+		TagURL:      "https://x/y",
+		PublishedAt: "2026-12-01T00:00:00Z",
+		Platforms:   []string{"macos", "linux"},
+	})
+	h := &fakeHost{
+		values: map[string]string{"token": "ghp_test"},
+		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
+			if req.URL == apiBase+"/user/starred?per_page=100&page=1&sort=created" {
+				return plugin.NetResponse{Status: 200, Body: platformRepoJSON}, nil
+			}
+			return plugin.NetResponse{Status: 404, Body: "n/a"}, nil
+		},
+	}
+	p := &Plugin{host: h, data: &fakeData{store: map[string]string{"kue02/krss": string(cached)}}}
+	page, err := p.PullFavoriteScope(context.Background(), plugin.FavoriteScopePullRequest{ScopeKey: scopeRepos})
+	require.NoError(t, err)
+	require.Equal(t, "v9.9.9", page.Items[0].Stats.LatestRelease)
+	// 缓存命中复用 release 资产平台，叠加 topic cli 信号。
+	require.Equal(t, []string{"macos", "linux", "cli"}, page.Items[0].Stats.Platforms)
+	for _, c := range h.calls {
+		require.NotContains(t, c.URL, "/releases/latest")
+	}
+}
+
 func TestPullScopeGists(t *testing.T) {
 	h := &fakeHost{
 		values: map[string]string{"token": "ghp_test"},

@@ -279,6 +279,7 @@ func (p *Plugin) pullRepos(ctx context.Context, token string, page int) (plugin.
 		item := repoToItem(e.Repo)
 		if strings.TrimSpace(e.StarredAt) != "" {
 			item.PublishedAt = e.StarredAt
+			item.SavedAt = e.StarredAt
 		}
 		items = append(items, item)
 		repos = append(repos, e.Repo)
@@ -375,7 +376,7 @@ func (p *Plugin) fillReleases(ctx context.Context, items []plugin.FavoriteItem, 
 		fullName := strings.TrimSpace(repo.FullName)
 		if cached, ok := p.readReleaseCache(ctx, fullName); ok {
 			if cached.PushedAt == strings.TrimSpace(repo.PushedAt) {
-				applyReleaseCache(items[i], cached)
+				applyReleaseCache(items[i], repo, cached)
 				continue
 			}
 		}
@@ -407,16 +408,19 @@ func (p *Plugin) fillReleases(ctx context.Context, items []plugin.FavoriteItem, 
 
 			repo := repos[i]
 			fullName := strings.TrimSpace(repo.FullName)
-			tag, tagURL, publishedAt, exhausted, err := p.fetchLatestRelease(ctx, fullName)
+			tag, tagURL, publishedAt, platforms, exhausted, err := p.fetchLatestRelease(ctx, fullName)
 			if err == nil {
 				p.writeReleaseCache(ctx, fullName, releaseCache{
 					PushedAt:    strings.TrimSpace(repo.PushedAt),
 					Tag:         tag,
 					TagURL:      tagURL,
 					PublishedAt: publishedAt,
+					Platforms:   platforms,
 				})
 				mu.Lock()
-				applyReleaseCache(items[i], releaseCache{Tag: tag, TagURL: tagURL, PublishedAt: publishedAt})
+				applyReleaseCache(items[i], repo, releaseCache{
+					Tag: tag, TagURL: tagURL, PublishedAt: publishedAt, Platforms: platforms,
+				})
 				mu.Unlock()
 			} else if exhausted {
 				mu.Lock()
@@ -428,8 +432,8 @@ func (p *Plugin) fillReleases(ctx context.Context, items []plugin.FavoriteItem, 
 	wg.Wait()
 }
 
-// applyReleaseCache 把缓存的 release 信息回填到 Stats（空 tag 不占位）。
-func applyReleaseCache(item plugin.FavoriteItem, cached releaseCache) {
+// applyReleaseCache 把缓存的 release 信息与识别出的平台回填到 Stats（空 tag 不占位）。
+func applyReleaseCache(item plugin.FavoriteItem, repo ghRepo, cached releaseCache) {
 	if item.Stats == nil {
 		return
 	}
@@ -438,42 +442,45 @@ func applyReleaseCache(item plugin.FavoriteItem, cached releaseCache) {
 		item.Stats.LatestReleaseURL = cached.TagURL
 		item.Stats.LatestReleaseAt = cached.PublishedAt
 	}
+	item.Stats.Platforms = resolvePlatforms(repo.Topics, repo.Description, repo.Language, cached.Platforms)
 }
 
 // fetchLatestRelease 查仓库最新 release；exhausted=true 表示限流耗尽（本轮不再补充）。
-func (p *Plugin) fetchLatestRelease(ctx context.Context, fullName string) (tag, tagURL, publishedAt string, exhausted bool, err error) {
+func (p *Plugin) fetchLatestRelease(ctx context.Context, fullName string) (tag, tagURL, publishedAt string, platforms []string, exhausted bool, err error) {
 	owner, repo := repoOwnerName(fullName)
 	if owner == "" || repo == "" {
-		return "", "", "", false, requireNonEmpty(fullName, "full_name")
+		return "", "", "", nil, false, requireNonEmpty(fullName, "full_name")
 	}
 	token, _ := p.token(ctx, "")
 	endpoint := fmt.Sprintf("/repos/%s/%s/releases/latest", owner, repo)
 	resp, doErr := p.do(ctx, "GET", endpoint, token, "application/vnd.github+json", "")
 	if doErr != nil {
-		return "", "", "", false, doErr
+		return "", "", "", nil, false, doErr
 	}
 	switch resp.Status {
 	case http.StatusNotFound:
 		// 404 = 没有 release：空 tag 入缓存，避免未变仓库重复查询。
-		return "", "", "", false, nil
+		return "", "", "", nil, false, nil
 	case http.StatusForbidden, http.StatusTooManyRequests:
 		remaining := strings.TrimSpace(resp.Headers["x-ratelimit-remaining"])
 		exhausted = remaining == "0" || retryAfterSeconds(resp) > 0
-		return "", "", "", exhausted, classifyResponse(resp, "GitHub release 接口被限流")
+		return "", "", "", nil, exhausted, classifyResponse(resp, "GitHub release 接口被限流")
 	default:
 		if fe := classifyResponse(resp, fmt.Sprintf("GitHub release 接口返回 HTTP %d", resp.Status)); fe != nil {
-			return "", "", "", false, fe
+			return "", "", "", nil, false, fe
 		}
 	}
 	var release struct {
-		TagName    string `json:"tag_name"`
-		HTMLURL    string `json:"html_url"`
-		PublishedAt string `json:"published_at"`
+		TagName     string          `json:"tag_name"`
+		HTMLURL     string          `json:"html_url"`
+		PublishedAt string          `json:"published_at"`
+		Assets      []ghReleaseAsset `json:"assets"`
 	}
 	if json.Unmarshal([]byte(resp.Body), &release) != nil {
-		return "", "", "", false, nil
+		return "", "", "", nil, false, nil
 	}
-	return strings.TrimSpace(release.TagName), strings.TrimSpace(release.HTMLURL), strings.TrimSpace(release.PublishedAt), false, nil
+	return strings.TrimSpace(release.TagName), strings.TrimSpace(release.HTMLURL), strings.TrimSpace(release.PublishedAt),
+		releaseAssetPlatforms(release.Assets), false, nil
 }
 
 // --- 取消收藏 ---

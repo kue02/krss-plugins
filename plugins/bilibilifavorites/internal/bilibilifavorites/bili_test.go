@@ -44,7 +44,8 @@ func TestMediaToItem(t *testing.T) {
 	var media biliMedia
 	raw := `{
 		"id": 99, "bvid": "BV1xx", "title": "视频标题", "cover": "i0.hdslb.com/cover.jpg",
-		"intro": "简介", "upper": {"mid": 10, "name": "UP"}, "pubtime": 1700000000, "type": 2
+		"intro": "简介", "upper": {"mid": 10, "name": "UP"}, "pubtime": 1700000000,
+		"fav_time": 1700000123, "type": 2
 	}`
 	require.NoError(t, json.Unmarshal([]byte(raw), &media))
 	item := mediaToItem(5, "默认收藏夹", "owned", media)
@@ -54,6 +55,7 @@ func TestMediaToItem(t *testing.T) {
 	require.Equal(t, "UP", item.Author)
 	require.Equal(t, "https://space.bilibili.com/10", item.AuthorURL)
 	require.Equal(t, "默认收藏夹", item.FeedTitle)
+	require.Equal(t, "2023-11-14T22:15:23Z", item.SavedAt)
 }
 
 func TestBiliError(t *testing.T) {

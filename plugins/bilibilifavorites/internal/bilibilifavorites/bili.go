@@ -268,5 +268,8 @@ func mediaToItem(folderID int64, folderTitle, kind string, media biliMedia) plug
 	if published > 0 {
 		item.PublishedAt = time.Unix(published, 0).UTC().Format("2006-01-02T15:04:05Z")
 	}
+	if media.FavTime > 0 {
+		item.SavedAt = time.Unix(media.FavTime, 0).UTC().Format("2006-01-02T15:04:05Z")
+	}
 	return item
 }

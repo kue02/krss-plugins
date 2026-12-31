@@ -21,10 +21,10 @@ const (
 	pageSize = 100
 	// releaseCacheCollection 最新 release 缓存的 KV collection。
 	releaseCacheCollection = "release_cache"
-	// releaseMaxPerRound 每轮同步最多补充查询最新 release 的仓库数。
-	releaseMaxPerRound = 50
+	// releaseMaxPerRound 每轮同步最多补充查询最新 release 的仓库数（一页仓库一轮补齐）。
+	releaseMaxPerRound = 100
 	// releaseConcurrency release 补充查询并发度。
-	releaseConcurrency = 2
+	releaseConcurrency = 8
 )
 
 // ghRepo GitHub 星标仓库对象（REST /user/starred 元素；star+json 下嵌套 repo）。
@@ -33,9 +33,10 @@ type ghRepo struct {
 	Name        string `json:"name"`
 	FullName    string `json:"full_name"`
 	HTMLURL     string `json:"html_url"`
-	Description string `json:"description"`
-	Language    string `json:"language"`
-	Stars       int    `json:"stargazers_count"`
+	Description string   `json:"description"`
+	Language    string   `json:"language"`
+	Topics      []string `json:"topics"`
+	Stars       int      `json:"stargazers_count"`
 	License     struct {
 		SPDXID string `json:"spdx_id"`
 		Name   string `json:"name"`
@@ -79,12 +80,19 @@ type ghRepoOwner struct {
 	AvatarURL string `json:"avatar_url"`
 }
 
+// ghReleaseAsset release 资产（文件名 + MIME 用于平台识别）。
+type ghReleaseAsset struct {
+	Name        string `json:"name"`
+	ContentType string `json:"content_type"`
+}
+
 // releaseCache 最新 release 的增量缓存值。
 type releaseCache struct {
-	PushedAt   string `json:"pushedAt"`
-	Tag        string `json:"tag"`
-	TagURL     string `json:"tagUrl"`
-	PublishedAt string `json:"publishedAt"`
+	PushedAt    string   `json:"pushedAt"`
+	Tag         string   `json:"tag"`
+	TagURL      string   `json:"tagUrl"`
+	PublishedAt string   `json:"publishedAt"`
+	Platforms   []string `json:"platforms,omitempty"`
 }
 
 // languageColor 插件内置常用语言色表（GitHub linguist 常用色，未收录不给色）。
