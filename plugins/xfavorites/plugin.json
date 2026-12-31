@@ -1,0 +1,77 @@
+{
+  "id": "xfavorites",
+  "name": "X 收藏",
+  "version": "0.0.1",
+  "transport": "http",
+  "entrypoint": "./xfavorites",
+  "capabilities": [
+    "favorite-source"
+  ],
+  "permissions": [
+    "network",
+    "settings",
+    "credentials",
+    "favorites.sync",
+    "favorites.write"
+  ],
+  "description": "拉取 X（Twitter）书签收藏，支持取消书签；登录态 Cookie 存宿主凭证库",
+  "author": "Krss",
+  "icon": "icon.svg",
+  "network": {
+    "hosts": [
+      "x.com",
+      "api.x.com",
+      "pbs.twimg.com"
+    ],
+    "requestHeaders": [
+      "authorization",
+      "x-csrf-token",
+      "x-twitter-auth-type",
+      "x-twitter-active-user",
+      "x-twitter-client-language",
+      "x-client-transaction-id"
+    ]
+  },
+  "credentialSites": [
+    "x"
+  ],
+  "settings": {
+    "version": 1,
+    "groups": [
+      {
+        "id": "x",
+        "title": "X 收藏",
+        "fields": [
+          {
+            "type": "credential",
+            "key": "cookie",
+            "label": "X Cookie",
+            "site": "x",
+            "field": "cookie",
+            "secret": true,
+            "multiline": true,
+            "rows": 3,
+            "placeholder": "auth_token=...; ct0=...",
+            "help": "需要浏览器 Cookie 里的 auth_token 与 ct0，只保存在本机设置，仅随请求发往 x.com。"
+          }
+        ],
+        "actions": [
+          {
+            "id": "cookie.clear",
+            "label": "清除 Cookie",
+            "style": "danger",
+            "confirm": {
+              "title": "清除 X Cookie？",
+              "body": "将删除凭证库中 X 的全部已保存账号，收藏会回到未登录状态。",
+              "danger": true
+            },
+            "result": "toast",
+            "clearsCredential": "x"
+          }
+        ]
+      }
+    ]
+  },
+  "sdkVersion": "0.2.0",
+  "minHostVersion": "1.4.9-dev.54"
+}
