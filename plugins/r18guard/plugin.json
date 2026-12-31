@@ -1,0 +1,73 @@
+{
+  "id": "r18guard",
+  "name": "R18 保护",
+  "version": "0.0.1",
+  "sdkVersion": "0.1.8",
+  "minHostVersion": "1.4.9-dev.55",
+  "transport": "http",
+  "entrypoint": "./r18guard",
+  "description": "标为 R18 的订阅在列表里整卡模糊；右键订阅或文件夹即可标记 / 取消标记。",
+  "author": "Krss",
+  "icon": "icon.svg",
+  "capabilities": [
+    "settings",
+    "action"
+  ],
+  "permissions": [
+    "data",
+    "feeds:read",
+    "entry.card.decorate"
+  ],
+  "settings": {
+    "version": 1,
+    "schema": {
+      "groups": [
+        {
+          "id": "r18guard.protection",
+          "title": "R18 保护",
+          "description": "标为 R18 的订阅在列表里整卡模糊（含标题、缩略图），点开详情才显示清楚。标记保存在本插件自己的数据里。",
+          "layout": "stack",
+          "fields": [
+            {
+              "type": "switch",
+              "key": "protection",
+              "label": "启用 R18 保护",
+              "default": true,
+              "help": "关闭后不再模糊任何条目，已有的 R18 标记会保留；重新开启立即恢复。"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "contributions": [
+    {
+      "id": "mark-feed",
+      "surface": "feed.contextmenu",
+      "action": "markFeed",
+      "label": "标记为 R18",
+      "selection": "single"
+    },
+    {
+      "id": "unmark-feed",
+      "surface": "feed.contextmenu",
+      "action": "unmarkFeed",
+      "label": "取消 R18 标记",
+      "selection": "single"
+    },
+    {
+      "id": "mark-folder",
+      "surface": "folder.contextmenu",
+      "action": "markFolder",
+      "label": "将文件夹标为 R18",
+      "selection": "none"
+    },
+    {
+      "id": "unmark-folder",
+      "surface": "folder.contextmenu",
+      "action": "unmarkFolder",
+      "label": "取消文件夹 R18 标记",
+      "selection": "none"
+    }
+  ]
+}

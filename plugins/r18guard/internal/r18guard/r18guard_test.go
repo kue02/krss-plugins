@@ -1,0 +1,285 @@
+package r18guard
+
+import (
+	"context"
+	"encoding/json"
+	"sync"
+	"testing"
+
+	"github.com/kue02/krss/sdk/model"
+	"github.com/kue02/krss/sdk/plugin"
+	"github.com/stretchr/testify/require"
+)
+
+type fakeHost struct {
+	feeds []plugin.HostFeed
+}
+
+func (h *fakeHost) HostFeeds(_ context.Context) ([]plugin.HostFeed, error) {
+	return h.feeds, nil
+}
+
+type fakeStore struct {
+	mu     sync.Mutex
+	values map[string]string
+}
+
+func (s *fakeStore) Get(_ context.Context, collection, key string) (string, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, ok := s.values[collection+"/"+key]
+	return v, ok, nil
+}
+
+func (s *fakeStore) Put(_ context.Context, collection, key, value string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.values == nil {
+		s.values = map[string]string{}
+	}
+	s.values[collection+"/"+key] = value
+	return nil
+}
+
+type fakeSettings struct {
+	mu     sync.Mutex
+	values map[string]string
+}
+
+func (f *fakeSettings) Get(_ context.Context, key string) (*model.Setting, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	v, ok := f.values[key]
+	if !ok {
+		return nil, nil
+	}
+	return &model.Setting{Key: key, Value: v}, nil
+}
+
+func (f *fakeSettings) Set(_ context.Context, key, value string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.values == nil {
+		f.values = map[string]string{}
+	}
+	f.values[key] = value
+	return nil
+}
+
+func (f *fakeSettings) Delete(_ context.Context, key string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.values, key)
+	return nil
+}
+
+func newPlugin(feeds []plugin.HostFeed, marked string) (*Plugin, *fakeStore, *fakeSettings) {
+	store := &fakeStore{values: map[string]string{}}
+	if marked != "" {
+		store.values[collection+"/"+markedKey] = marked
+	}
+	settings := &fakeSettings{values: map[string]string{}}
+	p := New(&fakeHost{feeds: feeds}, store)
+	p.ConfigureSettings(settings)
+	return p, store, settings
+}
+
+func ptrInt64(v int64) *int64 { return &v }
+
+func markedSet(t *testing.T, store *fakeStore) map[string]bool {
+	t.Helper()
+	raw, ok, err := store.Get(context.Background(), collection, markedKey)
+	require.NoError(t, err)
+	if !ok || raw == "" {
+		return map[string]bool{}
+	}
+	var ids []string
+	require.NoError(t, json.Unmarshal([]byte(raw), &ids))
+	out := map[string]bool{}
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out
+}
+
+func findAction(t *testing.T, p *Plugin, id string) plugin.Invoker {
+	t.Helper()
+	for _, act := range p.Actions() {
+		if act.ID() == id {
+			return act.(plugin.Invoker)
+		}
+	}
+	require.Failf(t, "找不到动作 %s", id)
+	return nil
+}
+
+func TestDecorate_默认保护开启命中模糊(t *testing.T) {
+	p, _, _ := newPlugin(nil, `["3","12"]`)
+
+	resp, err := p.Decorate(context.Background(), plugin.EntryCardDecorateRequest{Entries: []plugin.EntryCardTarget{
+		{ID: 101, FeedID: 3},
+		{ID: 102, FeedID: 5},
+	}})
+	require.NoError(t, err)
+	require.Len(t, resp.Decorations, 1)
+	require.Equal(t, plugin.EntryCardDecorationBlur, resp.Decorations["101"].Kind)
+	_, ok := resp.Decorations["102"]
+	require.False(t, ok)
+}
+
+func TestDecorate_关闭开关返回空(t *testing.T) {
+	p, _, settings := newPlugin(nil, `["3","12"]`)
+	settings.values["plugin.r18guard.protection"] = "false"
+
+	resp, err := p.Decorate(context.Background(), plugin.EntryCardDecorateRequest{Entries: []plugin.EntryCardTarget{
+		{ID: 101, FeedID: 3},
+	}})
+	require.NoError(t, err)
+	require.Empty(t, resp.Decorations)
+
+	settings.values["plugin.r18guard.protection"] = "0"
+	resp, err = p.Decorate(context.Background(), plugin.EntryCardDecorateRequest{Entries: []plugin.EntryCardTarget{
+		{ID: 101, FeedID: 3},
+	}})
+	require.NoError(t, err)
+	require.Empty(t, resp.Decorations)
+}
+
+func TestDecorate_损坏JSON按空集不崩(t *testing.T) {
+	p, _, _ := newPlugin(nil, `{bad`)
+
+	resp, err := p.Decorate(context.Background(), plugin.EntryCardDecorateRequest{Entries: []plugin.EntryCardTarget{
+		{ID: 101, FeedID: 3},
+	}})
+	require.NoError(t, err)
+	require.Empty(t, resp.Decorations)
+}
+
+func TestDecorate_空输入返回空(t *testing.T) {
+	p, _, _ := newPlugin(nil, `["3"]`)
+	resp, err := p.Decorate(context.Background(), plugin.EntryCardDecorateRequest{})
+	require.NoError(t, err)
+	require.Empty(t, resp.Decorations)
+}
+
+func TestMarkFeed_标记与取消(t *testing.T) {
+	p, store, _ := newPlugin(nil, "")
+	invoke := findAction(t, p, "markFeed")
+
+	res, err := invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FeedIDs: []int64{3, 12}},
+	})
+	require.NoError(t, err)
+	require.Equal(t, plugin.ResultKindToast, res.Kind)
+	require.Contains(t, res.Refresh, "decorations")
+	marked := markedSet(t, store)
+	require.True(t, marked["3"])
+	require.True(t, marked["12"])
+
+	unmark := findAction(t, p, "unmarkFeed")
+	_, err = unmark.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FeedIDs: []int64{3}},
+	})
+	require.NoError(t, err)
+	marked = markedSet(t, store)
+	require.False(t, marked["3"])
+	require.True(t, marked["12"])
+}
+
+func TestMarkFolder_只影响该文件夹直接订阅(t *testing.T) {
+	feeds := []plugin.HostFeed{
+		{ID: "1", Title: "A", FolderID: "1"},
+		{ID: "2", Title: "B", FolderID: "1"},
+		{ID: "3", Title: "C", FolderID: "2"},
+	}
+	p, store, _ := newPlugin(feeds, "")
+	invoke := findAction(t, p, "markFolder")
+
+	res, err := invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FolderID: ptrInt64(1)},
+	})
+	require.NoError(t, err)
+	require.Contains(t, res.Refresh, "decorations")
+	marked := markedSet(t, store)
+	require.True(t, marked["1"])
+	require.True(t, marked["2"])
+	require.False(t, marked["3"])
+
+	unmark := findAction(t, p, "unmarkFolder")
+	_, err = unmark.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FolderID: ptrInt64(1)},
+	})
+	require.NoError(t, err)
+	marked = markedSet(t, store)
+	require.False(t, marked["1"])
+	require.False(t, marked["2"])
+	require.False(t, marked["3"])
+}
+
+func TestFolderAction_空文件夹返回提示(t *testing.T) {
+	feeds := []plugin.HostFeed{{ID: "3", Title: "C", FolderID: "2"}}
+	p, _, _ := newPlugin(feeds, "")
+	invoke := findAction(t, p, "markFolder")
+
+	res, err := invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FolderID: ptrInt64(1)},
+	})
+	require.NoError(t, err)
+	require.Equal(t, plugin.ResultKindToast, res.Kind)
+	require.Contains(t, res.Message, "没有订阅")
+	require.Empty(t, res.Refresh)
+}
+
+func TestFeedAction_空选择报错(t *testing.T) {
+	p, _, _ := newPlugin(nil, "")
+	invoke := findAction(t, p, "markFeed")
+
+	_, err := invoke.Invoke(context.Background(), plugin.InvokeRequest{})
+	require.Error(t, err)
+}
+
+func TestFolderAction_未选文件夹报错(t *testing.T) {
+	p, _, _ := newPlugin(nil, "")
+	invoke := findAction(t, p, "markFolder")
+
+	_, err := invoke.Invoke(context.Background(), plugin.InvokeRequest{})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "文件夹")
+}
+
+func TestAction_Execute返回不支持错误(t *testing.T) {
+	p, _, _ := newPlugin(nil, "")
+	for _, act := range p.Actions() {
+		require.Error(t, act.Execute(context.Background(), plugin.ActionRequest{}))
+	}
+}
+
+func TestSortNumericAsc(t *testing.T) {
+	ids := []string{"12", "3", "10", "2"}
+	sortNumericAsc(ids)
+	require.Equal(t, []string{"2", "3", "10", "12"}, ids)
+}
+
+func TestMeta_与Manifest一致(t *testing.T) {
+	p := New(nil, nil)
+	m := p.Meta()
+	require.Equal(t, "r18guard", m.ID)
+	require.Equal(t, "0.0.1", m.Version)
+	require.Equal(t, "0.1.8", m.SDKVersion)
+	require.Equal(t, "1.4.9-dev.55", m.MinHostVersion)
+	require.Equal(t, plugin.TransportHTTP, m.Transport)
+	require.Contains(t, m.Permissions, plugin.PermissionData)
+	require.Contains(t, m.Permissions, plugin.PermissionFeedsRead)
+	require.Contains(t, m.Permissions, plugin.PermissionEntryCardDecorate)
+
+	contrib := p.Contributions()
+	require.Len(t, contrib, 4)
+	byAction := map[string]plugin.Contribution{}
+	for _, c := range contrib {
+		byAction[c.Action] = c
+	}
+	require.Equal(t, plugin.SurfaceFeedContextMenu, byAction["markFeed"].Surface)
+	require.Equal(t, plugin.SelectionSingle, byAction["markFeed"].Selection)
+	require.Equal(t, plugin.SurfaceFolderContextMenu, byAction["markFolder"].Surface)
+	require.Equal(t, plugin.SelectionNone, byAction["markFolder"].Selection)
+}
