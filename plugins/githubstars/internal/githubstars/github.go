@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kue02/krss/sdk/model"
 	"github.com/kue02/krss/sdk/plugin"
 )
 
@@ -29,10 +30,10 @@ const (
 
 // ghRepo GitHub 星标仓库对象（REST /user/starred 元素；star+json 下嵌套 repo）。
 type ghRepo struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	FullName    string `json:"full_name"`
-	HTMLURL     string `json:"html_url"`
+	ID          int64    `json:"id"`
+	Name        string   `json:"name"`
+	FullName    string   `json:"full_name"`
+	HTMLURL     string   `json:"html_url"`
 	Description string   `json:"description"`
 	Language    string   `json:"language"`
 	Topics      []string `json:"topics"`
@@ -65,11 +66,11 @@ type ghGistFile struct {
 
 // ghGist GitHub 星标 Gist 对象。
 type ghGist struct {
-	ID          string              `json:"id"`
-	Description string              `json:"description"`
-	HTMLURL     string              `json:"html_url"`
-	UpdatedAt   string              `json:"updated_at"`
-	Owner       ghRepoOwner         `json:"owner"`
+	ID          string                `json:"id"`
+	Description string                `json:"description"`
+	HTMLURL     string                `json:"html_url"`
+	UpdatedAt   string                `json:"updated_at"`
+	Owner       ghRepoOwner           `json:"owner"`
 	Files       map[string]ghGistFile `json:"files"`
 }
 
@@ -97,30 +98,30 @@ type releaseCache struct {
 
 // languageColor 插件内置常用语言色表（GitHub linguist 常用色，未收录不给色）。
 var languageColor = map[string]string{
-	"Go":           "#00ADD8",
-	"JavaScript":   "#F1E05A",
-	"TypeScript":   "#3178C6",
-	"Python":       "#3572A5",
-	"Rust":         "#DEA584",
-	"Java":         "#B07219",
-	"C":            "#555555",
-	"C++":          "#F34B7D",
-	"HTML":         "#E34C26",
-	"CSS":          "#563D7C",
-	"Shell":        "#89E051",
-	"Swift":        "#F05138",
-	"Objective-C":  "#438EFF",
-	"Kotlin":       "#A7B7E7",
-	"Ruby":         "#701516",
-	"PHP":          "#4F5D95",
-	"SQL":          "#E38C00",
-	"Vue":          "#41B883",
+	"Go":          "#00ADD8",
+	"JavaScript":  "#F1E05A",
+	"TypeScript":  "#3178C6",
+	"Python":      "#3572A5",
+	"Rust":        "#DEA584",
+	"Java":        "#B07219",
+	"C":           "#555555",
+	"C++":         "#F34B7D",
+	"HTML":        "#E34C26",
+	"CSS":         "#563D7C",
+	"Shell":       "#89E051",
+	"Swift":       "#F05138",
+	"Objective-C": "#438EFF",
+	"Kotlin":      "#A7B7E7",
+	"Ruby":        "#701516",
+	"PHP":         "#4F5D95",
+	"SQL":         "#E38C00",
+	"Vue":         "#41B883",
 	"R Markdown":  "#4080C3",
-	"Dart":         "#00B4AB",
-	"Lua":           "#000080",
-	"Zig":          "#EC9128",
-	"Haskell":      "#5E5088",
-	"Scala":        "#DC322F",
+	"Dart":        "#00B4AB",
+	"Lua":         "#000080",
+	"Zig":         "#EC9128",
+	"Haskell":     "#5E5088",
+	"Scala":       "#DC322F",
 }
 
 // licenseValid NOASSERTION / 空 不算有效协议标识。
@@ -159,7 +160,9 @@ func repoToItem(repo ghRepo) plugin.FavoriteItem {
 		AuthorURL: repo.Owner.HTMLURL,
 		Summary:   strings.TrimSpace(repo.Description),
 		ImageURL:  repo.Owner.AvatarURL,
-		Meta:      string(meta),
+		// GitHub 仓库 / Gist 均作为文章条目展示（不依赖宿主按链接自动分类）。
+		Kind: model.FavoriteKindArticle,
+		Meta: string(meta),
 		Stats: &plugin.FavoriteStats{
 			Language:      repo.Language,
 			LanguageColor: languageColor[strings.TrimSpace(repo.Language)],
@@ -211,6 +214,7 @@ func gistToItem(g ghGist) plugin.FavoriteItem {
 		AuthorURL: g.Owner.HTMLURL,
 		ImageURL:  g.Owner.AvatarURL,
 		Summary:   summary,
+		Kind:      model.FavoriteKindArticle,
 		Meta:      string(meta),
 		Stats: &plugin.FavoriteStats{
 			Language:      firstLang,

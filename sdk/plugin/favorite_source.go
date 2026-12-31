@@ -108,6 +108,10 @@ type FavoriteItem struct {
 	PublishedAt string `json:"publishedAt,omitempty"`
 	// SavedAt 收藏到该来源的时间（RFC3339，可选；空 = 插件未提供，宿主按 sync 时间递减兜底并保留已有值）。
 	SavedAt string `json:"savedAt,omitempty"`
+	// Kind 可选内容形态：video / article / picture / podcast / notification / social / other
+	// （空或 auto = 宿主按来源与链接自动分类；非法值忽略并回退自动分类）。
+	// 插件声明后宿主优先采用，但用户手动标注（kind_source=manual）仍优先且不被同步覆盖。
+	Kind string `json:"kind,omitempty"`
 	// Summary 可选摘要（纯文本）。
 	Summary string `json:"summary,omitempty"`
 	// ImageURL 可选封面 / 配图地址。

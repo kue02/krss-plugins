@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/kue02/krss/sdk/model"
 	"github.com/kue02/krss/sdk/plugin"
 )
 
@@ -89,6 +90,7 @@ func TestRepoToItem(t *testing.T) {
 	require.Equal(t, "#00ADD8", item.Stats.LanguageColor)
 	require.Equal(t, 42, item.Stats.Stars)
 	require.Equal(t, "MIT", item.Stats.License)
+	require.Equal(t, model.FavoriteKindArticle, item.Kind)
 }
 
 func TestGistToItem(t *testing.T) {
@@ -99,6 +101,7 @@ func TestGistToItem(t *testing.T) {
 	require.Equal(t, "临时备忘", item.Title)
 	require.Equal(t, "Go", item.Stats.Language)
 	require.False(t, item.Stats.HasStars)
+	require.Equal(t, model.FavoriteKindArticle, item.Kind)
 }
 
 func TestPullScopeRepos_SupplementsRelease(t *testing.T) {
@@ -120,6 +123,7 @@ func TestPullScopeRepos_SupplementsRelease(t *testing.T) {
 	require.Len(t, page.Items, 1)
 	require.Equal(t, "2026-12-30T10:00:00Z", page.Items[0].PublishedAt)
 	require.Equal(t, "v1.2.3", page.Items[0].Stats.LatestRelease)
+	require.Equal(t, model.FavoriteKindArticle, page.Items[0].Kind)
 	require.Contains(t, h.calls[len(h.calls)-1].URL, "/releases/latest")
 }
 
@@ -233,6 +237,7 @@ func TestPullScopeGists(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, page.Items, 1)
 	require.Contains(t, page.Items[0].Meta, "gist")
+	require.Equal(t, model.FavoriteKindArticle, page.Items[0].Kind)
 }
 
 func TestPullFavorites_MissingToken(t *testing.T) {
@@ -408,9 +413,9 @@ func TestPullScopeRepos_RateExhaustedKeepsItems(t *testing.T) {
 				return plugin.NetResponse{Status: 200, Body: starRepoJSON}, nil
 			}
 			return plugin.NetResponse{
-				Status: 429,
+				Status:  429,
 				Headers: map[string]string{"x-ratelimit-remaining": "0"},
-				Body:   "rate limit",
+				Body:    "rate limit",
 			}, nil
 		},
 	}
