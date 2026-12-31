@@ -7,15 +7,19 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/kue02/krss/sdk/plugin"
 )
 
+// fakeHost 测试用宿主通道。
 type fakeHost struct {
 	handle func(req plugin.NetRequest) (plugin.NetResponse, error)
 	values map[string]string
+	calls  []plugin.NetRequest
 }
 
 func (f *fakeHost) Net(_ context.Context, req plugin.NetRequest) (plugin.NetResponse, error) {
+	f.calls = append(f.calls, req)
 	if f.handle == nil {
 		return plugin.NetResponse{}, errors.New("no handler")
 	}
@@ -28,151 +32,277 @@ func (f *fakeHost) CredentialsForAccount(_ context.Context, _ string, _ string) 
 	return f.values, nil
 }
 
-const starRepo = `[{
-  "id": 987,
-  "name": "krss",
-  "full_name": "kue02/krss",
-  "html_url": "https://github.com/kue02/krss",
-  "description": "Krss 阅读器",
-  "language": "Go",
-  "stargazers_count": 42,
-  "license": { "spdx_id": "MIT", "name": "MIT" },
-  "owner": { "login": "kue02", "html_url": "https://github.com/kue02", "avatar_url": "https://avat.githubusercontent.com/u/1.png" },
-  "pushed_at": "2026-12-30T12:00:00Z"
+// fakeData 内存 KV 存储（替代 sdk.Data）。
+type fakeData struct {
+	store map[string]string
+}
+
+func (d *fakeData) Get(_ context.Context, _, key string) (string, bool, error) {
+	v, ok := d.store[key]
+	return v, ok, nil
+}
+func (d *fakeData) Put(_ context.Context, _, key, value string) error {
+	d.store[key] = value
+	return nil
+}
+
+func newPlugin(t *testing.T, h *fakeHost) *Plugin {
+	t.Helper()
+	return &Plugin{host: h, data: &fakeData{store: map[string]string{}}}
+}
+
+const starRepoJSON = `[{
+  "starred_at": "2026-12-30T10:00:00Z",
+  "repo": {
+    "id": 987,
+    "name": "krss",
+    "full_name": "kue02/krss",
+    "html_url": "https://github.com/kue02/krss",
+    "description": "Krss 阅读器",
+    "language": "Go",
+    "stargazers_count": 42,
+    "license": { "spdx_id": "MIT", "name": "MIT" },
+    "owner": { "login": "kue02", "html_url": "https://github.com/kue02", "avatar_url": "https://avat.githubusercontent.com/u/1.png" },
+    "pushed_at": "2026-12-30T12:00:00Z"
+  }
 }]`
 
-func TestParseLogin(t *testing.T) {
-	cases := map[string]string{
-		"https://github.com/kue02": "kue02",
-		"github.com/kue02/krss":   "kue02",
-		"@kue02":                   "kue02",
-		"kue02":                    "kue02",
-	}
-	for in, want := range cases {
-		got, err := parseLogin(in)
-		require.NoError(t, err)
-		require.Equal(t, want, got)
-	}
-	_, err := parseLogin("not a valid login!")
-	require.Error(t, err)
-}
+const gistJSON = `[{
+  "id": "gist-1",
+  "description": "临时备忘",
+  "html_url": "https://gist.github.com/kue02/gist-1",
+  "updated_at": "2026-12-29T01:02:03Z",
+  "owner": { "login": "kue02", "html_url": "https://github.com/kue02", "avatar_url": "https://avat.githubusercontent.com/u/2.png" },
+  "files": {
+    "main.go": { "filename": "main.go", "language": "Go", "content": "package main" }
+  }
+}]`
 
 func TestRepoToItem(t *testing.T) {
-	var repos []ghRepo
-	require.NoError(t, json.Unmarshal([]byte(starRepo), &repos))
-	item, err := repoToItem(repos[0])
-	require.NoError(t, err)
+	var entries []starredEntry
+	require.NoError(t, json.Unmarshal([]byte(starRepoJSON), &entries))
+	item := repoToItem(entries[0].Repo)
 	require.Equal(t, "kue02/krss", item.ID)
-	require.Equal(t, "https://github.com/kue02/krss", item.URL)
-	require.Equal(t, "kue02", item.Author)
 	require.Equal(t, "Go", item.Stats.Language)
+	require.Equal(t, "#00ADD8", item.Stats.LanguageColor)
 	require.Equal(t, 42, item.Stats.Stars)
 	require.Equal(t, "MIT", item.Stats.License)
-	require.Contains(t, item.Meta, "krss")
 }
 
-func TestPullFavorites_WithToken(t *testing.T) {
-	var req plugin.NetRequest
-	p := New(&fakeHost{
+func TestGistToItem(t *testing.T) {
+	var gists []ghGist
+	require.NoError(t, json.Unmarshal([]byte(gistJSON), &gists))
+	item := gistToItem(gists[0])
+	require.Equal(t, "gist-1", item.ID)
+	require.Equal(t, "临时备忘", item.Title)
+	require.Equal(t, "Go", item.Stats.Language)
+	require.False(t, item.Stats.HasStars)
+}
+
+func TestPullScopeRepos_SupplementsRelease(t *testing.T) {
+	h := &fakeHost{
 		values: map[string]string{"token": "ghp_test"},
-		handle: func(r plugin.NetRequest) (plugin.NetResponse, error) {
-			req = r
-			return plugin.NetResponse{Status: 200, Body: starRepo}, nil
+		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
+			switch {
+			case req.URL == apiBase+"/user/starred?per_page=100&page=1&sort=created":
+				return plugin.NetResponse{Status: 200, Body: starRepoJSON}, nil
+			case req.URL == apiBase+"/repos/kue02/krss/releases/latest":
+				return plugin.NetResponse{Status: 200, Body: `{"tag_name": "v1.2.3", "html_url": "https://github.com/kue02/krss/releases/tag/v1.2.3", "published_at": "2026-12-20T00:00:00Z"}`}, nil
+			}
+			return plugin.NetResponse{Status: 404, Body: "n/a"}, nil
 		},
-	})
-	list, err := p.PullFavorites(context.Background(), plugin.FavoritePullRequest{SourceID: sourceID})
+	}
+	p := newPlugin(t, h)
+	page, err := p.PullFavoriteScope(context.Background(), plugin.FavoriteScopePullRequest{ScopeKey: scopeRepos})
 	require.NoError(t, err)
-	require.Len(t, list.Items, 1)
-	require.True(t, list.Done)
-	require.Contains(t, req.URL, "/user/starred")
-	require.Equal(t, "Bearer ghp_test", req.Headers["authorization"])
+	require.Len(t, page.Items, 1)
+	require.Equal(t, "2026-12-30T10:00:00Z", page.Items[0].PublishedAt)
+	require.Equal(t, "v1.2.3", page.Items[0].Stats.LatestRelease)
+	require.Contains(t, h.calls[len(h.calls)-1].URL, "/releases/latest")
+}
+
+func TestPullScopeRepos_CacheHitSkipsRelease(t *testing.T) {
+	cached, _ := json.Marshal(releaseCache{PushedAt: "2026-12-30T12:00:00Z", Tag: "v9.9.9", TagURL: "https://x/y", PublishedAt: "2026-12-01T00:00:00Z"})
+	h := &fakeHost{
+		values: map[string]string{"token": "ghp_test"},
+		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
+			if req.URL == apiBase+"/user/starred?per_page=100&page=1&sort=created" {
+				return plugin.NetResponse{Status: 200, Body: starRepoJSON}, nil
+			}
+			return plugin.NetResponse{Status: 404, Body: "n/a"}, nil
+		},
+	}
+	p := &Plugin{host: h, data: &fakeData{store: map[string]string{"kue02/krss": string(cached)}}}
+	page, err := p.PullFavoriteScope(context.Background(), plugin.FavoriteScopePullRequest{ScopeKey: scopeRepos})
+	require.NoError(t, err)
+	require.Equal(t, "v9.9.9", page.Items[0].Stats.LatestRelease)
+	for _, c := range h.calls {
+		require.NotContains(t, c.URL, "/releases/latest")
+	}
+}
+
+func TestPullScopeGists(t *testing.T) {
+	h := &fakeHost{
+		values: map[string]string{"token": "ghp_test"},
+		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
+			return plugin.NetResponse{Status: 200, Body: gistJSON}, nil
+		},
+	}
+	p := newPlugin(t, h)
+	page, err := p.PullFavoriteScope(context.Background(), plugin.FavoriteScopePullRequest{ScopeKey: scopeGists})
+	require.NoError(t, err)
+	require.Len(t, page.Items, 1)
+	require.Contains(t, page.Items[0].Meta, "gist")
 }
 
 func TestPullFavorites_MissingToken(t *testing.T) {
-	p := New(&fakeHost{values: map[string]string{}})
+	h := &fakeHost{values: map[string]string{}}
+	p := newPlugin(t, h)
 	_, err := p.PullFavorites(context.Background(), plugin.FavoritePullRequest{SourceID: sourceID})
 	require.Equal(t, plugin.FavoriteErrorLoginRequired, plugin.AsFavoriteError(err).Code)
 }
 
-func TestPullFavorites_RateLimited(t *testing.T) {
-	p := New(&fakeHost{
-		values: map[string]string{"token": "ghp_test"},
-		handle: func(plugin.NetRequest) (plugin.NetResponse, error) {
-			return plugin.NetResponse{Status: 429, Body: "rate limit"}, nil
-		},
-	})
-	_, err := p.PullFavorites(context.Background(), plugin.FavoritePullRequest{SourceID: sourceID})
-	require.Equal(t, plugin.FavoriteErrorRateLimited, plugin.AsFavoriteError(err).Code)
+func TestPullScope_MissingToken(t *testing.T) {
+	h := &fakeHost{values: map[string]string{}}
+	p := newPlugin(t, h)
+	_, err := p.PullFavoriteScope(context.Background(), plugin.FavoriteScopePullRequest{ScopeKey: scopeRepos})
+	require.Equal(t, plugin.FavoriteErrorLoginRequired, plugin.AsFavoriteError(err).Code)
 }
 
-func TestRemoveFavorite_Success(t *testing.T) {
+func TestRemoveFavorite_Repo(t *testing.T) {
 	var req plugin.NetRequest
-	p := New(&fakeHost{
+	h := &fakeHost{
 		values: map[string]string{"token": "ghp_test"},
 		handle: func(r plugin.NetRequest) (plugin.NetResponse, error) {
 			req = r
 			return plugin.NetResponse{Status: 204, Body: ""}, nil
 		},
-	})
-	err := p.RemoveFavorite(context.Background(), sourceID, plugin.FavoriteRef{
-		SourceID: sourceID, ItemID: "kue02/krss",
-	})
+	}
+	p := newPlugin(t, h)
+	err := p.RemoveFavorite(context.Background(), sourceID, plugin.FavoriteRef{SourceID: sourceID, ItemID: "kue02/krss"})
 	require.NoError(t, err)
 	require.Equal(t, "DELETE", req.Method)
 	require.Contains(t, req.URL, "/user/starred/kue02/krss")
 }
 
-func TestRemoveFavorite_FallbackMeta(t *testing.T) {
+func TestRemoveFavorite_Gist(t *testing.T) {
 	var req plugin.NetRequest
-	p := New(&fakeHost{
+	h := &fakeHost{
 		values: map[string]string{"token": "ghp_test"},
 		handle: func(r plugin.NetRequest) (plugin.NetResponse, error) {
 			req = r
 			return plugin.NetResponse{Status: 204, Body: ""}, nil
 		},
-	})
+	}
+	p := newPlugin(t, h)
 	err := p.RemoveFavorite(context.Background(), sourceID, plugin.FavoriteRef{
-		SourceID: sourceID, Meta: `{"repo":"kue02/krss"}`,
+		SourceID: sourceID, Meta: `{"type":"gist","gist":"gist-1"}`,
 	})
 	require.NoError(t, err)
-	require.Contains(t, req.URL, "/user/starred/kue02/krss")
+	require.Equal(t, "DELETE", req.Method)
+	require.Contains(t, req.URL, "/gists/gist-1/star")
 }
 
-func TestRemoveFavorite_MissingID(t *testing.T) {
-	p := New(&fakeHost{values: map[string]string{"token": "ghp_test"}})
-	err := p.RemoveFavorite(context.Background(), sourceID, plugin.FavoriteRef{SourceID: sourceID})
-	require.Equal(t, plugin.FavoriteErrorOther, plugin.AsFavoriteError(err).Code)
-}
-
-func TestParsePublicAccount(t *testing.T) {
-	p := New(&fakeHost{})
-	spec, err := p.ParseFavoritePublicAccount(context.Background(), sourceID, "https://github.com/kue02", "Kue")
-	require.NoError(t, err)
-	require.Equal(t, "github:kue02", spec.ID)
-	require.Equal(t, "kue02", spec.UID)
-	require.Equal(t, "Kue", spec.Label)
-	require.Equal(t, []string{"starred"}, spec.Routes)
-}
-
-func TestFetchPublicAccount(t *testing.T) {
-	var req plugin.NetRequest
-	p := New(&fakeHost{
-		values: map[string]string{},
-		handle: func(r plugin.NetRequest) (plugin.NetResponse, error) {
-			req = r
-			return plugin.NetResponse{Status: 200, Body: starRepo}, nil
+func TestResolveRepoReadme(t *testing.T) {
+	h := &fakeHost{
+		values: map[string]string{"token": "ghp_test"},
+		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
+			return plugin.NetResponse{Status: 200, Body: "<h1>README</h1>"}, nil
 		},
-	})
-	list, err := p.FetchFavoritePublicAccount(context.Background(), sourceID, plugin.FavoritePublicAccountSpec{UID: "kue02"})
+	}
+	p := newPlugin(t, h)
+	out, err := p.ResolveFavoriteContent(context.Background(), plugin.FavoriteContentRequest{ItemID: "kue02/krss"})
 	require.NoError(t, err)
-	require.Len(t, list.Items, 1)
-	require.Contains(t, req.URL, "/users/kue02/starred")
+	require.Contains(t, out.Content, "<h1>README</h1>")
+}
+
+func TestResolveRepoReadme_Missing(t *testing.T) {
+	h := &fakeHost{
+		values: map[string]string{"token": "ghp_test"},
+		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
+			return plugin.NetResponse{Status: 404, Body: "n/a"}, nil
+		},
+	}
+	p := newPlugin(t, h)
+	out, err := p.ResolveFavoriteContent(context.Background(), plugin.FavoriteContentRequest{ItemID: "kue02/krss"})
+	require.NoError(t, err)
+	require.Empty(t, out.Content)
+}
+
+const gistDetailJSON = `{
+  "id": "gist-1",
+  "description": "临时备忘",
+  "html_url": "https://gist.github.com/kue02/gist-1",
+  "updated_at": "2026-12-29T01:02:03Z",
+  "owner": { "login": "kue02", "html_url": "https://github.com/kue02", "avatar_url": "https://avat.githubusercontent.com/u/2.png" },
+  "files": {
+    "main.go": { "filename": "main.go", "language": "Go", "content": "package main" }
+  }
+}`
+
+func TestResolveGistContent(t *testing.T) {
+	h := &fakeHost{
+		values: map[string]string{"token": "ghp_test"},
+		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
+			return plugin.NetResponse{Status: 200, Body: gistDetailJSON}, nil
+		},
+	}
+	p := newPlugin(t, h)
+	out, err := p.ResolveFavoriteContent(context.Background(), plugin.FavoriteContentRequest{
+		ItemID: "gist-1", URL: "https://gist.github.com/kue02/gist-1",
+	})
+	require.NoError(t, err)
+	require.Contains(t, out.Content, "main.go")
+	require.Contains(t, out.Content, "package main")
 }
 
 func TestClassify(t *testing.T) {
 	require.Equal(t, plugin.FavoriteErrorLoginRequired, classify(401, "bad token").Code)
+	require.Equal(t, plugin.FavoriteErrorLoginRequired, classify(403, "forbidden").Code)
 	require.Equal(t, plugin.FavoriteErrorNotFound, classify(404, "missing").Code)
 	require.Equal(t, plugin.FavoriteErrorRateLimited, classify(429, "slow").Code)
 	require.Equal(t, plugin.FavoriteErrorOther, classify(500, "boom").Code)
 	require.Nil(t, classify(200, ""))
+}
+
+func TestFavoriteSources_Declared(t *testing.T) {
+	p := newPlugin(t, &fakeHost{})
+	sources := p.FavoriteSources()
+	require.Len(t, sources, 1)
+	require.Equal(t, sourceID, sources[0].ID)
+	require.Equal(t, credentialSite, sources[0].CredentialSite)
+	require.Equal(t, 40, sources[0].Order)
+	require.True(t, sources[0].SupportsScopes)
+	require.False(t, sources[0].SupportsPublicAccounts)
+}
+
+func TestPullScopeRepos_RateExhaustedKeepsItems(t *testing.T) {
+	h := &fakeHost{
+		values: map[string]string{"token": "ghp_test"},
+		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
+			if req.URL == apiBase+"/user/starred?per_page=100&page=1&sort=created" {
+				return plugin.NetResponse{Status: 200, Body: starRepoJSON}, nil
+			}
+			return plugin.NetResponse{
+				Status: 429,
+				Headers: map[string]string{"x-ratelimit-remaining": "0"},
+				Body:   "rate limit",
+			}, nil
+		},
+	}
+	p := newPlugin(t, h)
+	page, err := p.PullFavoriteScope(context.Background(), plugin.FavoriteScopePullRequest{ScopeKey: scopeRepos})
+	require.NoError(t, err) // 限流耗尽只停止本轮补充，不整轮失败
+	require.Len(t, page.Items, 1)
+	require.Empty(t, page.Items[0].Stats.LatestRelease)
+}
+
+func TestFavoriteScopes_Declared(t *testing.T) {
+	h := &fakeHost{values: map[string]string{"token": "ghp_test"}}
+	p := newPlugin(t, h)
+	list, err := p.FavoriteScopes(context.Background(), plugin.FavoriteScopeRequest{})
+	require.NoError(t, err)
+	require.Len(t, list.Scopes, 2)
+	require.Equal(t, scopeRepos, list.Scopes[0].ScopeKey)
+	require.Equal(t, scopeGists, list.Scopes[1].ScopeKey)
 }

@@ -1,22 +1,25 @@
 # githubstars
 
-GitHub 星标收藏（官方外部插件）。作为宿主收藏视图的 `favorite-source` 来源，拉取星标仓库并支持取消星标；界面由宿主渲染，插件不自绘界面。
+GitHub 星标收藏（官方外部插件）。作为宿主收藏视图的 `favorite-source` 来源，拉取星标仓库与星标 Gist，支持取消星标；界面由宿主渲染，插件不自绘界面。
 
-- 数据来源：GitHub REST `starred` 接口（`/user/starred` 自己的 Star，`/users/:login/starred` 公开用户的 Star），单页 100 条游标分页。
-- 两种形态：
-  - 登录账号：在来源卡片填 GitHub PAT（`public_repo` 只读），拉取自己 Star 并可取消星标。
-  - 公开主页账号：不填 token，订阅任意公开用户的星标列表。
-- 条目信息：仓库全名、描述、作者、语言、星标数、License、最近更新时间。
+- 范围分页：两个 scope —— **星标仓库**（`GET /user/starred?per_page=100&page=N&sort=created`，`Accept: application/vnd.github.star+json` 取 `starred_at`）与 **星标 Gist**（`GET /gists/starred?per_page=100&page=N`）。
+- 凭证：站点凭证库 `github.com`，字段 `token`（PAT：Starring 读 / Gists 读，只读）；无扫码登录。不带 token 无法拉取自己的 Star 与 Gist。
+- 条目信息：
+  - 仓库：全名、描述、作者、语言（内置常用语言色表）、星标数、License（`NOASSERTION` / 空不给）、`pushed_at`（缺则 `updated_at`）。
+  - Gist：描述（空则首文件名）、文件名列表 + 首文件语言、作者头像；无星标数 / License。
+- 最新 release：`GET /repos/{owner}/{repo}/releases/latest` 经插件 KV（`release_cache`）增量缓存；新星标或 `pushed_at` 变化才查，每轮最多补 50 个、并发 2，剩余下次续补；限流耗尽（`X-RateLimit-Remaining: 0`）只停止本轮补充，保留已有缓存与条目。
+- 正文：仓库 README（`GET /repos/{owner}/{repo}/readme`，`Accept: application/vnd.github.html+json`，无 README 返回空正文）；Gist 按文件名分节拼 HTML（代码块转义）。
+- 取消收藏：仓库 `DELETE /user/starred/{owner}/{repo}`；Gist `DELETE /gists/{id}/star`。
 - 错误归类：token 失效 / 未授权归 `login_required`；404 归 `not_found`；限流归 `rate_limited`；其余归 `other`。
 - 出网：经宿主 `krss.net` 代抓（域名白名单 + 逐域名授权 + 限速），插件不直连。
 
 ## 权限
 
-- `network`：代抓 GitHub 接口（hosts：`api.github.com`、`github.com`、`avatars.githubusercontent.com`）。
-- `favorites.sync`：声明收藏来源并响应星标分页拉取。
+- `network`：代抓 GitHub 接口（hosts：`api.github.com`、`github.com`、`gist.github.com`、`raw.githubusercontent.com`）。
+- `favorites.sync`：声明收藏来源并响应范围分页拉取。
 - `favorites.write`：响应取消星标请求。
 - `settings`：读取插件设置。
-- `credentials`：读取站点凭证库中 `github` 的 PAT。
+- `credentials`：读取站点凭证库中 `github.com` 的 PAT。
 
 ## 兼容性
 

@@ -14,18 +14,19 @@
     "favorites.sync",
     "favorites.write"
   ],
-  "description": "拉取 GitHub 星标仓库：登录账号自己的 Star，或订阅公开用户的 Star；支持取消星标",
+  "description": "拉取 GitHub 星标仓库与星标 Gist；支持取消星标",
   "author": "Krss",
   "icon": "icon.svg",
   "network": {
     "hosts": [
       "api.github.com",
       "github.com",
-      "avatars.githubusercontent.com"
+      "gist.github.com",
+      "raw.githubusercontent.com"
     ]
   },
   "credentialSites": [
-    "github"
+    "github.com"
   ],
   "settings": {
     "version": 1,
@@ -38,11 +39,11 @@
             "type": "credential",
             "key": "token",
             "label": "GitHub Personal Access Token（可选）",
-            "site": "github",
+            "site": "github.com",
             "field": "token",
             "secret": true,
             "placeholder": "ghp_... / github_pat_...",
-            "help": "可选：需要 public_repo 只读权限；带上后可拉取自己 Star 并取消星标。不带 token 可订阅公开用户的星标。Token 只保存在本机设置，仅随请求发往 api.github.com。"
+            "help": "可选：需要 Starring 读 / Gists 读权限（只读）；带上后可拉取自己的星标仓库与 Gist 并取消星标。Token 只保存在本机设置，仅随请求发往 api.github.com。"
           }
         ],
         "actions": [
@@ -62,7 +63,7 @@
               "danger": true
             },
             "result": "toast",
-            "clearsCredential": "github"
+            "clearsCredential": "github.com"
           }
         ]
       }

@@ -4,17 +4,23 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 
+	"github.com/kue02/krss/sdk"
 	"github.com/kue02/krss/sdk/plugin"
 )
 
 const (
 	pluginID       = "githubstars"
 	pluginVersion  = "0.0.1"
-	credentialSite = "github"
-	sourceID       = "github-stars"
+	credentialSite = "github.com"
+	sourceID       = "stars"
+
+	scopeRepos = "repos"
+	scopeGists = "gists"
 )
 
 // HostClient 插件对宿主通道的最小依赖面（*sdk.Host 天然满足）。
@@ -24,17 +30,27 @@ type HostClient interface {
 	CredentialsForAccount(ctx context.Context, site, accountID string) (map[string]string, error)
 }
 
+// dataStore 插件 KV 存储接口（sdk.Data 满足；测试可注入 fake）。
+type dataStore interface {
+	Get(ctx context.Context, collection, key string) (string, bool, error)
+	Put(ctx context.Context, collection, key, value string) error
+}
+
 // Plugin GitHub 星标收藏插件。
 type Plugin struct {
 	host HostClient
+	data dataStore
 }
 
-// New 构造插件实例。
-func New(host HostClient) *Plugin { return &Plugin{host: host} }
+// New 构造插件实例；data 缺宿主环境时为不可用，自动降级为无缓存。
+func New(host HostClient) *Plugin {
+	return &Plugin{host: host, data: sdk.NewData()}
+}
 
 var (
-	_ plugin.FavoriteSourceProvider       = (*Plugin)(nil)
-	_ plugin.FavoritePublicAccountProvider = (*Plugin)(nil)
+	_ plugin.FavoriteSourceProvider  = (*Plugin)(nil)
+	_ plugin.FavoriteScopeProvider  = (*Plugin)(nil)
+	_ plugin.FavoriteContentProvider = (*Plugin)(nil)
 )
 
 // Meta 插件元信息。
@@ -42,7 +58,7 @@ func (p *Plugin) Meta() plugin.Meta {
 	return plugin.Meta{
 		ID:              pluginID,
 		Name:            "GitHub 星标",
-		Description:     "拉取 GitHub 星标仓库：登录账号自己的 Star，或订阅公开用户的 Star；支持取消星标。",
+		Description:     "拉取 GitHub 星标仓库与星标 Gist；支持取消星标。",
 		Version:         pluginVersion,
 		Transport:       plugin.TransportHTTP,
 		CredentialSites: []string{credentialSite},
@@ -54,7 +70,7 @@ func (p *Plugin) Meta() plugin.Meta {
 			plugin.PermissionFavoritesWrite,
 		},
 		Network: &plugin.NetworkConfig{
-			Hosts: []string{"api.github.com", "github.com", "avatars.githubusercontent.com"},
+			Hosts: []string{"api.github.com", "github.com", "gist.github.com", "raw.githubusercontent.com"},
 		},
 	}
 }
@@ -73,19 +89,20 @@ func (p *Plugin) EntryProcessors() []plugin.EntryProcessor { return nil }
 // FetchClassifiers 无。
 func (p *Plugin) FetchClassifiers() []plugin.FetchClassifier { return nil }
 
-// FavoriteSources 声明 GitHub 星标来源（支持公开主页账号）。
+// FavoriteSources 声明 GitHub 星标来源（范围分页，无公开主页账号）。
 func (p *Plugin) FavoriteSources() []plugin.FavoriteSourceDescriptor {
 	return []plugin.FavoriteSourceDescriptor{{
 		ID:                     sourceID,
 		Label:                  "GitHub 星标",
-		Order:                  10,
+		Order:                  40,
 		CredentialSite:         credentialSite,
-		SupportsPublicAccounts: true,
-		CookieHint:             "可选 GitHub PAT（public_repo 只读）；不带 token 可订阅公开用户的星标",
+		SupportsScopes:         true,
+		SupportsPublicAccounts: false,
+		CookieHint:             "可选 GitHub PAT（Starring 读 / Gists 读，只读）；不带 token 无法拉取自己的 Star 与 Gist",
 	}}
 }
 
-// token 读凭证里的 PAT；空串表示匿名（公开用户接口可用）。
+// token 读凭证里的 PAT；空串表示未配置。
 func (p *Plugin) token(ctx context.Context, accountID string) (string, error) {
 	if p.host == nil {
 		return "", nil
@@ -106,9 +123,9 @@ func (p *Plugin) token(ctx context.Context, accountID string) (string, error) {
 }
 
 // do 经宿主代抓一次 GitHub REST 请求。
-func (p *Plugin) do(ctx context.Context, method, endpoint, token, body string) (plugin.NetResponse, error) {
+func (p *Plugin) do(ctx context.Context, method, endpoint, token, accept, body string) (plugin.NetResponse, error) {
 	headers := map[string]string{
-		"accept":     "application/vnd.github+json",
+		"accept":     accept,
 		"user-agent": "krss-githubstars",
 	}
 	if token != "" {
@@ -120,22 +137,34 @@ func (p *Plugin) do(ctx context.Context, method, endpoint, token, body string) (
 	if p.host == nil {
 		return plugin.NetResponse{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "宿主通道不可用", 0)
 	}
-	return p.host.Net(ctx, plugin.NetRequest{
-		URL:    apiBase + endpoint,
-		Method: method,
-		Headers: headers,
-		Body:   body,
-	})
+	return p.host.Net(ctx, plugin.NetRequest{URL: apiBase + endpoint, Method: method, Headers: headers, Body: body})
+}
+
+// retryAfterSeconds 从 Retry-After / X-RateLimit-Reset 估算冷却秒数（拿不到返回 0）。
+func retryAfterSeconds(resp plugin.NetResponse) int {
+	if v := strings.TrimSpace(resp.Headers["retry-after"]); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return n
+		}
+	}
+	if v := strings.TrimSpace(resp.Headers["x-ratelimit-reset"]); v != "" {
+		if reset, err := strconv.ParseInt(v, 10, 64); err == nil && reset > 0 {
+			if wait := int(reset - nowUnix()); wait > 0 {
+				return wait
+			}
+		}
+	}
+	return 0
 }
 
 // classify 按状态码归一化错误。
 func classify(status int, msg string) *plugin.FavoriteError {
 	switch status {
-	case 401, 403:
+	case http.StatusUnauthorized, http.StatusForbidden:
 		return plugin.NewFavoriteError(plugin.FavoriteErrorLoginRequired, msg, 0)
-	case 404:
+	case http.StatusNotFound:
 		return plugin.NewFavoriteError(plugin.FavoriteErrorNotFound, msg, 0)
-	case 429:
+	case http.StatusTooManyRequests:
 		return plugin.NewFavoriteError(plugin.FavoriteErrorRateLimited, "GitHub 请求被限流，请稍后再试", 0)
 	default:
 		if status < 200 || status >= 300 {
@@ -145,44 +174,125 @@ func classify(status int, msg string) *plugin.FavoriteError {
 	}
 }
 
-// cursorPage 把游标解析成页码，空游标 = 第 1 页。
-func cursorPage(cursor string) int {
+// pageOfCursor 把游标解析成页码，空游标 = 第 1 页。
+func pageOfCursor(cursor string) int {
 	if n, err := strconv.Atoi(strings.TrimSpace(cursor)); err == nil && n > 0 {
 		return n
 	}
 	return 1
 }
 
-// decodeStarred 解析星标仓库数组。
-func decodeStarred(body string) ([]ghRepo, bool, string, error) {
-	var repos []ghRepo
-	if err := json.Unmarshal([]byte(body), &repos); err != nil {
-		// 错误对象：{ "message": "..." }
-		var errObj struct {
-			Message string `json:"message"`
-		}
-		if json.Unmarshal([]byte(body), &errObj) == nil && errObj.Message != "" {
-			return nil, false, "", fmt.Errorf("GitHub: %s", errObj.Message)
-		}
-		return nil, false, "", err
+// --- 范围分页 ---
+
+// FavoriteScopes 返回星标仓库 / 星标 Gist 两个范围。
+func (p *Plugin) FavoriteScopes(ctx context.Context, req plugin.FavoriteScopeRequest) (plugin.FavoriteScopeList, error) {
+	token, err := p.token(ctx, req.AccountID)
+	if err != nil {
+		return plugin.FavoriteScopeList{}, err
 	}
-	return repos, len(repos) < pageSize, "", nil
+	if token == "" {
+		return plugin.FavoriteScopeList{}, plugin.NewFavoriteError(plugin.FavoriteErrorLoginRequired,
+			"需要 GitHub token 拉取自己的 Star 与 Gist", 0)
+	}
+	return plugin.FavoriteScopeList{
+		Scopes: []plugin.FavoriteScopeDesc{
+			{ScopeKey: scopeRepos, Kind: "github_repos", Title: "星标仓库", HasMore: true},
+			{ScopeKey: scopeGists, Kind: "github_gists", Title: "星标 Gist", HasMore: true},
+		},
+		Complete: true,
+	}, nil
 }
 
-// starredToList 把仓库数组映射成 FavoriteList。
-func starredToList(repos []ghRepo) (plugin.FavoriteList, error) {
-	items := make([]plugin.FavoriteItem, 0, len(repos))
-	for _, repo := range repos {
-		item, err := repoToItem(repo)
-		if err != nil {
-			continue
+// PullFavoriteScope 按游标（页码）拉某个范围一页。
+func (p *Plugin) PullFavoriteScope(ctx context.Context, req plugin.FavoriteScopePullRequest) (plugin.FavoriteScopePage, error) {
+	token, err := p.token(ctx, req.AccountID)
+	if err != nil {
+		return plugin.FavoriteScopePage{}, err
+	}
+	if token == "" {
+		return plugin.FavoriteScopePage{}, plugin.NewFavoriteError(plugin.FavoriteErrorLoginRequired,
+			"需要 GitHub token 拉取自己的 Star 与 Gist", 0)
+	}
+	page := pageOfCursor(req.Cursor)
+	switch req.ScopeKey {
+	case scopeRepos:
+		return p.pullRepos(ctx, token, page)
+	case scopeGists:
+		return p.pullGists(ctx, token, page)
+	default:
+		return plugin.FavoriteScopePage{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "未知 GitHub 星标范围", 0)
+	}
+}
+
+// pullRepos 拉星标仓库一页（star+json 取 starred_at）。
+func (p *Plugin) pullRepos(ctx context.Context, token string, page int) (plugin.FavoriteScopePage, error) {
+	endpoint := fmt.Sprintf("/user/starred?per_page=%d&page=%d&sort=created", pageSize, page)
+	resp, err := p.do(ctx, "GET", endpoint, token, "application/vnd.github.star+json", "")
+	if err != nil {
+		return plugin.FavoriteScopePage{}, err
+	}
+	if fe := classify(resp.Status, fmt.Sprintf("GitHub 星标仓库接口返回 HTTP %d", resp.Status)); fe != nil {
+		return plugin.FavoriteScopePage{}, fe
+	}
+	var entries []starredEntry
+	if json.Unmarshal([]byte(resp.Body), &entries) != nil {
+		// 旧格式：元素本身就是仓库对象。
+		var repos []ghRepo
+		if json.Unmarshal([]byte(resp.Body), &repos) != nil {
+			return plugin.FavoriteScopePage{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "解析 GitHub 星标仓库失败", 0)
+		}
+		entries = make([]starredEntry, len(repos))
+		for i, r := range repos {
+			entries[i].Repo = r
+		}
+	}
+	items := make([]plugin.FavoriteItem, 0, len(entries))
+	repos := make([]ghRepo, 0, len(entries))
+	for _, e := range entries {
+		item := repoToItem(e.Repo)
+		if strings.TrimSpace(e.StarredAt) != "" {
+			item.PublishedAt = e.StarredAt
 		}
 		items = append(items, item)
+		repos = append(repos, e.Repo)
 	}
-	return plugin.FavoriteList{Items: items}, nil
+	p.fillReleases(ctx, items, repos)
+
+	out := plugin.FavoriteScopePage{Items: items}
+	if len(entries) == pageSize {
+		out.HasMore = true
+		out.NextCursor = strconv.Itoa(page + 1)
+	}
+	return out, nil
 }
 
-// PullFavorites 拉取当前凭证账号自己的星标（游标分页）。
+// pullGists 拉星标 Gist 一页。
+func (p *Plugin) pullGists(ctx context.Context, token string, page int) (plugin.FavoriteScopePage, error) {
+	endpoint := fmt.Sprintf("/gists/starred?per_page=%d&page=%d", pageSize, page)
+	resp, err := p.do(ctx, "GET", endpoint, token, "application/vnd.github+json", "")
+	if err != nil {
+		return plugin.FavoriteScopePage{}, err
+	}
+	if fe := classify(resp.Status, fmt.Sprintf("GitHub 星标 Gist 接口返回 HTTP %d", resp.Status)); fe != nil {
+		return plugin.FavoriteScopePage{}, fe
+	}
+	var gists []ghGist
+	if json.Unmarshal([]byte(resp.Body), &gists) != nil {
+		return plugin.FavoriteScopePage{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "解析 GitHub 星标 Gist 失败", 0)
+	}
+	items := make([]plugin.FavoriteItem, 0, len(gists))
+	for _, g := range gists {
+		items = append(items, gistToItem(g))
+	}
+	out := plugin.FavoriteScopePage{Items: items}
+	if len(gists) == pageSize {
+		out.HasMore = true
+		out.NextCursor = strconv.Itoa(page + 1)
+	}
+	return out, nil
+}
+
+// PullFavorites 平铺兜底：返回仓库第一页（宿主对 SupportsScopes 来源走 scope 路径）。
 func (p *Plugin) PullFavorites(ctx context.Context, req plugin.FavoritePullRequest) (plugin.FavoriteList, error) {
 	token, err := p.token(ctx, req.AccountID)
 	if err != nil {
@@ -190,33 +300,158 @@ func (p *Plugin) PullFavorites(ctx context.Context, req plugin.FavoritePullReque
 	}
 	if token == "" {
 		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorLoginRequired,
-			"需要 GitHub token 拉取自己的 Star；可订阅公开用户的星标", 0)
+			"需要 GitHub token 拉取自己的 Star 与 Gist", 0)
 	}
-	page := cursorPage(req.Cursor)
-	endpoint := fmt.Sprintf("/user/starred?per_page=%d&page=%d", pageSize, page)
-	resp, err := p.do(ctx, "GET", endpoint, token, "")
+	page, err := p.pullRepos(ctx, token, 1)
 	if err != nil {
 		return plugin.FavoriteList{}, err
 	}
-	if fe := classify(resp.Status, fmt.Sprintf("GitHub 星标接口返回 HTTP %d", resp.Status)); fe != nil {
-		return plugin.FavoriteList{}, fe
-	}
-	repos, done, _, err := decodeStarred(resp.Body)
-	if err != nil {
-		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, err.Error(), 0)
-	}
-	list, err := starredToList(repos)
-	if err != nil {
-		return plugin.FavoriteList{}, err
-	}
-	list.Done = done
-	if !done {
-		list.NextCursor = strconv.Itoa(page + 1)
-	}
-	return list, nil
+	return plugin.FavoriteList{Items: page.Items, NextCursor: page.NextCursor, Done: !page.HasMore}, nil
 }
 
-// RemoveFavorite 取消星标。
+// --- 最新 release 增量缓存 ---
+
+// dataUsable 插件 KV 通道是否可用。
+func (p *Plugin) dataUsable() bool { return p.data != nil }
+
+// readReleaseCache 读某仓库的 release 缓存；不可用 / 不存在返回空。
+func (p *Plugin) readReleaseCache(ctx context.Context, fullName string) (releaseCache, bool) {
+	if !p.dataUsable() {
+		return releaseCache{}, false
+	}
+	raw, ok, err := p.data.Get(ctx, releaseCacheCollection, fullName)
+	if err != nil || !ok || strings.TrimSpace(raw) == "" {
+		return releaseCache{}, false
+	}
+	var cached releaseCache
+	if json.Unmarshal([]byte(raw), &cached) != nil {
+		return releaseCache{}, false
+	}
+	return cached, true
+}
+
+// writeReleaseCache 写 release 缓存；不可用静默忽略。
+func (p *Plugin) writeReleaseCache(ctx context.Context, fullName string, cached releaseCache) {
+	if !p.dataUsable() {
+		return
+	}
+	if raw, err := json.Marshal(cached); err == nil {
+		_ = p.data.Put(ctx, releaseCacheCollection, fullName, string(raw))
+	}
+}
+
+// fillReleases 用缓存回填仓库 Stats；对缓存缺失 / pushed_at 变化的仓库增量补最新 release，
+// 每轮最多 releaseMaxPerRound、并发 releaseConcurrency；限流耗尽即停止本轮补充。
+func (p *Plugin) fillReleases(ctx context.Context, items []plugin.FavoriteItem, repos []ghRepo) {
+	candidates := make([]int, 0, len(repos))
+	for i, repo := range repos {
+		fullName := strings.TrimSpace(repo.FullName)
+		if cached, ok := p.readReleaseCache(ctx, fullName); ok {
+			if cached.PushedAt == strings.TrimSpace(repo.PushedAt) {
+				applyReleaseCache(items[i], cached)
+				continue
+			}
+		}
+		candidates = append(candidates, i)
+	}
+	if len(candidates) == 0 {
+		return
+	}
+	if len(candidates) > releaseMaxPerRound {
+		candidates = candidates[:releaseMaxPerRound]
+	}
+
+	var mu sync.Mutex
+	var stop bool
+	sem := make(chan struct{}, releaseConcurrency)
+	var wg sync.WaitGroup
+	for _, i := range candidates {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			mu.Lock()
+			if stop {
+				mu.Unlock()
+				return
+			}
+			mu.Unlock()
+
+			repo := repos[i]
+			fullName := strings.TrimSpace(repo.FullName)
+			tag, tagURL, publishedAt, exhausted, err := p.fetchLatestRelease(ctx, fullName)
+			if err == nil {
+				p.writeReleaseCache(ctx, fullName, releaseCache{
+					PushedAt:    strings.TrimSpace(repo.PushedAt),
+					Tag:         tag,
+					TagURL:      tagURL,
+					PublishedAt: publishedAt,
+				})
+				mu.Lock()
+				applyReleaseCache(items[i], releaseCache{Tag: tag, TagURL: tagURL, PublishedAt: publishedAt})
+				mu.Unlock()
+			} else if exhausted {
+				mu.Lock()
+				stop = true
+				mu.Unlock()
+			}
+		}(i)
+	}
+	wg.Wait()
+}
+
+// applyReleaseCache 把缓存的 release 信息回填到 Stats（空 tag 不占位）。
+func applyReleaseCache(item plugin.FavoriteItem, cached releaseCache) {
+	if item.Stats == nil {
+		return
+	}
+	if cached.Tag != "" {
+		item.Stats.LatestRelease = cached.Tag
+		item.Stats.LatestReleaseURL = cached.TagURL
+		item.Stats.LatestReleaseAt = cached.PublishedAt
+	}
+}
+
+// fetchLatestRelease 查仓库最新 release；exhausted=true 表示限流耗尽（本轮不再补充）。
+func (p *Plugin) fetchLatestRelease(ctx context.Context, fullName string) (tag, tagURL, publishedAt string, exhausted bool, err error) {
+	owner, repo := repoOwnerName(fullName)
+	if owner == "" || repo == "" {
+		return "", "", "", false, requireNonEmpty(fullName, "full_name")
+	}
+	token, _ := p.token(ctx, "")
+	endpoint := fmt.Sprintf("/repos/%s/%s/releases/latest", owner, repo)
+	resp, doErr := p.do(ctx, "GET", endpoint, token, "application/vnd.github+json", "")
+	if doErr != nil {
+		return "", "", "", false, doErr
+	}
+	switch resp.Status {
+	case http.StatusNotFound:
+		// 404 = 没有 release：空 tag 入缓存，避免未变仓库重复查询。
+		return "", "", "", false, nil
+	case http.StatusForbidden, http.StatusTooManyRequests:
+		remaining := strings.TrimSpace(resp.Headers["x-ratelimit-remaining"])
+		exhausted = remaining == "0"
+		return "", "", "", exhausted, classify(resp.Status, "GitHub release 接口被限流")
+	default:
+		if fe := classify(resp.Status, fmt.Sprintf("GitHub release 接口返回 HTTP %d", resp.Status)); fe != nil {
+			return "", "", "", false, fe
+		}
+	}
+	var release struct {
+		TagName    string `json:"tag_name"`
+		HTMLURL    string `json:"html_url"`
+		PublishedAt string `json:"published_at"`
+	}
+	if json.Unmarshal([]byte(resp.Body), &release) != nil {
+		return "", "", "", false, nil
+	}
+	return strings.TrimSpace(release.TagName), strings.TrimSpace(release.HTMLURL), strings.TrimSpace(release.PublishedAt), false, nil
+}
+
+// --- 取消收藏 ---
+
+// RemoveFavorite 取消星标仓库或星标 Gist。
 func (p *Plugin) RemoveFavorite(ctx context.Context, _ string, ref plugin.FavoriteRef) error {
 	token, err := p.token(ctx, ref.AccountID)
 	if err != nil {
@@ -225,180 +460,131 @@ func (p *Plugin) RemoveFavorite(ctx context.Context, _ string, ref plugin.Favori
 	if token == "" {
 		return plugin.NewFavoriteError(plugin.FavoriteErrorLoginRequired, "需要 GitHub token 才能取消星标", 0)
 	}
-	fullName := strings.TrimSpace(ref.ItemID)
-	if fullName == "" {
-		fullName = repoMeta(ref.Meta)
+	typ, id := refTypeAndID(ref)
+	switch typ {
+	case "gist":
+		if id == "" {
+			return plugin.NewFavoriteError(plugin.FavoriteErrorOther, "GitHub Gist 缺少标识", 0)
+		}
+		resp, err := p.do(ctx, "DELETE", "/gists/"+id+"/star", token, "application/vnd.github+json", "")
+		if err != nil {
+			return err
+		}
+		if fe := classify(resp.Status, fmt.Sprintf("取消 Gist 星标失败 HTTP %d", resp.Status)); fe != nil {
+			return fe
+		}
+		return nil
+	default:
+		if id == "" {
+			return plugin.NewFavoriteError(plugin.FavoriteErrorOther, "GitHub 条目缺少仓库标识", 0)
+		}
+		owner, repo := repoOwnerName(id)
+		if owner == "" || repo == "" {
+			return plugin.NewFavoriteError(plugin.FavoriteErrorOther, "GitHub 仓库标识格式不正确", 0)
+		}
+		resp, err := p.do(ctx, "DELETE", fmt.Sprintf("/user/starred/%s/%s", owner, repo), token, "application/vnd.github+json", "")
+		if err != nil {
+			return err
+		}
+		if fe := classify(resp.Status, fmt.Sprintf("取消星标失败 HTTP %d", resp.Status)); fe != nil {
+			return fe
+		}
+		return nil
 	}
-	if fullName == "" {
-		fullName = repoFromURL(ref.URL)
-	}
-	owner, repo := repoOwnerName(fullName)
-	if owner == "" || repo == "" {
-		return plugin.NewFavoriteError(plugin.FavoriteErrorOther, "GitHub 条目缺少仓库标识", 0)
-	}
-	endpoint := fmt.Sprintf("/user/starred/%s/%s", owner, repo)
-	resp, err := p.do(ctx, "DELETE", endpoint, token, "")
-	if err != nil {
-		return err
-	}
-	if fe := classify(resp.Status, fmt.Sprintf("取消星标失败 HTTP %d", resp.Status)); fe != nil {
-		return fe
-	}
-	return nil
 }
 
-// repoMeta 从 source_meta 里取 full_name。
-func repoMeta(meta string) string {
-	meta = strings.TrimSpace(meta)
-	if meta == "" {
-		return ""
+// refTypeAndID 从 ItemID / Meta 解析条目类型与定位 ID。
+func refTypeAndID(ref plugin.FavoriteRef) (typ, id string) {
+	typ = "repo"
+	id = strings.TrimSpace(ref.ItemID)
+	meta := strings.TrimSpace(ref.Meta)
+	if meta != "" {
+		var parsed struct {
+			Type string `json:"type"`
+			Repo string `json:"repo"`
+			Gist string `json:"gist"`
+		}
+		if json.Unmarshal([]byte(meta), &parsed) == nil {
+			if parsed.Type == "gist" {
+				typ = "gist"
+				if id == "" {
+					id = parsed.Gist
+				}
+			} else if id == "" {
+				id = parsed.Repo
+			}
+		}
 	}
-	var parsed struct {
-		Repo string `json:"repo"`
-	}
-	if json.Unmarshal([]byte(meta), &parsed) != nil {
-		return ""
-	}
-	return parsed.Repo
+	return typ, id
 }
 
-// repoFromURL 从仓库链接里解析 owner/repo。
-func repoFromURL(rawURL string) string {
-	rawURL = strings.TrimSpace(rawURL)
-	if rawURL == "" {
+// --- 正文解析（ContentProvider） ---
+
+// ResolveFavoriteContent 仓库取 README HTML；Gist 按文件分节拼 HTML。
+func (p *Plugin) ResolveFavoriteContent(ctx context.Context, req plugin.FavoriteContentRequest) (plugin.FavoriteContent, error) {
+	typ, id := refTypeAndID(plugin.FavoriteRef{ItemID: req.ItemID, Meta: metaFromURL(req)})
+	if typ == "gist" {
+		return p.resolveGistContent(ctx, id)
+	}
+	return p.resolveRepoReadme(ctx, id)
+}
+
+// metaFromURL 正文解析时用 URL 兜底（meta 可能缺失）。
+func metaFromURL(req plugin.FavoriteContentRequest) string {
+	if strings.TrimSpace(req.URL) == "" {
 		return ""
 	}
-	idx := strings.Index(rawURL, "github.com/")
-	if idx >= 0 {
-		rawURL = rawURL[idx+len("github.com/"):]
-	}
-	parts := strings.Split(strings.Trim(rawURL, "/"), "/")
-	if len(parts) >= 2 {
-		return parts[0] + "/" + parts[1]
+	if strings.Contains(req.URL, "gist.github.com") || strings.Contains(req.URL, "/gist/") {
+		b, _ := json.Marshal(map[string]string{"type": "gist"})
+		return string(b)
 	}
 	return ""
 }
 
-// --- 公开主页账号 ---
-
-// ParseFavoritePublicAccount 解析公开用户主页链接 / 用户名。
-func (p *Plugin) ParseFavoritePublicAccount(_ context.Context, _ string, input, label string) (plugin.FavoritePublicAccountSpec, error) {
-	login, err := parseLogin(input)
-	if err != nil {
-		return plugin.FavoritePublicAccountSpec{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, err.Error(), 0)
-	}
-	display := strings.TrimSpace(label)
-	if display == "" {
-		display = "@" + login
-	}
-	return plugin.FavoritePublicAccountSpec{
-		ID:     "github:" + login,
-		Source: sourceID,
-		Input:  strings.TrimSpace(input),
-		Label:  display,
-		Name:   display,
-		UID:    login,
-		Routes: []string{"starred"},
-	}, nil
-}
-
-// RefreshFavoritePublicAccount 拉取用户资料刷新昵称 / 头像。
-func (p *Plugin) RefreshFavoritePublicAccount(ctx context.Context, _ string, account plugin.FavoritePublicAccountSpec) (plugin.FavoritePublicAccountSpec, error) {
-	login := strings.TrimSpace(account.UID)
-	if login == "" {
-		var err error
-		if login, err = parseLogin(account.Input); err != nil {
-			return account, plugin.NewFavoriteError(plugin.FavoriteErrorOther, err.Error(), 0)
-		}
+// resolveRepoReadme 拉仓库 README（Accept html+json，Body 为渲染 HTML）。
+func (p *Plugin) resolveRepoReadme(ctx context.Context, fullName string) (plugin.FavoriteContent, error) {
+	owner, repo := repoOwnerName(fullName)
+	if owner == "" || repo == "" {
+		return plugin.FavoriteContent{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "GitHub 条目缺少仓库标识", 0)
 	}
 	token, _ := p.token(ctx, "")
-	resp, err := p.do(ctx, "GET", "/users/"+login, token, "")
+	resp, err := p.do(ctx, "GET", fmt.Sprintf("/repos/%s/%s/readme", owner, repo), token, "application/vnd.github.html+json", "")
 	if err != nil {
-		return account, err
+		return plugin.FavoriteContent{}, err
 	}
-	if fe := classify(resp.Status, fmt.Sprintf("GitHub 用户资料 HTTP %d", resp.Status)); fe != nil {
-		return account, fe
+	if resp.Status == http.StatusNotFound {
+		return plugin.FavoriteContent{}, nil // 无 README：空正文不报错
 	}
-	var user ghUser
-	if json.Unmarshal([]byte(resp.Body), &user) == nil {
-		if strings.TrimSpace(user.Login) != "" {
-			account.UID = user.Login
-		}
-		if name := strings.TrimSpace(user.Name); name != "" {
-			account.Name = name
-		} else if strings.TrimSpace(user.Login) != "" {
-			account.Name = "@" + user.Login
-		}
-		account.Avatar = user.AvatarURL
+	if fe := classify(resp.Status, fmt.Sprintf("GitHub README 接口返回 HTTP %d", resp.Status)); fe != nil {
+		return plugin.FavoriteContent{}, fe
 	}
-	return account, nil
+	// html+json 部分实现会把 HTML 放在 content 字段；兼容纯 HTML 与 JSON 两种形态。
+	content := strings.TrimSpace(resp.Body)
+	var wrapped struct {
+		Content string `json:"content"`
+	}
+	if json.Unmarshal([]byte(resp.Body), &wrapped) == nil && strings.TrimSpace(wrapped.Content) != "" {
+		content = strings.TrimSpace(wrapped.Content)
+	}
+	return plugin.FavoriteContent{Content: content}, nil
 }
 
-// FetchFavoritePublicAccount 拉取公开用户的星标仓库。
-func (p *Plugin) FetchFavoritePublicAccount(ctx context.Context, _ string, account plugin.FavoritePublicAccountSpec) (plugin.FavoriteList, error) {
-	login := strings.TrimSpace(account.UID)
-	if login == "" {
-		var err error
-		if login, err = parseLogin(account.Input); err != nil {
-			return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, err.Error(), 0)
-		}
+// resolveGistContent 拉 Gist 详情，按文件名分节拼成可读 HTML（代码块转义）。
+func (p *Plugin) resolveGistContent(ctx context.Context, id string) (plugin.FavoriteContent, error) {
+	if id == "" {
+		return plugin.FavoriteContent{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "GitHub Gist 缺少标识", 0)
 	}
 	token, _ := p.token(ctx, "")
-	page := 1
-	endpoint := fmt.Sprintf("/users/%s/starred?per_page=%d&page=%d", login, pageSize, page)
-	resp, err := p.do(ctx, "GET", endpoint, token, "")
+	resp, err := p.do(ctx, "GET", "/gists/"+id, token, "application/vnd.github+json", "")
 	if err != nil {
-		return plugin.FavoriteList{}, err
+		return plugin.FavoriteContent{}, err
 	}
-	if fe := classify(resp.Status, fmt.Sprintf("GitHub 用户星标 HTTP %d", resp.Status)); fe != nil {
-		return plugin.FavoriteList{}, fe
+	if fe := classify(resp.Status, fmt.Sprintf("GitHub Gist 接口返回 HTTP %d", resp.Status)); fe != nil {
+		return plugin.FavoriteContent{}, fe
 	}
-	repos, done, _, err := decodeStarred(resp.Body)
-	if err != nil {
-		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, err.Error(), 0)
+	var gist ghGist
+	if json.Unmarshal([]byte(resp.Body), &gist) != nil {
+		return plugin.FavoriteContent{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "解析 GitHub Gist 失败", 0)
 	}
-	list, err := starredToList(repos)
-	if err != nil {
-		return plugin.FavoriteList{}, err
-	}
-	list.Done = done
-	if !done {
-		list.NextCursor = strconv.Itoa(page + 1)
-	}
-	return list, nil
-}
-
-// --- 测试连接动作 ---
-
-type githubTestAction struct {
-	host HostClient
-}
-
-func (a *githubTestAction) ID() string    { return "github.test" }
-func (a *githubTestAction) Label() string { return "测试连接" }
-func (a *githubTestAction) Fields() []plugin.Field { return nil }
-
-func (a *githubTestAction) Execute(_ context.Context, _ plugin.ActionRequest) error { return nil }
-
-func (a *githubTestAction) Invoke(ctx context.Context, _ plugin.InvokeRequest) (plugin.InvokeResult, error) {
-	p := &Plugin{host: a.host}
-	token, err := p.token(ctx, "")
-	if err != nil {
-		return plugin.InvokeResult{Kind: plugin.ResultKindToast, Level: "error", Message: err.Error()}, nil
-	}
-	if token == "" {
-		return plugin.InvokeResult{Kind: plugin.ResultKindToast, Level: "info", Message: "未配置 token：可匿名订阅公开用户星标"}, nil
-	}
-	resp, err := p.do(ctx, "GET", "/user", token, "")
-	if err != nil {
-		return plugin.InvokeResult{Kind: plugin.ResultKindToast, Level: "error", Message: err.Error()}, nil
-	}
-	if fe := classify(resp.Status, ""); fe != nil {
-		return plugin.InvokeResult{Kind: plugin.ResultKindToast, Level: "error", Message: fe.Message}, nil
-	}
-	var user ghUser
-	if json.Unmarshal([]byte(resp.Body), &user) == nil && strings.TrimSpace(user.Login) != "" {
-		return plugin.InvokeResult{Kind: plugin.ResultKindToast, Level: "success", Message: "已连接：" + user.Login}, nil
-	}
-	return plugin.InvokeResult{Kind: plugin.ResultKindToast, Level: "success", Message: "连接成功"}, nil
+	return plugin.FavoriteContent{Content: gistFilesHTML(gist)}, nil
 }

@@ -5,9 +5,11 @@
 ## [0.0.1] - 2026-12-31
 
 ### 新增
-- 新增 GitHub 星标收藏来源：`/user/starred` 拉取自己 Star、`/users/:login/starred` 订阅公开用户星标，单页 100 条游标分页。
-- 支持取消星标（DELETE `/user/starred/:owner/:repo`）。
-- 公开主页账号解析 / 资料刷新 / 拉取（输入主页链接或用户名）。
-- 登录态接入宿主统一凭证库（站点 `github`，字段 `token`，PAT 可选）；提供「测试连接」动作。
+- 新增 GitHub 星标来源：星标仓库（`/user/starred`，star+json 取 `starred_at`）与星标 Gist（`/gists/starred`）两个范围分页。
+- 凭证站点 `github.com`，字段 `token`（Starring 读 / Gists 读，只读）；提供「测试连接」动作。
+- 仓库条目映射语言（内置色表）/ 星标数 / License / 更新时间；Gist 映射文件名列表与首文件语言。
+- 最新 release 经插件 KV（`release_cache`）增量缓存：每轮最多补 50 个、并发 2，限流耗尽只停止本轮补充。
+- 正文解析：仓库 README（html+json）；Gist 各文件按文件名分节拼 HTML。
+- 取消收藏：仓库 `DELETE /user/starred/:owner/:repo`；Gist `DELETE /gists/:id/star`。
 - 结构化错误归类：未授权 / 失效 `login_required`、不存在 `not_found`、限流 `rate_limited`、其余 `other`。
 - 构建 SDK `0.2.0`，最低宿主 `1.4.9-dev.54`。
