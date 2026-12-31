@@ -36,7 +36,9 @@ func (p *remotePlugin) callFavoriteCapability(ctx context.Context, key string, p
 		Payload json.RawMessage `json:"payload"`
 		Error   string          `json:"error"`
 	}
-	if err := p.client.do(ctx, http.MethodPost, CapabilityPath(key), CapabilityRequest{Key: key, Payload: raw}, &env); err != nil {
+	// 收藏拉取 / 范围分页会批量访问上游（例如 GitHub 一页 100 个仓库逐个补最新 release），
+	// 与 sync.source 同一档 5 分钟长预算；仍受 ctx 与宿主 HTTP 请求预算约束，不是无超时。
+	if err := p.client.doWith(ctx, p.client.longBudgetClient(), http.MethodPost, CapabilityPath(key), CapabilityRequest{Key: key, Payload: raw}, &env); err != nil {
 		if isNotFound(err) {
 			return fmt.Errorf("%w: %s", ErrCapabilityUnknown, key)
 		}

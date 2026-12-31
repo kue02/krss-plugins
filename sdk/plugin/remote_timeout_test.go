@@ -49,6 +49,9 @@ func startFakePlugin(t *testing.T, p fakePlugin) string {
 		case CapabilityPath(CapabilityKeySyncSource):
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"payload":null}`))
+		case CapabilityPath(PermissionFavoritesSync):
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"payload":{}}`))
 		case CapabilityPath(PermissionThemeWrite):
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"payload":null}`))
@@ -149,4 +152,16 @@ func TestDispatchCapability_SyncSourceUsesLongBudget(t *testing.T) {
 
 	_, err = p.DispatchCapability(context.Background(), CapabilityRequest{Key: PermissionThemeWrite})
 	require.ErrorIs(t, err, ErrTransport, "非 sync.source 能力必须仍走快预算")
+}
+
+// TestFavoriteCapability_UsesLongBudget 收藏来源能力（favorites.sync）同样走长预算：
+// 一页 100 个仓库补最新 release 可能超过快预算 15s；插件 300ms 才答、快预算 80ms 仍应成功。
+func TestFavoriteCapability_UsesLongBudget(t *testing.T) {
+	socket := startFakePlugin(t, fakePlugin{delay: 20 * time.Millisecond, capDelay: 300 * time.Millisecond})
+	client := newRemoteClient(socket, "tok", 80*time.Millisecond, 5*time.Second)
+	defer client.Close()
+	p := &remotePlugin{client: client}
+
+	_, err := p.PullFavorites(context.Background(), FavoritePullRequest{SourceID: "stars"})
+	require.NoError(t, err, "favorites.sync 必须走长预算：快速预算 80ms 不该把批量补全掐掉")
 }

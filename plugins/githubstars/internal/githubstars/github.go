@@ -24,7 +24,7 @@ const (
 	// releaseMaxPerRound 每轮同步最多补充查询最新 release 的仓库数（一页仓库一轮补齐）。
 	releaseMaxPerRound = 100
 	// releaseConcurrency release 补充查询并发度。
-	releaseConcurrency = 8
+	releaseConcurrency = 12
 )
 
 // ghRepo GitHub 星标仓库对象（REST /user/starred 元素；star+json 下嵌套 repo）。
