@@ -152,14 +152,16 @@ func NormalizeNetworkConfig(c *NetworkConfig) *NetworkConfig {
 var requestHeaderToken = regexp.MustCompile(`^[!#$%&'*+.^_` + "`" + `|~0-9A-Za-z-]+$`)
 
 // blockedRequestHeaders 不允许插件声明透传的敏感 / 逐跳头。
-// 这些头要么带宿主身份（Authorization / Cookie / Proxy-Authorization），要么是
-// 逐跳、连接控制头（Host / Connection / Transfer-Encoding …），由 transport 自己管，
+// 这些头要么是逐跳 / 连接控制头（Host / Connection / Transfer-Encoding …）由 transport
+// 自己管，要么是代理认证 / 宿主会话相关头（Cookie / Set-Cookie / Proxy-Authorization），
 // 插件无权指定。基础白名单里保留的 Cookie 是历史口径，不在此处恢复声明。
+// Authorization 例外：宿主不往代抓请求注入自身身份，插件需要向第三方 API 出示自己的
+// 凭证（如 GitHub PAT Bearer）时，可在 manifest.network.requestHeaders 显式声明后透传；
+// 未声明仍丢弃。
 var blockedRequestHeaders = map[string]bool{
 	"host":                true,
 	"cookie":              true,
 	"set-cookie":          true,
-	"authorization":       true,
 	"proxy-authorization": true,
 	"proxy-authenticate":  true,
 	"proxy-connection":    true,

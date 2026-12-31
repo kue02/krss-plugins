@@ -98,6 +98,59 @@ func (h *Host) Credentials(ctx context.Context, site string) (map[string]string,
 	return out.Values, nil
 }
 
+// CredentialAccounts 列某已声明站点的凭证库账号（只读元信息，不含字段明文；需 credentials 权限）。
+// 站点必须在 manifest.credentialSites 内，未声明站点宿主返回 403。
+func (h *Host) CredentialAccounts(ctx context.Context, site string) ([]plugin.HostCredentialAccount, error) {
+	query := url.Values{}
+	if site = strings.TrimSpace(site); site != "" {
+		query.Set("site", site)
+	}
+	var out struct {
+		Accounts []plugin.HostCredentialAccount `json:"accounts"`
+	}
+	if err := h.hostWrite(ctx, http.MethodGet, "credentials/accounts", nil, query, &out); err != nil {
+		return nil, err
+	}
+	if out.Accounts == nil {
+		out.Accounts = []plugin.HostCredentialAccount{}
+	}
+	return out.Accounts, nil
+}
+
+// CredentialsForAccount 读指定账号的凭证字段（需 credentials 权限）；accountID 为空 = 当前选中/默认账号。
+// 账号不存在时宿主返回 404，调用方可回退到 Credentials。
+func (h *Host) CredentialsForAccount(ctx context.Context, site, accountID string) (map[string]string, error) {
+	query := url.Values{}
+	if site = strings.TrimSpace(site); site != "" {
+		query.Set("site", site)
+	}
+	if accountID = strings.TrimSpace(accountID); accountID != "" {
+		query.Set("accountId", accountID)
+	}
+	var out struct {
+		Values map[string]string `json:"values"`
+	}
+	if err := h.hostWrite(ctx, http.MethodGet, "credentials", nil, query, &out); err != nil {
+		return nil, err
+	}
+	if out.Values == nil {
+		out.Values = map[string]string{}
+	}
+	return out.Values, nil
+}
+
+// RSSHubConfig 读宿主 RSSHub 实例配置（baseUrl / accessKey；需 credentials 或 favorites.sync + 已声明 network）。
+func (h *Host) RSSHubConfig(ctx context.Context) (plugin.RSSHubConfig, error) {
+	var out plugin.RSSHubConfig
+	if err := h.hostWrite(ctx, http.MethodGet, "rsshub", nil, nil, &out); err != nil {
+		return plugin.RSSHubConfig{}, err
+	}
+	if strings.TrimSpace(out.BaseURL) == "" {
+		out.BaseURL = "https://rsshub.app"
+	}
+	return out, nil
+}
+
 // SaveCredentials 写入某声明站点的凭证字段（需 credentials 权限）；空值字段删除。
 // 站点必须在 manifest.credentialSites 内，未声明站点宿主返回 403。
 func (h *Host) SaveCredentials(ctx context.Context, site string, values map[string]string) error {

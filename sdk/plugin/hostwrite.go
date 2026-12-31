@@ -77,3 +77,17 @@ type HostMarkAllReadRequest struct {
 type HostWriteReceipt struct {
 	ID string `json:"id"`
 }
+
+// HostCredentialAccount 凭证库某站点下一个账号的只读元信息（不含字段明文；需 credentials 权限）。
+type HostCredentialAccount struct {
+	ID      string `json:"id"`
+	Name    string `json:"name,omitempty"`
+	Avatar  string `json:"avatar,omitempty"`
+	Primary bool   `json:"primary,omitempty"`
+}
+
+// RSSHubConfig 宿主 RSSHub 实例配置（baseUrl + accessKey；需 credentials 或 favorites.sync + 已声明 network）。
+type RSSHubConfig struct {
+	BaseURL   string `json:"baseUrl"`
+	AccessKey string `json:"accessKey"`
+}

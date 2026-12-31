@@ -6,6 +6,17 @@ package plugin
 // `sdk/vX.Y.Z`（见 docs/plugins/README.md「SDK 怎么引用」）。打这个 tag 时，
 // 本常量必须与 tag 中的版本号一致；SDK 有破坏性改动就 bump minor/major。
 //
+// 0.2.0：
+//   - FavoriteSourceProvider 升级：PullFavorites 改为 FavoritePullRequest（sourceId/accountId/cursor）；
+//     FavoriteSourceDescriptor 新增 CredentialSite / LoginSite / SupportsPublicAccounts / SupportsScopes / CookieHint；
+//     FavoriteItem 新增 AuthorURL / Content / Meta / Stats（FavoriteStats 展示元数据）；
+//     FavoriteList 新增 Truncated / Warnings；FavoriteRef 新增 AccountID / Meta；新增结构化 FavoriteError；
+//   - 新增可选扩展点：FavoriteScopeProvider（收藏夹/列表范围分页）、FavoriteContentProvider（详情正文/音频）、
+//     FavoritePublicAccountProvider（公开主页账号解析/刷新/拉取）；NewCapabilityHost 为 FavoriteSourceProvider
+//     自动注册 favorites.sync / favorites.write 能力 handler；/meta capabilities 自动补 favorite-source；
+//   - Host 新增 CredentialAccounts / CredentialsForAccount（多账号凭证库）与 RSSHubConfig（宿主 RSSHub 配置）；
+//   - network.requestHeaders 允许显式声明 authorization（插件向第三方 API 出示自己的凭证，宿主不注入自身身份；未声明仍丢弃）。
+//
 // 0.1.8：
 //   - 新增 entry.card.decorate 权限词 / 能力词与条目卡片装饰契约（entry_card.go）：
 //     宿主按批把列表里的条目交给插件，插件返回需要装饰的条目（如 kind="blur" 整卡模糊）；
@@ -40,5 +51,15 @@ package plugin
 //     插件提供评论数据、宿主内置评论区统一渲染。
 //     旧插件 / 旧宿主不声明相应能力则完全不受影响，全部向后兼容新增。
 //
-// 上一发布 tag：sdk/v0.1.7。
-const SDKVersion = "0.1.8"
+// SDKMinCompatibleVersion 宿主 SDK 向后兼容的最低插件声明版本（SemVer 0.x 窗口基线）。
+//
+// 0.x 阶段的兼容口径：插件声明的 sdkVersion 落在 [SDKMinCompatibleVersion, SDKVersion]
+// 窗口内即视为兼容（同 major 0、要求版本不高于宿主）；低于基线的插件按不兼容拒绝。
+// 0.2.0 相对 0.1.7 对非收藏插件为纯增量兼容（新能力/新字段均为可选，旧插件不声明即不受影响），
+// 因此把基线放在 0.1.7；0.1.0 等更早的旧插件仍按 sdk_minor 拒绝。
+//
+// 上一发布 tag：sdk/v0.1.6。
+const (
+	SDKVersion              = "0.2.0"
+	SDKMinCompatibleVersion = "0.1.7"
+)

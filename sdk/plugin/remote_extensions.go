@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/kue02/krss/sdk/model"
@@ -11,11 +12,13 @@ import (
 
 // ---------------------------------------------------------------------------
 // 收藏来源 / MCP 工具 / 搜索扩展点的外部轨实现：清单来自 /meta，调用体走既有能力派发
-// （/capabilities/<permission>），与内置轨同形。载荷里的 op 区分动作：
-//   favorites.sync  → {op:"pull", sourceId, cursor}     → {items, nextCursor, done}
-//   favorites.write  → {op:"remove", sourceId, ref}
+// （/capabilities/<permission>），与内置轨同形。载荷里的 op 区分动作（SDK 侧自动派发见
+// favorite_capability.go）：
+//   favorites.sync  → {op:"pull"|"scopes"|"scope_page"|"content"|"refresh_public_account"|"fetch_public_account", ...}
+//   favorites.write → {op:"remove"|"parse_public_account", ...}
 //   mcp.tool         → {op:"call", toolId, args}         → {content, error}
 //   search.provider  → {op:"search", query}              → {hits}
+// 收藏类失败写 payload.error（*FavoriteError），这里还原成 *FavoriteError 返回给宿主。
 // ---------------------------------------------------------------------------
 
 // FavoriteSources 实现 FavoriteSourceProvider：清单来自 /meta.favoriteSources。
@@ -23,46 +26,167 @@ func (p *remotePlugin) FavoriteSources() []FavoriteSourceDescriptor {
 	return p.meta.FavoriteSources
 }
 
+// callFavoriteCapability 走能力派发调用收藏类 op：解包 {payload}，把 payload.error 还原为 *FavoriteError。
+func (p *remotePlugin) callFavoriteCapability(ctx context.Context, key string, payload any, out any) error {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	var env struct {
+		Payload json.RawMessage `json:"payload"`
+		Error   string          `json:"error"`
+	}
+	// 收藏拉取 / 范围分页会批量访问上游（例如 GitHub 一页 100 个仓库逐个补最新 release），
+	// 与 sync.source 同一档 5 分钟长预算；仍受 ctx 与宿主 HTTP 请求预算约束，不是无超时。
+	if err := p.client.doWith(ctx, p.client.longBudgetClient(), http.MethodPost, CapabilityPath(key), CapabilityRequest{Key: key, Payload: raw}, &env); err != nil {
+		if isNotFound(err) {
+			return fmt.Errorf("%w: %s", ErrCapabilityUnknown, key)
+		}
+		return err
+	}
+	if env.Error != "" {
+		return &FavoriteError{Code: FavoriteErrorOther, Message: env.Error}
+	}
+	if len(env.Payload) == 0 {
+		return nil
+	}
+	var failure struct {
+		Error *FavoriteError `json:"error"`
+	}
+	if err := json.Unmarshal(env.Payload, &failure); err != nil {
+		return err
+	}
+	if failure.Error != nil {
+		return failure.Error
+	}
+	if out != nil {
+		if err := json.Unmarshal(env.Payload, out); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// favoriteListPayload 远端返回的列表出参。
+type favoriteListWire struct {
+	Items      []FavoriteItem `json:"items"`
+	NextCursor string         `json:"nextCursor"`
+	Done       bool           `json:"done"`
+	Truncated  bool           `json:"truncated"`
+	Warnings   []string       `json:"warnings"`
+}
+
+func (w favoriteListWire) toList() FavoriteList {
+	items := w.Items
+	if items == nil {
+		items = []FavoriteItem{}
+	}
+	return FavoriteList{Items: items, NextCursor: w.NextCursor, Done: w.Done, Truncated: w.Truncated, Warnings: w.Warnings}
+}
+
 // PullFavorites 经 favorites.sync 能力分页拉取收藏。
-func (p *remotePlugin) PullFavorites(ctx context.Context, sourceID, cursor string) (FavoriteList, error) {
-	raw, _ := json.Marshal(map[string]any{"op": "pull", "sourceId": sourceID, "cursor": cursor})
-	res, err := p.client.capability(ctx, PermissionFavoritesSync, CapabilityRequest{Payload: raw})
+func (p *remotePlugin) PullFavorites(ctx context.Context, req FavoritePullRequest) (FavoriteList, error) {
+	var out favoriteListWire
+	err := p.callFavoriteCapability(ctx, PermissionFavoritesSync, map[string]any{
+		"op": "pull", "sourceId": req.SourceID, "accountId": req.AccountID, "cursor": req.Cursor,
+	}, &out)
 	if err != nil {
 		return FavoriteList{}, err
 	}
-	var out struct {
-		Items      []FavoriteItem `json:"items"`
-		NextCursor string         `json:"nextCursor"`
-		Done       bool           `json:"done"`
-	}
-	if len(res.Payload) > 0 {
-		if err := json.Unmarshal(res.Payload, &out); err != nil {
-			return FavoriteList{}, err
-		}
-	}
-	if out.Items == nil {
-		out.Items = []FavoriteItem{}
-	}
-	return FavoriteList{Items: out.Items, NextCursor: out.NextCursor, Done: out.Done}, nil
+	return out.toList(), nil
 }
 
 // RemoveFavorite 经 favorites.write 能力取消收藏。
 func (p *remotePlugin) RemoveFavorite(ctx context.Context, sourceID string, ref FavoriteRef) error {
-	raw, _ := json.Marshal(map[string]any{"op": "remove", "sourceId": sourceID, "ref": ref})
-	res, err := p.client.capability(ctx, PermissionFavoritesWrite, CapabilityRequest{Payload: raw})
+	if ref.SourceID == "" {
+		ref.SourceID = sourceID
+	}
+	return p.callFavoriteCapability(ctx, PermissionFavoritesWrite, map[string]any{
+		"op": "remove", "sourceId": sourceID, "ref": ref,
+	}, nil)
+}
+
+// FavoriteScopes 经 favorites.sync（op=scopes）列来源范围。
+func (p *remotePlugin) FavoriteScopes(ctx context.Context, req FavoriteScopeRequest) (FavoriteScopeList, error) {
+	var out FavoriteScopeList
+	err := p.callFavoriteCapability(ctx, PermissionFavoritesSync, map[string]any{
+		"op": "scopes", "sourceId": req.SourceID, "accountId": req.AccountID,
+	}, &out)
 	if err != nil {
-		return err
+		return FavoriteScopeList{}, err
 	}
-	var back struct {
-		Error string `json:"error"`
+	if out.Scopes == nil {
+		out.Scopes = []FavoriteScopeDesc{}
 	}
-	if len(res.Payload) > 0 {
-		_ = json.Unmarshal(res.Payload, &back)
+	return out, nil
+}
+
+// PullFavoriteScope 经 favorites.sync（op=scope_page）拉某范围一页。
+func (p *remotePlugin) PullFavoriteScope(ctx context.Context, req FavoriteScopePullRequest) (FavoriteScopePage, error) {
+	var out FavoriteScopePage
+	err := p.callFavoriteCapability(ctx, PermissionFavoritesSync, map[string]any{
+		"op": "scope_page", "sourceId": req.SourceID, "accountId": req.AccountID,
+		"scopeKey": req.ScopeKey, "cursor": req.Cursor, "meta": req.Meta,
+	}, &out)
+	if err != nil {
+		return FavoriteScopePage{}, err
 	}
-	if back.Error != "" {
-		return errors.New(back.Error)
+	if out.Items == nil {
+		out.Items = []FavoriteItem{}
 	}
-	return nil
+	return out, nil
+}
+
+// ResolveFavoriteContent 经 favorites.sync（op=content）解析正文 / 音频。
+func (p *remotePlugin) ResolveFavoriteContent(ctx context.Context, req FavoriteContentRequest) (FavoriteContent, error) {
+	var out FavoriteContent
+	err := p.callFavoriteCapability(ctx, PermissionFavoritesSync, map[string]any{
+		"op": "content", "sourceId": req.SourceID, "accountId": req.AccountID, "itemId": req.ItemID, "url": req.URL,
+	}, &out)
+	if err != nil {
+		return FavoriteContent{}, err
+	}
+	return out, nil
+}
+
+// ParseFavoritePublicAccount 经 favorites.write（op=parse_public_account）解析公开主页账号。
+func (p *remotePlugin) ParseFavoritePublicAccount(ctx context.Context, sourceID, input, label string) (FavoritePublicAccountSpec, error) {
+	var out struct {
+		Account FavoritePublicAccountSpec `json:"account"`
+	}
+	err := p.callFavoriteCapability(ctx, PermissionFavoritesWrite, map[string]any{
+		"op": "parse_public_account", "sourceId": sourceID, "input": input, "label": label,
+	}, &out)
+	if err != nil {
+		return FavoritePublicAccountSpec{}, err
+	}
+	return out.Account, nil
+}
+
+// RefreshFavoritePublicAccount 经 favorites.sync（op=refresh_public_account）刷新公开主页资料。
+func (p *remotePlugin) RefreshFavoritePublicAccount(ctx context.Context, sourceID string, account FavoritePublicAccountSpec) (FavoritePublicAccountSpec, error) {
+	var out struct {
+		Account FavoritePublicAccountSpec `json:"account"`
+	}
+	err := p.callFavoriteCapability(ctx, PermissionFavoritesSync, map[string]any{
+		"op": "refresh_public_account", "sourceId": sourceID, "account": account,
+	}, &out)
+	if err != nil {
+		return FavoritePublicAccountSpec{}, err
+	}
+	return out.Account, nil
+}
+
+// FetchFavoritePublicAccount 经 favorites.sync（op=fetch_public_account）拉取公开主页条目。
+func (p *remotePlugin) FetchFavoritePublicAccount(ctx context.Context, sourceID string, account FavoritePublicAccountSpec) (FavoriteList, error) {
+	var out favoriteListWire
+	err := p.callFavoriteCapability(ctx, PermissionFavoritesSync, map[string]any{
+		"op": "fetch_public_account", "sourceId": sourceID, "account": account,
+	}, &out)
+	if err != nil {
+		return FavoriteList{}, err
+	}
+	return out.toList(), nil
 }
 
 // MCPTools 实现 MCPToolProvider：清单来自 /meta.mcpTools。
