@@ -162,6 +162,10 @@ func (p *Plugin) translateOne(ctx context.Context, text, targetLang string, feed
 		Translation []string `json:"translation"`
 		// 有道这个字段有时是数字、有时是字符串（"0"），别写死类型。
 		ErrorCode any `json:"errorCode"`
+		// 2026-12 起 aidemo.youdao.com 改成返回 {"code":401,"msg":"not login"}（HTTP 仍 200），
+		// 保留这两个字段是为了把上游原因如实报给用户，而不是含糊说「空译文」。
+		Code any    `json:"code"`
+		Msg  string `json:"msg"`
 	}
 	if err := json.Unmarshal([]byte(body), &payload); err != nil {
 		return "", fmt.Errorf("有道翻译解码：%w", err)
@@ -172,6 +176,9 @@ func (p *Plugin) translateOne(ctx context.Context, text, targetLang string, feed
 	}
 	translated := strings.TrimSpace(strings.Join(payload.Translation, ""))
 	if translated == "" {
+		if payload.Code != nil && payload.Msg != "" {
+			return "", fmt.Errorf("有道翻译暂不可用：上游返回 code=%v（%s）", payload.Code, payload.Msg)
+		}
 		return "", fmt.Errorf("有道翻译：空译文（errorCode=%v）", payload.ErrorCode)
 	}
 	return translated, nil

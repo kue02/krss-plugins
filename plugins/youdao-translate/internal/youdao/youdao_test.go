@@ -111,6 +111,19 @@ func TestTranslate_逐条保持顺序(t *testing.T) {
 	require.Len(t, net.Calls(), 3)
 }
 
+func TestTranslate_上游要求登录时给出可读原因(t *testing.T) {
+	net := &fakeNet{handle: func(plugin.NetRequest) (plugin.NetResponse, error) {
+		return okResp(`{"code":401,"msg":"not login"}`), nil
+	}}
+	p := New(net)
+
+	_, err := p.Translate(context.Background(), plugin.TranslateRequest{Texts: []string{"hello"}})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "401")
+	require.Contains(t, err.Error(), "not login")
+	require.NotContains(t, err.Error(), "空译文")
+}
+
 func TestTranslate_限流errorCode411报错(t *testing.T) {
 	net := &fakeNet{handle: func(plugin.NetRequest) (plugin.NetResponse, error) {
 		return okResp(respJSON(nil, 411)), nil
