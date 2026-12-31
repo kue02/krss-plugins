@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -42,9 +43,9 @@ func (f *fakeHost) CredentialsForAccount(_ context.Context, _ string, accountID 
 
 const validCookie = "auth_token=abc123; ct0=csrf-token-xyz"
 
-func bookmarksPayload(cursor string) string {
+func bookmarksPayload(cursor string, restID string) string {
 	node := map[string]any{
-		"rest_id": "1700000000000000001",
+		"rest_id": restID,
 		"legacy": map[string]any{
 			"full_text": "hello world, bookmarked tweet",
 			"created_at": "Wed Dec 31 10:20:30 +0000 2026",
@@ -87,7 +88,7 @@ func TestPullFavorites_ParsesPageAndCursor(t *testing.T) {
 		values: map[string]string{"cookie": validCookie},
 		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
 			seenURL = req.URL
-			return plugin.NetResponse{Status: 200, Body: bookmarksPayload("next-cursor-1")}, nil
+			return plugin.NetResponse{Status: 200, Body: bookmarksPayload("next-cursor-1", "1700000000000000001")}, nil
 		},
 	})
 
@@ -109,7 +110,7 @@ func TestPullFavorites_LastPageDone(t *testing.T) {
 	p := New(&fakeHost{
 		values: map[string]string{"cookie": validCookie},
 		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
-			return plugin.NetResponse{Status: 200, Body: bookmarksPayload("")}, nil
+			return plugin.NetResponse{Status: 200, Body: bookmarksPayload("", "1700000000000000001")}, nil
 		},
 	})
 	list, err := p.PullFavorites(context.Background(), plugin.FavoritePullRequest{SourceID: "x"})
@@ -117,6 +118,26 @@ func TestPullFavorites_LastPageDone(t *testing.T) {
 	require.Len(t, list.Items, 1)
 	require.Empty(t, list.NextCursor)
 	require.True(t, list.Done)
+}
+
+func TestPullFavorites_PageCapTruncated(t *testing.T) {
+	calls := 0
+	p := New(&fakeHost{
+		values: map[string]string{"cookie": validCookie},
+		handle: func(req plugin.NetRequest) (plugin.NetResponse, error) {
+			calls++
+			restID := fmt.Sprintf("170000000000000%04d", calls)
+			return plugin.NetResponse{Status: 200, Body: bookmarksPayload("next-cursor", restID)}, nil
+		},
+	})
+	list, err := p.PullFavorites(context.Background(), plugin.FavoritePullRequest{SourceID: "x"})
+	require.NoError(t, err)
+	// 达到 25 页上限即停止，置 Truncated，保留游标供下一轮续拉。
+	require.Equal(t, bookmarkPagesCap, calls)
+	require.Len(t, list.Items, bookmarkPagesCap)
+	require.True(t, list.Truncated)
+	require.False(t, list.Done)
+	require.Equal(t, "next-cursor", list.NextCursor)
 }
 
 func TestPullFavorites_MissingCookie(t *testing.T) {

@@ -175,6 +175,36 @@ func (p *Plugin) PullFavorites(ctx context.Context, req plugin.FavoritePullReque
 	if err != nil {
 		return plugin.FavoriteList{}, err
 	}
+	collected := make([]xParsedTweet, 0, bookmarkPageSize*bookmarkPagesCap)
+	seen := make(map[string]bool)
+	cursor := strings.TrimSpace(req.Cursor)
+	truncated := false
+	// 单轮最多翻 bookmarkPagesCap 页（≈500 条），达到上限置 Truncated，下一轮续拉。
+	for page := 0; page < bookmarkPagesCap; page++ {
+		pageTweets, nextCursor, err := p.fetchBookmarkPage(ctx, cookie, ct0, cursor, seen)
+		if err != nil {
+			return plugin.FavoriteList{}, err
+		}
+		before := len(collected)
+		collected = append(collected, pageTweets...)
+		cursor = nextCursor
+		if cursor == "" || len(collected) == before {
+			break
+		}
+		if page == bookmarkPagesCap-1 {
+			truncated = true
+		}
+	}
+	return plugin.FavoriteList{
+		Items:      mapXItems(collected),
+		NextCursor: cursor,
+		Done:       cursor == "",
+		Truncated:  truncated,
+	}, nil
+}
+
+// fetchBookmarkPage 拉取一页书签，返回本页条目与下一页游标。
+func (p *Plugin) fetchBookmarkPage(ctx context.Context, cookie, ct0, cursor string, seen map[string]bool) ([]xParsedTweet, string, error) {
 	featuresJSON, _ := json.Marshal(xBookmarksFeatures)
 	variables := map[string]any{
 		"count":                    bookmarkPageSize,
@@ -183,7 +213,7 @@ func (p *Plugin) PullFavorites(ctx context.Context, req plugin.FavoritePullReque
 		"withReactionsMetadata":    false,
 		"withReactionsPerspective": false,
 	}
-	if cursor := strings.TrimSpace(req.Cursor); cursor != "" {
+	if cursor != "" {
 		variables["cursor"] = cursor
 	}
 	variablesJSON, _ := json.Marshal(variables)
@@ -197,18 +227,18 @@ func (p *Plugin) PullFavorites(ctx context.Context, req plugin.FavoritePullReque
 		endpoint := fmt.Sprintf("https://x.com/i/api/graphql/%s/Bookmarks?%s", queryID, params.Encode())
 		resp, err := p.do(ctx, "GET", endpoint, cookie, ct0, "")
 		if err != nil {
-			return plugin.FavoriteList{}, err
+			return nil, "", err
 		}
 		switch resp.Status {
 		case httpNotFound:
 			continue // 查询 ID 过期，换下一个
 		case httpUnauthorized, httpForbidden:
-			return plugin.FavoriteList{}, classifyXStatus(resp.Status, "X Cookie 未登录或已过期")
+			return nil, "", classifyXStatus(resp.Status, "X Cookie 未登录或已过期")
 		case httpTooManyRequests:
-			return plugin.FavoriteList{}, classifyXStatus(resp.Status, "X 书签请求被限流")
+			return nil, "", classifyXStatus(resp.Status, "X 书签请求被限流")
 		}
 		if resp.Status < 200 || resp.Status >= 300 {
-			return plugin.FavoriteList{}, classifyXStatus(resp.Status,
+			return nil, "", classifyXStatus(resp.Status,
 				fmt.Sprintf("X 书签接口返回 HTTP %d", resp.Status))
 		}
 		body = resp
@@ -216,46 +246,39 @@ func (p *Plugin) PullFavorites(ctx context.Context, req plugin.FavoritePullReque
 		break
 	}
 	if !ok {
-		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther,
+		return nil, "", plugin.NewFavoriteError(plugin.FavoriteErrorOther,
 			"X 书签接口版本可能已更新（Bookmarks queryId 失效）", 0)
 	}
 
 	var payload map[string]any
 	if err := json.Unmarshal([]byte(body.Body), &payload); err != nil {
-		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "解析 X 书签失败: "+err.Error(), 0)
+		return nil, "", plugin.NewFavoriteError(plugin.FavoriteErrorOther, "解析 X 书签失败: "+err.Error(), 0)
 	}
 	if errs, ok := payload["errors"].([]any); ok && len(errs) > 0 {
 		msg, _ := json.Marshal(errs)
-		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther,
+		return nil, "", plugin.NewFavoriteError(plugin.FavoriteErrorOther,
 			"X 书签接口报错: "+truncateRunes(string(msg), 200), 0)
 	}
 	timeline := xMapMap(payload, "data")
 	if timeline == nil {
-		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "X 书签响应缺少 data", 0)
+		return nil, "", plugin.NewFavoriteError(plugin.FavoriteErrorOther, "X 书签响应缺少 data", 0)
 	}
 	timelineV2 := xMapMap(timeline, "bookmark_timeline_v2")
 	if timelineV2 == nil {
 		timelineV2 = xMapMap(timeline, "bookmark_timeline")
 	}
 	if timelineV2 == nil {
-		return plugin.FavoriteList{}, nil
+		return nil, "", nil
 	}
 	tl := xMapMap(timelineV2, "timeline")
 	if tl == nil {
-		return plugin.FavoriteList{}, nil
+		return nil, "", nil
 	}
 	instructions := tl["instructions"]
 
-	seen := make(map[string]bool)
 	collected := make([]xParsedTweet, 0, bookmarkPageSize)
 	collectXTweets(instructions, seen, &collected)
-	nextCursor := findXBottomCursor(instructions)
-
-	return plugin.FavoriteList{
-		Items:      mapXItems(collected),
-		NextCursor: nextCursor,
-		Done:       nextCursor == "",
-	}, nil
+	return collected, findXBottomCursor(instructions), nil
 }
 
 // mapXItems 把解析出的推文映射成 FavoriteItem。

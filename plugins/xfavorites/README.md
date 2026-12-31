@@ -2,7 +2,7 @@
 
 X（Twitter）书签收藏（官方外部插件）。作为宿主收藏视图的 `favorite-source` 来源，拉取 X 书签列表并支持取消书签；界面由宿主渲染，插件不自绘界面。
 
-- 数据来源：X 网页端 GraphQL `Bookmarks` 接口（游标分页，每页 20 条，单轮安全上限 25 页 / 500 条）。
+- 数据来源：X 网页端 GraphQL `Bookmarks` 接口（游标分页，每页 20 条，单轮安全上限 25 页 / 500 条）；达到上限置 `Truncated`，保留游标由下一轮续拉。
 - 登录：无扫码登录。在来源卡片粘贴浏览器 Cookie，需同时包含 `auth_token` 与 `ct0`；凭证存本机宿主凭证库（站点 `x`），按账号读取。
 - 取消书签：`DeleteBookmark` GraphQL 接口；条目定位优先用 ItemID，其次入库时保存的 `tweetId`，最后从链接解析。
 - 错误归类：未登录 / Cookie 失效归 `login_required`；限流归 `rate_limited`；其余归 `other`。
