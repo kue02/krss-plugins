@@ -161,8 +161,8 @@ func TestRegistry_Contributions_PanelSurfaces(t *testing.T) {
 	require.Empty(t, surfaces[plugin.SurfaceEntryContextMenu], "按钮类 surface 带 Page 仍丢")
 }
 
-// TestRegistry_Contributions_HostPanel settings.section 的 panel 声明式面板：
-// 不需要 ui:custom；只能挂在 settings.section；带 Page 的 panel 声明冲突丢弃；无 action 丢弃。
+// TestRegistry_Contributions_HostPanel panel 声明式面板：不需要 ui:custom；
+// 支持 settings.section / feed.edit / folder.edit；其它挂点、带 Page 冲突、无 action 都丢弃。
 func TestRegistry_Contributions_HostPanel(t *testing.T) {
 	r := plugin.NewRegistry()
 	require.NoError(t, r.Register(contributionPlugin{id: "host-panel", items: []plugin.Contribution{
@@ -180,12 +180,38 @@ func TestRegistry_Contributions_HostPanel(t *testing.T) {
 	require.Empty(t, r.AllContributions()[plugin.SurfaceFolderContextMenu])
 }
 
+// TestRegistry_Contributions_EditDialogPanels 订阅/文件夹编辑弹窗的 panel 声明式面板：
+// feed.edit 保留 Panel（也可混用 Page 沙箱页面），folder.edit 只保留 Panel；普通动作项仍丢弃。
+func TestRegistry_Contributions_EditDialogPanels(t *testing.T) {
+	r := plugin.NewRegistry()
+	require.NoError(t, r.Register(contributionPlugin{id: "edit-panel", items: []plugin.Contribution{
+		{ID: "feed-panel", Surface: plugin.SurfaceFeedEdit, Action: "feedPanel", Panel: true, Selection: plugin.SelectionSingle},
+		{ID: "folder-panel", Surface: plugin.SurfaceFolderEdit, Action: "folderPanel", Panel: true, Selection: plugin.SelectionNone},
+		// 以下都该被丢：
+		{ID: "feed-action", Surface: plugin.SurfaceFeedEdit, Action: "open", Label: "无 Page/Panel 的动作"},
+		{ID: "folder-action", Surface: plugin.SurfaceFolderEdit, Action: "open", Label: "folder.edit 不接受纯动作"},
+		{ID: "folder-page", Surface: plugin.SurfaceFolderEdit, Page: "folder.html", Label: "folder.edit 不接受 Page"},
+		{ID: "folder-panel-page", Surface: plugin.SurfaceFolderEdit, Action: "folderPanel", Panel: true, Page: "folder.html"},
+		{ID: "folder-panel-no-action", Surface: plugin.SurfaceFolderEdit, Panel: true, Selection: plugin.SelectionNone},
+	}}))
+	surfaces := r.AllContributions()
+	require.Len(t, surfaces[plugin.SurfaceFeedEdit], 1)
+	require.Equal(t, "feed-panel", surfaces[plugin.SurfaceFeedEdit][0].ID)
+	require.True(t, surfaces[plugin.SurfaceFeedEdit][0].Panel)
+	require.Equal(t, plugin.SelectionSingle, surfaces[plugin.SurfaceFeedEdit][0].Selection)
+	require.Len(t, surfaces[plugin.SurfaceFolderEdit], 1)
+	require.Equal(t, "folder-panel", surfaces[plugin.SurfaceFolderEdit][0].ID)
+	require.True(t, surfaces[plugin.SurfaceFolderEdit][0].Panel)
+	require.Equal(t, plugin.SelectionNone, surfaces[plugin.SurfaceFolderEdit][0].Selection)
+}
+
 // TestRegistry_Contributions_FeedEditSurface feed.edit 是订阅编辑弹窗的富面板挂点：
 // 只接受带 Page（且安全相对路径、声明 ui:custom）的贡献；不带 Page 的动作类贡献丢弃并留 warn。
 func TestRegistry_Contributions_FeedEditSurface(t *testing.T) {
 	r := plugin.NewRegistry()
 	require.NoError(t, r.Register(panelPlugin{id: "feed-edit-demo", items: []plugin.Contribution{
 		{ID: "panel", Surface: plugin.SurfaceFeedEdit, Page: "feed.html", Label: "编辑面板"},
+		{ID: "declarative", Surface: plugin.SurfaceFeedEdit, Action: "feedPanel", Panel: true, Selection: plugin.SelectionSingle},
 		// 以下都该被丢：
 		{ID: "action", Surface: plugin.SurfaceFeedEdit, Action: "open", Label: "不带 Page 的动作"},
 		{ID: "traversal", Surface: plugin.SurfaceFeedEdit, Page: "../secret.html", Label: "穿越"},
@@ -200,11 +226,14 @@ func TestRegistry_Contributions_FeedEditSurface(t *testing.T) {
 
 	surfaces := r.AllContributions()
 	kept := surfaces[plugin.SurfaceFeedEdit]
-	require.Len(t, kept, 1, "只有带安全 Page 且声明 ui:custom 的一条保留")
+	require.Len(t, kept, 2, "带安全 Page 且声明 ui:custom 的沙箱面板与 Panel 声明式面板保留")
 	require.Equal(t, "panel", kept[0].ID)
 	require.Equal(t, "feed.html", kept[0].Page)
 	require.NotEmpty(t, kept[0].Plugin, "归属插件必须由宿主注入")
 	require.Equal(t, plugin.PermissionUICustom, kept[0].Permissions[0])
+	require.Equal(t, "declarative", kept[1].ID)
+	require.True(t, kept[1].Panel)
+	require.Equal(t, "feedPanel", kept[1].Action)
 }
 
 // TestRegistry_Contributions_NewSidebarSurfaces 新增的三个挂点（add-feed.source /

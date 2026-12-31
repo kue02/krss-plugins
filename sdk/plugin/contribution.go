@@ -28,9 +28,12 @@ const (
 	// SurfaceEntryDetailFooter 条目详情页底部的「富面板」挂点（视频评论区从这挂）。
 	// 与其它「按钮/菜单项」挂点不同：这里的贡献带 Page，渲染成沙箱 iframe 面板，不带 Action。
 	SurfaceEntryDetailFooter Surface = "entry.detail.footer"
-	// SurfaceFeedEdit 订阅编辑弹窗（三期）内的「富面板」挂点：贡献带 Page，渲染成沙箱
-	// iframe 面板；不带 Action。该挂点只接受带 Page 的贡献，非 Page 项由宿主丢弃并留 warn。
+	// SurfaceFeedEdit 订阅编辑弹窗（三期）内的「来自插件」挂点：贡献可带 Page（沙箱 iframe
+	// 富面板）或 Panel（宿主声明式面板，推荐）；不带 Page/Panel 的普通动作项由宿主丢弃并留 warn。
 	SurfaceFeedEdit Surface = "feed.edit"
+	// SurfaceFolderEdit 文件夹编辑弹窗内的「来自插件」挂点：只接受 Panel 声明式面板贡献
+	// （宿主原生渲染，与订阅编辑弹窗同口径），不带 Page 富页面。
+	SurfaceFolderEdit Surface = "folder.edit"
 	// SurfaceAddFeedSource 添加订阅源页面的插件来源入口：动作类贡献渲染为按钮（点调插件动作，
 	// 可按既有结果链返回声明式 Modal / 页面模态）；带 Page 的贡献渲染成沙箱面板。
 	SurfaceAddFeedSource Surface = "add-feed.source"
@@ -56,6 +59,7 @@ var Surfaces = []Surface{
 	SurfaceViewToolbar,
 	SurfaceEntryDetailFooter,
 	SurfaceFeedEdit,
+	SurfaceFolderEdit,
 	SurfaceAddFeedSource,
 	SurfaceReaderSidebar,
 	SurfaceEntryDetailSidebar,
@@ -131,9 +135,9 @@ type Contribution struct {
 	// Height 沙箱富页面（settings.section page）的建议高度（px；0 = 宿主默认 420）。
 	// 只对带 Page 的富面板生效，宿主会收敛到安全区间。
 	Height int `json:"height,omitempty"`
-	// Panel 设置卡片里的宿主渲染声明式面板（settings.section 专用）：该贡献不带 Page，
-	// 宿主在插件授权区下方调用 Action，按返回的 ResultKindPanel（PanelSpec）用原生组件渲染并负责刷新。
-	// 与 Page 互斥；不需要 ui:custom 权限。
+	// Panel 宿主渲染声明式面板：该贡献不带 Page，宿主在挂点里调用 Action，按返回的
+	// ResultKindPanel（PanelSpec）用原生组件渲染并负责刷新。支持 settings.section（设置卡片内嵌）、
+	// feed.edit / folder.edit（订阅/文件夹编辑弹窗的「来自插件」内嵌）。与 Page 互斥；不需要 ui:custom 权限。
 	Panel bool `json:"panel,omitempty"`
 	// Permissions 由宿主在聚合时注入该插件声明的 Meta.Permissions（与 View.Permissions 同口径），
 	// 前端据此建沙箱 bridge（缺了 network / data 之类会 permission denied）。

@@ -6,7 +6,7 @@
   "minHostVersion": "1.4.9-dev.55",
   "transport": "http",
   "entrypoint": "./r18guard",
-  "description": "标为 R18 的订阅在列表里整卡模糊；右键订阅或文件夹（含子文件夹）即可标记 / 取消标记。",
+  "description": "标为 R18 的订阅在列表里整卡模糊；可在订阅、文件夹编辑弹窗的「来自插件」里设置，或右键快捷标记。",
   "author": "Krss",
   "icon": "icon.svg",
   "capabilities": [
@@ -67,6 +67,22 @@
       "surface": "folder.contextmenu",
       "action": "unmarkFolder",
       "label": "取消文件夹 R18 标记",
+      "selection": "none"
+    },
+    {
+      "id": "feed-panel",
+      "surface": "feed.edit",
+      "action": "feedPanel",
+      "panel": true,
+      "label": "标为 R18",
+      "selection": "single"
+    },
+    {
+      "id": "folder-panel",
+      "surface": "folder.edit",
+      "action": "folderPanel",
+      "panel": true,
+      "label": "文件夹 R18 保护",
       "selection": "none"
     }
   ]

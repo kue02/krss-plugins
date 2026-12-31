@@ -313,7 +313,7 @@ func TestMeta_与Manifest一致(t *testing.T) {
 	require.Contains(t, m.Permissions, plugin.PermissionEntryCardDecorate)
 
 	contrib := p.Contributions()
-	require.Len(t, contrib, 4)
+	require.Len(t, contrib, 6)
 	byAction := map[string]plugin.Contribution{}
 	for _, c := range contrib {
 		byAction[c.Action] = c
@@ -322,4 +322,160 @@ func TestMeta_与Manifest一致(t *testing.T) {
 	require.Equal(t, plugin.SelectionSingle, byAction["markFeed"].Selection)
 	require.Equal(t, plugin.SurfaceFolderContextMenu, byAction["markFolder"].Surface)
 	require.Equal(t, plugin.SelectionNone, byAction["markFolder"].Selection)
+	require.Equal(t, plugin.SurfaceFeedEdit, byAction["feedPanel"].Surface)
+	require.True(t, byAction["feedPanel"].Panel)
+	require.Equal(t, plugin.SelectionSingle, byAction["feedPanel"].Selection)
+	require.Equal(t, plugin.SurfaceFolderEdit, byAction["folderPanel"].Surface)
+	require.True(t, byAction["folderPanel"].Panel)
+	require.Equal(t, plugin.SelectionNone, byAction["folderPanel"].Selection)
+}
+
+func decodePanel(t *testing.T, res plugin.InvokeResult) plugin.PanelSpec {
+	t.Helper()
+	require.Equal(t, plugin.ResultKindPanel, res.Kind)
+	var spec plugin.PanelSpec
+	require.NoError(t, json.Unmarshal(res.Payload, &spec))
+	require.Len(t, spec.Sections, 1)
+	require.Equal(t, "info", spec.Sections[0].Type)
+	require.Len(t, spec.Sections[0].Groups, 1)
+	return spec
+}
+
+func TestFeedPanel_读取与切换(t *testing.T) {
+	p, store, _ := newPlugin(nil, `["12"]`)
+	invoke := findAction(t, p, "feedPanel")
+
+	res, err := invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FeedIDs: []int64{3}},
+	})
+	require.NoError(t, err)
+	spec := decodePanel(t, res)
+	group := spec.Sections[0].Groups[0]
+	require.Equal(t, "marked", group.Toggle.Key)
+	require.False(t, group.Toggle.Checked)
+	require.Equal(t, "feedPanel", group.Toggle.Action.Action)
+
+	// 面板开关写入：带 {marked: true} -> 落库 + toast + decorations 刷新
+	res, err = invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FeedIDs: []int64{3}},
+		Params:    map[string]any{"marked": true},
+	})
+	require.NoError(t, err)
+	require.Equal(t, plugin.ResultKindToast, res.Kind)
+	require.Contains(t, res.Message, "已将该订阅标记为 R18")
+	require.Contains(t, res.Refresh, "decorations")
+	require.True(t, markedSet(t, store)["3"])
+
+	res, err = invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FeedIDs: []int64{3}},
+	})
+	require.NoError(t, err)
+	require.True(t, decodePanel(t, res).Sections[0].Groups[0].Toggle.Checked)
+
+	res, err = invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FeedIDs: []int64{3}},
+		Params:    map[string]any{"marked": false},
+	})
+	require.NoError(t, err)
+	require.Contains(t, res.Message, "已取消该订阅的 R18 标记")
+	require.False(t, markedSet(t, store)["3"])
+
+	// 未选订阅报错
+	_, err = invoke.Invoke(context.Background(), plugin.InvokeRequest{})
+	require.Error(t, err)
+}
+
+func TestFolderPanel_部分标记与全部标记取消(t *testing.T) {
+	feeds := []plugin.HostFeed{
+		{ID: "1", Title: "A", FolderID: "1"},
+		{ID: "2", Title: "B", FolderID: "2"},
+		{ID: "3", Title: "C", FolderID: "3"},
+		{ID: "4", Title: "D", FolderID: "9"},
+	}
+	folders := []plugin.HostFolder{
+		{ID: "1", Name: "根"},
+		{ID: "2", Name: "子", ParentID: "1"},
+		{ID: "3", Name: "孙", ParentID: "2"},
+		{ID: "9", Name: "别的根"},
+	}
+	p, store, _ := newPluginWithFolders(feeds, folders, `["2"]`)
+	invoke := findAction(t, p, "folderPanel")
+
+	res, err := invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FolderID: ptrInt64(1)},
+	})
+	require.NoError(t, err)
+	spec := decodePanel(t, res)
+	section := spec.Sections[0]
+	group := section.Groups[0]
+	require.False(t, group.Toggle.Checked, "只标记 1/3 时开关视为未全部开启")
+	require.Contains(t, section.Description.Literal, "共 3 个订阅")
+	require.Contains(t, section.Description.Literal, "其中 1 个已标记")
+	require.Empty(t, group.Description.Literal, "说明放段级，开关关闭折叠组时也始终可见")
+	require.Equal(t, "已标记 1 / 3", group.Badges[0].Label.Literal)
+	require.Empty(t, group.Actions)
+	require.Len(t, section.Actions, 2)
+	require.Equal(t, "mark-all", section.Actions[0].ID)
+	require.Equal(t, true, section.Actions[0].Params["marked"])
+	require.Equal(t, "unmark-all", section.Actions[1].ID)
+	require.Equal(t, false, section.Actions[1].Params["marked"])
+
+	// 开关打开：补标剩余两个，包含子/孙文件夹里的订阅，不碰外部 feed
+	res, err = invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FolderID: ptrInt64(1)},
+		Params:    map[string]any{"marked": true},
+	})
+	require.NoError(t, err)
+	require.Equal(t, plugin.ResultKindToast, res.Kind)
+	require.Contains(t, res.Refresh, "decorations")
+	marked := markedSet(t, store)
+	require.True(t, marked["1"] && marked["2"] && marked["3"])
+	require.False(t, marked["4"])
+
+	res, err = invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FolderID: ptrInt64(1)},
+	})
+	require.NoError(t, err)
+	section = decodePanel(t, res).Sections[0]
+	group = section.Groups[0]
+	require.True(t, group.Toggle.Checked)
+	require.Contains(t, section.Description.Literal, "已全部标记")
+	require.Empty(t, section.Actions)
+
+	// 开关关闭：全部取消
+	res, err = invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FolderID: ptrInt64(1)},
+		Params:    map[string]any{"marked": false},
+	})
+	require.NoError(t, err)
+	require.Contains(t, res.Message, "已取消文件夹（含子文件夹）下 3 个订阅的 R18 标记")
+	require.False(t, markedSet(t, store)["1"])
+
+	// 未选文件夹报错
+	_, err = invoke.Invoke(context.Background(), plugin.InvokeRequest{})
+	require.Error(t, err)
+}
+
+func TestFolderPanel_空文件夹(t *testing.T) {
+	feeds := []plugin.HostFeed{{ID: "3", Title: "C", FolderID: "2"}}
+	p, _, _ := newPlugin(feeds, "")
+	invoke := findAction(t, p, "folderPanel")
+
+	res, err := invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FolderID: ptrInt64(1)},
+	})
+	require.NoError(t, err)
+	section := decodePanel(t, res).Sections[0]
+	group := section.Groups[0]
+	require.Nil(t, group.Toggle, "空文件夹不显示开关")
+	require.Empty(t, section.Description.Literal)
+	require.Contains(t, group.Description.Literal, "没有订阅")
+
+	res, err = invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FolderID: ptrInt64(1)},
+		Params:    map[string]any{"marked": true},
+	})
+	require.NoError(t, err)
+	require.Equal(t, plugin.ResultKindToast, res.Kind)
+	require.Contains(t, res.Message, "没有订阅")
 }
