@@ -12,11 +12,16 @@ import (
 )
 
 type fakeHost struct {
-	feeds []plugin.HostFeed
+	feeds   []plugin.HostFeed
+	folders []plugin.HostFolder
 }
 
 func (h *fakeHost) HostFeeds(_ context.Context) ([]plugin.HostFeed, error) {
 	return h.feeds, nil
+}
+
+func (h *fakeHost) HostFolders(_ context.Context) ([]plugin.HostFolder, error) {
+	return h.folders, nil
 }
 
 type fakeStore struct {
@@ -74,12 +79,16 @@ func (f *fakeSettings) Delete(_ context.Context, key string) error {
 }
 
 func newPlugin(feeds []plugin.HostFeed, marked string) (*Plugin, *fakeStore, *fakeSettings) {
+	return newPluginWithFolders(feeds, nil, marked)
+}
+
+func newPluginWithFolders(feeds []plugin.HostFeed, folders []plugin.HostFolder, marked string) (*Plugin, *fakeStore, *fakeSettings) {
 	store := &fakeStore{values: map[string]string{}}
 	if marked != "" {
 		store.values[collection+"/"+markedKey] = marked
 	}
 	settings := &fakeSettings{values: map[string]string{}}
-	p := New(&fakeHost{feeds: feeds}, store)
+	p := New(&fakeHost{feeds: feeds, folders: folders}, store)
 	p.ConfigureSettings(settings)
 	return p, store, settings
 }
@@ -186,13 +195,20 @@ func TestMarkFeed_标记与取消(t *testing.T) {
 	require.True(t, marked["12"])
 }
 
-func TestMarkFolder_只影响该文件夹直接订阅(t *testing.T) {
+func TestMarkFolder_包含子文件夹订阅(t *testing.T) {
 	feeds := []plugin.HostFeed{
 		{ID: "1", Title: "A", FolderID: "1"},
-		{ID: "2", Title: "B", FolderID: "1"},
-		{ID: "3", Title: "C", FolderID: "2"},
+		{ID: "2", Title: "B", FolderID: "2"},
+		{ID: "3", Title: "C", FolderID: "3"},
+		{ID: "4", Title: "D", FolderID: "4"},
 	}
-	p, store, _ := newPlugin(feeds, "")
+	folders := []plugin.HostFolder{
+		{ID: "1", Name: "根"},
+		{ID: "2", Name: "子", ParentID: "1"},
+		{ID: "3", Name: "孙", ParentID: "2"},
+		{ID: "4", Name: "别的根"},
+	}
+	p, store, _ := newPluginWithFolders(feeds, folders, "")
 	invoke := findAction(t, p, "markFolder")
 
 	res, err := invoke.Invoke(context.Background(), plugin.InvokeRequest{
@@ -203,7 +219,8 @@ func TestMarkFolder_只影响该文件夹直接订阅(t *testing.T) {
 	marked := markedSet(t, store)
 	require.True(t, marked["1"])
 	require.True(t, marked["2"])
-	require.False(t, marked["3"])
+	require.True(t, marked["3"], "子文件夹里的订阅也要标记")
+	require.False(t, marked["4"])
 
 	unmark := findAction(t, p, "unmarkFolder")
 	_, err = unmark.Invoke(context.Background(), plugin.InvokeRequest{
@@ -214,6 +231,29 @@ func TestMarkFolder_只影响该文件夹直接订阅(t *testing.T) {
 	require.False(t, marked["1"])
 	require.False(t, marked["2"])
 	require.False(t, marked["3"])
+	require.False(t, marked["4"])
+}
+
+func TestFolderDescendantIDs_文件夹成环不死循环(t *testing.T) {
+	feeds := []plugin.HostFeed{
+		{ID: "1", Title: "A", FolderID: "1"},
+		{ID: "2", Title: "B", FolderID: "2"},
+	}
+	folders := []plugin.HostFolder{
+		{ID: "1", Name: "A", ParentID: "2"},
+		{ID: "2", Name: "B", ParentID: "1"},
+	}
+	p, store, _ := newPluginWithFolders(feeds, folders, "")
+	invoke := findAction(t, p, "markFolder")
+
+	res, err := invoke.Invoke(context.Background(), plugin.InvokeRequest{
+		Selection: plugin.Selection{FolderID: ptrInt64(1)},
+	})
+	require.NoError(t, err)
+	require.Contains(t, res.Refresh, "decorations")
+	marked := markedSet(t, store)
+	require.True(t, marked["1"])
+	require.True(t, marked["2"])
 }
 
 func TestFolderAction_空文件夹返回提示(t *testing.T) {

@@ -30,6 +30,7 @@ const (
 // Host 是插件对宿主只读数据 API 的最小依赖面（*sdk.Host 天然满足）。
 type Host interface {
 	HostFeeds(ctx context.Context) ([]plugin.HostFeed, error)
+	HostFolders(ctx context.Context) ([]plugin.HostFolder, error)
 }
 
 // Store 是插件对自身 KV 存储的最小依赖面（*sdk.Data 天然满足）。
@@ -69,7 +70,7 @@ func (p *Plugin) Meta() plugin.Meta {
 	return plugin.Meta{
 		ID:             pluginID,
 		Name:           "R18 保护",
-		Description:    "标为 R18 的订阅在列表里整卡模糊；右键订阅或文件夹即可标记 / 取消标记。",
+		Description:    "标为 R18 的订阅在列表里整卡模糊；右键订阅或文件夹（含子文件夹）即可标记 / 取消标记。",
 		Version:        pluginVersion,
 		SDKVersion:     sdkVersion,
 		MinHostVersion: minHostVersion,
@@ -309,7 +310,38 @@ func (a *action) invokeFeed(ctx context.Context, req plugin.InvokeRequest, mark 
 	}, nil
 }
 
-// invokeFolder 把文件夹下的直接订阅批量标记 / 取消标记。
+// folderDescendantIDs 返回目标文件夹及其全部子孙文件夹 ID；带 visited 防环。
+func (p *Plugin) folderDescendantIDs(ctx context.Context, rootID string) (map[string]bool, error) {
+	ids := map[string]bool{rootID: true}
+	if p.host == nil {
+		return ids, nil
+	}
+	folders, err := p.host.HostFolders(ctx)
+	if err != nil {
+		return nil, err
+	}
+	children := make(map[string][]string, len(folders))
+	for _, folder := range folders {
+		if folder.ParentID != "" {
+			children[folder.ParentID] = append(children[folder.ParentID], folder.ID)
+		}
+	}
+	queue := []string{rootID}
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+		for _, child := range children[current] {
+			if ids[child] {
+				continue
+			}
+			ids[child] = true
+			queue = append(queue, child)
+		}
+	}
+	return ids, nil
+}
+
+// invokeFolder 把文件夹（含全部子文件夹）下的订阅批量标记 / 取消标记。
 func (a *action) invokeFolder(ctx context.Context, req plugin.InvokeRequest, mark bool) (plugin.InvokeResult, error) {
 	if req.Selection.FolderID == nil {
 		return plugin.InvokeResult{}, errors.New("请先选择文件夹")
@@ -318,20 +350,24 @@ func (a *action) invokeFolder(ctx context.Context, req plugin.InvokeRequest, mar
 	if a.p.host == nil {
 		return plugin.InvokeResult{}, errors.New("宿主通道不可用，请重启插件后重试")
 	}
+	folderIDs, err := a.p.folderDescendantIDs(ctx, folderID)
+	if err != nil {
+		return plugin.InvokeResult{}, err
+	}
 	feeds, err := a.p.host.HostFeeds(ctx)
 	if err != nil {
 		return plugin.InvokeResult{}, err
 	}
 	var folderFeeds []plugin.HostFeed
 	for _, feed := range feeds {
-		if feed.FolderID == folderID {
+		if folderIDs[feed.FolderID] {
 			folderFeeds = append(folderFeeds, feed)
 		}
 	}
 	if len(folderFeeds) == 0 {
 		return plugin.InvokeResult{
 			Kind:    plugin.ResultKindToast,
-			Message: "该文件夹下没有订阅，未做改动",
+			Message: "该文件夹及子文件夹下没有订阅，未做改动",
 			Level:   "warning",
 		}, nil
 	}
@@ -358,9 +394,9 @@ func (a *action) invokeFolder(ctx context.Context, req plugin.InvokeRequest, mar
 	}
 	var message string
 	if mark {
-		message = fmt.Sprintf("已将文件夹下 %d 个订阅标记为 R18", count)
+		message = fmt.Sprintf("已将文件夹（含子文件夹）下 %d 个订阅标记为 R18", count)
 	} else {
-		message = fmt.Sprintf("已取消文件夹下 %d 个订阅的 R18 标记", count)
+		message = fmt.Sprintf("已取消文件夹（含子文件夹）下 %d 个订阅的 R18 标记", count)
 	}
 	return plugin.InvokeResult{
 		Kind:    plugin.ResultKindToast,

@@ -6,7 +6,7 @@
   "minHostVersion": "1.4.9-dev.55",
   "transport": "http",
   "entrypoint": "./r18guard",
-  "description": "标为 R18 的订阅在列表里整卡模糊；右键订阅或文件夹即可标记 / 取消标记。",
+  "description": "标为 R18 的订阅在列表里整卡模糊；右键订阅或文件夹（含子文件夹）即可标记 / 取消标记。",
   "author": "Krss",
   "icon": "icon.svg",
   "capabilities": [
