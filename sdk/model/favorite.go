@@ -59,6 +59,9 @@ type Favorite struct {
 	// SourceMeta 适配器自己留的 JSON（如 B站收藏夹 id/aid、知乎收藏夹 id、X tweet id），
 	// 取消收藏时按它回原平台操作。
 	SourceMeta string
+	// Stats 是来源插件随条目返回的结构化计数（点赞/收藏/转发/评论等），JSON 原文落库；
+	// 空串表示无统计数据。条目同步时插件未返回则保留本地旧值。
+	Stats      string
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }
