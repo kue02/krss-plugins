@@ -717,6 +717,9 @@ func (s *server) capabilities() []string {
 	if _, ok := s.plugin.(plugin.CommentProvider); ok {
 		caps = append(caps, "comments-provider")
 	}
+	if _, ok := s.plugin.(plugin.FavoriteSourceProvider); ok {
+		caps = append(caps, "favorite-source")
+	}
 	return caps
 }
 

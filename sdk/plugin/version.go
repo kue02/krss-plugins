@@ -6,6 +6,15 @@ package plugin
 // `sdk/vX.Y.Z`（见 docs/plugins/README.md「SDK 怎么引用」）。打这个 tag 时，
 // 本常量必须与 tag 中的版本号一致；SDK 有破坏性改动就 bump minor/major。
 //
+// 0.2.0：
+//   - FavoriteSourceProvider 升级：PullFavorites 改为 FavoritePullRequest（sourceId/accountId/cursor）；
+//     FavoriteSourceDescriptor 新增 CredentialSite / LoginSite / SupportsPublicAccounts / SupportsScopes / CookieHint；
+//     FavoriteItem 新增 AuthorURL / Content / Meta / Stats（FavoriteStats 展示元数据）；
+//     FavoriteList 新增 Truncated / Warnings；FavoriteRef 新增 AccountID / Meta；新增结构化 FavoriteError；
+//   - 新增可选扩展点：FavoriteScopeProvider（收藏夹/列表范围分页）、FavoriteContentProvider（详情正文/音频）、
+//     FavoritePublicAccountProvider（公开主页账号解析/刷新/拉取）；NewCapabilityHost 为 FavoriteSourceProvider
+//     自动注册 favorites.sync / favorites.write 能力 handler；/meta capabilities 自动补 favorite-source；
+//   - Host 新增 CredentialAccounts / CredentialsForAccount（多账号凭证库）与 RSSHubConfig（宿主 RSSHub 配置）。
 // 0.1.7：
 //   - translate.text 权限词、ProviderKindTranslate 与 TranslateRequest/TranslateResponse，
 //     支持外部插件提供翻译通道；credentials 权限词（PermissionCredentials）与宿主凭证库能力；
@@ -34,4 +43,4 @@ package plugin
 //     插件提供评论数据、宿主内置评论区统一渲染。
 //   旧插件 / 旧宿主不声明相应能力则完全不受影响，全部向后兼容新增。
 // 上一发布 tag：sdk/v0.1.6。
-const SDKVersion = "0.1.7"
+const SDKVersion = "0.2.0"

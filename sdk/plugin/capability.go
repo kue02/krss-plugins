@@ -208,6 +208,16 @@ func NewCapabilityHost(ctx context.Context, p Plugin, pluginID string) (*Capabil
 			regErrs = append(regErrs, err)
 		}
 	}
+	// FavoriteSourceProvider 自动登记 favorites.sync / favorites.write：拉取 / 范围 / 正文 / 公开账号走 sync，
+	// 取消收藏 / 解析公开账号走 write（插件作者无需手写 CapabilityProvider；见 favorite_capability.go）。
+	if fp, ok := p.(FavoriteSourceProvider); ok && fp != nil {
+		if err := registrar.Register(PermissionFavoritesSync, favoriteSyncCapabilityHandler(fp)); err != nil {
+			regErrs = append(regErrs, err)
+		}
+		if err := registrar.Register(PermissionFavoritesWrite, favoriteWriteCapabilityHandler(fp)); err != nil {
+			regErrs = append(regErrs, err)
+		}
+	}
 	host.entries = registrar.entries
 	if len(regErrs) > 0 {
 		return host, fmt.Errorf("plugin %s: 注册能力失败: %w", pluginID, errors.Join(regErrs...))
