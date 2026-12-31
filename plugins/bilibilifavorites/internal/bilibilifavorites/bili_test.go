@@ -63,6 +63,27 @@ func TestBiliError(t *testing.T) {
 	require.Nil(t, biliError(0, ""))
 }
 
+func TestBilibiliStatusError(t *testing.T) {
+	require.Equal(t, plugin.FavoriteErrorRiskControl, bilibiliStatusError(412).Code)
+	require.Equal(t, plugin.FavoriteErrorRiskControl, bilibiliStatusError(403).Code)
+	require.Equal(t, plugin.FavoriteErrorLoginRequired, bilibiliStatusError(401).Code)
+	require.Equal(t, plugin.FavoriteErrorRateLimited, bilibiliStatusError(429).Code)
+	require.Nil(t, bilibiliStatusError(200))
+}
+
+func TestDecodeStatusError(t *testing.T) {
+	// 412 风控：先按传输层拦截，不再解信封。
+	resp := plugin.NetResponse{Status: 412, Body: `{"code":0}`}
+	_, fe := decode(resp)
+	require.Equal(t, plugin.FavoriteErrorRiskControl, fe.Code)
+
+	// 200 + 信封 code 0：正常出数据。
+	ok := plugin.NetResponse{Status: 200, Body: `{"code":0,"data":{}}`}
+	data, fe2 := decode(ok)
+	require.Nil(t, fe2)
+	require.NotNil(t, data)
+}
+
 func TestPullFavoriteScope_FolderPage(t *testing.T) {
 	var req plugin.NetRequest
 	p := New(&fakeHost{

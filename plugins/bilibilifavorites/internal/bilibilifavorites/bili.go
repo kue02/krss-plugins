@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"sort"
@@ -88,6 +89,22 @@ type biliResourceMeta struct {
 	SeasonID    int64  `json:"seasonId,omitempty"`
 	SeasonTitle string `json:"seasonTitle,omitempty"`
 	Kind        string `json:"kind,omitempty"`
+}
+
+// bilibiliStatusError 按 HTTP 传输层状态码归一化错误（口径对齐旧宿主
+// favorite_bilibili_progressive.go 的 bilibiliRiskError）：412/403 风控、401 未登录、429 限流。
+func bilibiliStatusError(status int) *plugin.FavoriteError {
+	switch status {
+	case http.StatusPreconditionFailed, http.StatusForbidden:
+		return plugin.NewFavoriteError(plugin.FavoriteErrorRiskControl,
+			fmt.Sprintf("B 站接口返回 HTTP %d，已放慢拉取节奏，请稍后再试", status), 0)
+	case http.StatusUnauthorized:
+		return plugin.NewFavoriteError(plugin.FavoriteErrorLoginRequired, "B 站 Cookie 未登录或已过期", 0)
+	case http.StatusTooManyRequests:
+		return plugin.NewFavoriteError(plugin.FavoriteErrorRateLimited, "B 站请求被限流，请稍后再试", 0)
+	default:
+		return nil
+	}
 }
 
 // biliError 按 B 站 code 归一化错误。

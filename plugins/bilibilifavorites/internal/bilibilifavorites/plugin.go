@@ -177,6 +177,9 @@ func (p *Plugin) wbiKey(ctx context.Context, cookie string) (string, error) {
 
 // decode 解包 B 站响应并做 code 归类。
 func decode(resp plugin.NetResponse) (json.RawMessage, *plugin.FavoriteError) {
+	if fe := bilibiliStatusError(resp.Status); fe != nil {
+		return nil, fe
+	}
 	var env biliEnvelope
 	if err := json.Unmarshal([]byte(resp.Body), &env); err != nil {
 		return nil, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "解析 B 站响应失败: "+err.Error(), 0)
@@ -463,6 +466,9 @@ func (p *Plugin) RemoveFavorite(ctx context.Context, _ string, ref plugin.Favori
 	resp, err := p.do(ctx, "POST", "/x/v3/fav/resource/batch-del", cookie, form.Encode())
 	if err != nil {
 		return err
+	}
+	if fe := bilibiliStatusError(resp.Status); fe != nil {
+		return fe
 	}
 	var result biliEnvelope
 	if json.Unmarshal([]byte(resp.Body), &result) != nil {
