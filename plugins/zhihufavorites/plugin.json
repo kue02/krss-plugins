@@ -1,0 +1,83 @@
+{
+  "id": "zhihufavorites",
+  "name": "知乎收藏",
+  "version": "0.0.1",
+  "transport": "http",
+  "entrypoint": "./zhihufavorites",
+  "capabilities": [
+    "favorite-source"
+  ],
+  "permissions": [
+    "network",
+    "settings",
+    "credentials",
+    "favorites.sync",
+    "favorites.write"
+  ],
+  "description": "拉取知乎收藏夹、赞同与划线，支持取消收藏 / 取消赞同；可订阅公开用户收藏夹",
+  "author": "Krss",
+  "icon": "icon.svg",
+  "network": {
+    "hosts": [
+      "www.zhihu.com",
+      "api.zhihu.com",
+      "zhuanlan.zhihu.com",
+      "pic1.zhimg.com",
+      "pic.zhimg.com"
+    ],
+    "requestHeaders": [
+      "x-zse-93",
+      "x-zse-96"
+    ]
+  },
+  "credentialSites": [
+    "zhihu"
+  ],
+  "settings": {
+    "version": 1,
+    "groups": [
+      {
+        "id": "zhihu",
+        "title": "知乎收藏",
+        "fields": [
+          {
+            "type": "credential",
+            "key": "cookie",
+            "label": "知乎 Cookie（可选）",
+            "site": "zhihu",
+            "field": "cookie",
+            "secret": true,
+            "multiline": true,
+            "rows": 2,
+            "placeholder": "z_c0=...; d_c0=...",
+            "help": "需要登录后才能拉取自己的收藏夹 / 赞同 / 划线；粘贴浏览器 Cookie（需包含 z_c0、d_c0）。Cookie 只保存在本机设置，仅随请求发往 zhihu.com。"
+          }
+        ],
+        "actions": [
+          {
+            "id": "login.start",
+            "label": "扫码登录",
+            "style": "secondary",
+            "result": "qr",
+            "pollAction": "login.poll",
+            "loginSite": "zhihu"
+          },
+          {
+            "id": "cookie.clear",
+            "label": "清除 Cookie",
+            "style": "danger",
+            "confirm": {
+              "title": "清除知乎 Cookie？",
+              "body": "将删除凭证库中知乎的全部已保存账号，收藏会回到未登录状态。",
+              "danger": true
+            },
+            "result": "toast",
+            "clearsCredential": "zhihu"
+          }
+        ]
+      }
+    ]
+  },
+  "sdkVersion": "0.2.0",
+  "minHostVersion": "1.4.9-dev.54"
+}
