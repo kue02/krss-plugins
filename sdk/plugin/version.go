@@ -15,6 +15,7 @@ package plugin
 //     FavoritePublicAccountProvider（公开主页账号解析/刷新/拉取）；NewCapabilityHost 为 FavoriteSourceProvider
 //     自动注册 favorites.sync / favorites.write 能力 handler；/meta capabilities 自动补 favorite-source；
 //   - Host 新增 CredentialAccounts / CredentialsForAccount（多账号凭证库）与 RSSHubConfig（宿主 RSSHub 配置）。
+//
 // 0.1.7：
 //   - translate.text 权限词、ProviderKindTranslate 与 TranslateRequest/TranslateResponse，
 //     支持外部插件提供翻译通道；credentials 权限词（PermissionCredentials）与宿主凭证库能力；
@@ -41,6 +42,17 @@ package plugin
 //   - 写权限词 entries:write / folders:write / filters:write，feeds:write 扩为通用订阅写；
 //   - comments.provider 权限词 + CommentProvider 契约（CommentPage / CommentItem / CommentError 等），
 //     插件提供评论数据、宿主内置评论区统一渲染。
-//   旧插件 / 旧宿主不声明相应能力则完全不受影响，全部向后兼容新增。
+//     旧插件 / 旧宿主不声明相应能力则完全不受影响，全部向后兼容新增。
+//
+// SDKMinCompatibleVersion 宿主 SDK 向后兼容的最低插件声明版本（SemVer 0.x 窗口基线）。
+//
+// 0.x 阶段的兼容口径：插件声明的 sdkVersion 落在 [SDKMinCompatibleVersion, SDKVersion]
+// 窗口内即视为兼容（同 major 0、要求版本不高于宿主）；低于基线的插件按不兼容拒绝。
+// 0.2.0 相对 0.1.7 对非收藏插件为纯增量兼容（新能力/新字段均为可选，旧插件不声明即不受影响），
+// 因此把基线放在 0.1.7；0.1.0 等更早的旧插件仍按 sdk_minor 拒绝。
+//
 // 上一发布 tag：sdk/v0.1.6。
-const SDKVersion = "0.2.0"
+const (
+	SDKVersion              = "0.2.0"
+	SDKMinCompatibleVersion = "0.1.7"
+)
