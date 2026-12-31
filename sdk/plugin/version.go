@@ -14,7 +14,8 @@ package plugin
 //   - 新增可选扩展点：FavoriteScopeProvider（收藏夹/列表范围分页）、FavoriteContentProvider（详情正文/音频）、
 //     FavoritePublicAccountProvider（公开主页账号解析/刷新/拉取）；NewCapabilityHost 为 FavoriteSourceProvider
 //     自动注册 favorites.sync / favorites.write 能力 handler；/meta capabilities 自动补 favorite-source；
-//   - Host 新增 CredentialAccounts / CredentialsForAccount（多账号凭证库）与 RSSHubConfig（宿主 RSSHub 配置）。
+//   - Host 新增 CredentialAccounts / CredentialsForAccount（多账号凭证库）与 RSSHubConfig（宿主 RSSHub 配置）；
+//   - network.requestHeaders 允许显式声明 authorization（插件向第三方 API 出示自己的凭证，宿主不注入自身身份；未声明仍丢弃）。
 //
 // 0.1.7：
 //   - translate.text 权限词、ProviderKindTranslate 与 TranslateRequest/TranslateResponse，
