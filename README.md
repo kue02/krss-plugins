@@ -3,6 +3,37 @@
 这里是 Krss 的**官方插件仓库**。插件用 Go 编写，依赖公共 SDK
 `github.com/kue02/krss/sdk`，编译成独立可执行文件，由 Krss 以外部插件方式加载。
 
+## 插件列表
+
+当前 15 个官方插件，在 Krss「设置 → 插件 → 发现」里一键安装 / 更新（各插件的版本、安装包与签名以 [`registry.json`](registry.json) 为准）：
+
+| 插件 | id | 说明 |
+| --- | --- | --- |
+| [Bark 推送](plugins/bark/README.md) | `bark` | 把订阅条目推送到手机（Bark） |
+| [B 站评论](plugins/bilicomments/README.md) | `bilicomments` | 作为 Krss 的 B 站评论来源，向宿主内置评论区提供视频评论数据 |
+| [Cloudflare 隧道](plugins/cloudflare-tunnel/README.md) | `cloudflare-tunnel` | 通过 Cloudflare Tunnel 把本机 Krss 开放到外网（临时隧道或自有域名） |
+| [DeepL 翻译](plugins/deepl/README.md) | `deepl` | 用 DeepL API 作为 Krss 的翻译通道（支持 Free / Pro 套餐） |
+| [GitHub 头像](plugins/githubavatar/README.md) | `githubavatar` | 显示 GitHub 作者头像与仓库项目头像，可设置主头像与订阅图标右下角小徽标 |
+| [Miniflux 适配](plugins/miniflux/README.md) | `miniflux` | 把 Miniflux 实例的订阅与条目双向同步到 Krss（含回写已读 / 星标、新建 / 修改 / 删除订阅） |
+| [纸感屏幕](plugins/paper-screen/README.md) | `paper-screen` | 把整页界面调成纸质观感：色调、纸纹颗粒、压暗与灰度 |
+| [Google Reader API、Fever API 适配](plugins/reader-api/README.md) | `reader-api` | 把 Krss 开放为 Google Reader API 与 Fever API 服务端，供 Reeder、NetNewsWire、ReadYou 等第三方阅读器连接 |
+| [RSSHub 适配](plugins/rsshub/README.md) | `rsshub` | 用 RSSHub 路由抓取没有原生 RSS 的站点 |
+| [只读分享链接](plugins/share-links/README.md) | `share-links` | 把视图、文件夹或订阅组合成匿名只读网页、JSON 与 Atom 链接 |
+| [Tailscale](plugins/tailscale/README.md) | `tailscale` | 通过 Tailscale 内网 HTTPS 或 Funnel 公网访问 Krss |
+| [VS Code 主题商店](plugins/vscode-theme-store/README.md) | `vscode-theme-store` | 从 VS Code Marketplace 搜索配色主题，一键导入到主题库 |
+| [微信公众号正文](plugins/wechatread/README.md) | `wechatread` | 抓取公众号文章正文并提供原文渲染 |
+| [YouTube 评论](plugins/youtubecomments/README.md) | `youtubecomments` | 在视频详情页显示 YouTube 视频评论 |
+| [知乎评论](plugins/zhihucomments/README.md) | `zhihucomments` | 提供知乎文章 / 回答 / 想法的评论数据（需登录），由宿主内置评论区渲染 |
+
+### 插件包
+
+| 插件包 | id | 成员 |
+| --- | --- | --- |
+| [开箱即用](bundles/starter.json) | `starter` | B 站评论、YouTube 评论、知乎评论、RSSHub 适配、GitHub 头像 |
+| [YYDS！必装](bundles/yyds.json) | `yyds` | B 站评论、YouTube 评论、RSSHub 适配、GitHub 头像、纸感屏幕 |
+
+`plugins/hello-menu/` 是最小示例插件（「打个招呼」），只作写插件的模板，不进 `registry.json`。
+
 ## 目录
 
 ```
@@ -127,7 +158,7 @@ python3 scripts/gen-registry.py            # 生成
 
 ## 本地开发
 
-SDK 随 Krss 仓 `sdk/` 以子目录 module 发布（tag 形如 `sdk/vX.Y.Z`）。SDK 已发版后直接：
+SDK 随 Krss 仓 `sdk/` 以子目录 module 发布（tag 形如 `sdk/vX.Y.Z`，当前最新已发布 tag 为 `sdk/v0.1.6`）。等 SDK 0.1.7 的 tag 发出后，第三方插件直接：
 
 ```bash
 go get github.com/kue02/krss/sdk@v0.1.7
