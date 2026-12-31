@@ -198,5 +198,5 @@ func TestMeta_与Manifest一致(t *testing.T) {
 	require.Len(t, providers, 1)
 	require.Equal(t, plugin.ProviderKindTranslate, providers[0].Kind)
 	require.Equal(t, "google", providers[0].ID)
-	require.Equal(t, "Google 翻译", providers[0].Label)
+	require.Equal(t, "Google 翻译（FREE）", providers[0].Label)
 }

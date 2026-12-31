@@ -245,5 +245,5 @@ func TestMeta_与Manifest一致(t *testing.T) {
 	providers := p.Providers()
 	require.Len(t, providers, 1)
 	require.Equal(t, "bilibili", providers[0].ID)
-	require.Equal(t, "B 站翻译", providers[0].Label)
+	require.Equal(t, "B 站翻译（FREE）", providers[0].Label)
 }

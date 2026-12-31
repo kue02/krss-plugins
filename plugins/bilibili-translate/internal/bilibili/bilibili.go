@@ -54,7 +54,7 @@ func New(net NetClient) *Plugin { return &Plugin{net: net} }
 func (p *Plugin) Meta() plugin.Meta {
 	return plugin.Meta{
 		ID:             pluginID,
-		Name:           "B 站翻译",
+		Name:           "B 站翻译（FREE）",
 		Description:    "免密钥的 B 站翻译通道（由插件经宿主代抓出网）",
 		Version:        pluginVersion,
 		SDKVersion:     sdkVersion,
@@ -79,7 +79,7 @@ func (p *Plugin) Providers() []plugin.ProviderDescriptor {
 	return []plugin.ProviderDescriptor{{
 		Kind:  plugin.ProviderKindTranslate,
 		ID:    providerID,
-		Label: "B 站翻译",
+		Label: "B 站翻译（FREE）",
 		Caps:  []string{plugin.PermissionTranslateText},
 	}}
 }
