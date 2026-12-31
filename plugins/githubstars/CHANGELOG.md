@@ -11,5 +11,5 @@
 - 最新 release 经插件 KV（`release_cache`）增量缓存：每轮最多补 50 个、并发 2，限流耗尽只停止本轮补充。
 - 正文解析：仓库 README（html+json）；Gist 各文件按文件名分节拼 HTML。
 - 取消收藏：仓库 `DELETE /user/starred/:owner/:repo`；Gist `DELETE /gists/:id/star`。
-- 结构化错误归类：未授权 / 失效 `login_required`、不存在 `not_found`、限流 `rate_limited`、其余 `other`。
+- 结构化错误归类：未授权 / 失效 `login_required`、不存在 `not_found`、限流 `rate_limited`（按 `Retry-After` / `X-RateLimit-Reset` 回填建议等待秒数）、其余 `other`。
 - 构建 SDK `0.2.0`，最低宿主 `1.4.9-dev.54`。

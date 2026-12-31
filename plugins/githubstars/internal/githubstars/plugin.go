@@ -174,6 +174,24 @@ func classify(status int, msg string) *plugin.FavoriteError {
 	}
 }
 
+// classifyResponse 按响应归一化错误；429 / 403 限流时回填 RetryAfterSeconds。
+// 403 且限流头表明额度耗尽（Remaining:0 或带 Reset）归为 rate_limited；其余 403 仍按登录失效处理。
+func classifyResponse(resp plugin.NetResponse, msg string) *plugin.FavoriteError {
+	retryAfter := retryAfterSeconds(resp)
+	switch resp.Status {
+	case http.StatusTooManyRequests:
+		return plugin.NewFavoriteError(plugin.FavoriteErrorRateLimited, "GitHub 请求被限流，请稍后再试", retryAfter)
+	case http.StatusForbidden:
+		exhausted := strings.TrimSpace(resp.Headers["x-ratelimit-remaining"]) == "0" || retryAfter > 0
+		if exhausted {
+			return plugin.NewFavoriteError(plugin.FavoriteErrorRateLimited, msg, retryAfter)
+		}
+		return plugin.NewFavoriteError(plugin.FavoriteErrorLoginRequired, msg, 0)
+	default:
+		return classify(resp.Status, msg)
+	}
+}
+
 // pageOfCursor 把游标解析成页码，空游标 = 第 1 页。
 func pageOfCursor(cursor string) int {
 	if n, err := strconv.Atoi(strings.TrimSpace(cursor)); err == nil && n > 0 {
@@ -231,7 +249,7 @@ func (p *Plugin) pullRepos(ctx context.Context, token string, page int) (plugin.
 	if err != nil {
 		return plugin.FavoriteScopePage{}, err
 	}
-	if fe := classify(resp.Status, fmt.Sprintf("GitHub 星标仓库接口返回 HTTP %d", resp.Status)); fe != nil {
+	if fe := classifyResponse(resp, fmt.Sprintf("GitHub 星标仓库接口返回 HTTP %d", resp.Status)); fe != nil {
 		return plugin.FavoriteScopePage{}, fe
 	}
 	var entries []starredEntry
@@ -273,7 +291,7 @@ func (p *Plugin) pullGists(ctx context.Context, token string, page int) (plugin.
 	if err != nil {
 		return plugin.FavoriteScopePage{}, err
 	}
-	if fe := classify(resp.Status, fmt.Sprintf("GitHub 星标 Gist 接口返回 HTTP %d", resp.Status)); fe != nil {
+	if fe := classifyResponse(resp, fmt.Sprintf("GitHub 星标 Gist 接口返回 HTTP %d", resp.Status)); fe != nil {
 		return plugin.FavoriteScopePage{}, fe
 	}
 	var gists []ghGist
@@ -431,10 +449,10 @@ func (p *Plugin) fetchLatestRelease(ctx context.Context, fullName string) (tag, 
 		return "", "", "", false, nil
 	case http.StatusForbidden, http.StatusTooManyRequests:
 		remaining := strings.TrimSpace(resp.Headers["x-ratelimit-remaining"])
-		exhausted = remaining == "0"
-		return "", "", "", exhausted, classify(resp.Status, "GitHub release 接口被限流")
+		exhausted = remaining == "0" || retryAfterSeconds(resp) > 0
+		return "", "", "", exhausted, classifyResponse(resp, "GitHub release 接口被限流")
 	default:
-		if fe := classify(resp.Status, fmt.Sprintf("GitHub release 接口返回 HTTP %d", resp.Status)); fe != nil {
+		if fe := classifyResponse(resp, fmt.Sprintf("GitHub release 接口返回 HTTP %d", resp.Status)); fe != nil {
 			return "", "", "", false, fe
 		}
 	}
@@ -470,7 +488,7 @@ func (p *Plugin) RemoveFavorite(ctx context.Context, _ string, ref plugin.Favori
 		if err != nil {
 			return err
 		}
-		if fe := classify(resp.Status, fmt.Sprintf("取消 Gist 星标失败 HTTP %d", resp.Status)); fe != nil {
+		if fe := classifyResponse(resp, fmt.Sprintf("取消 Gist 星标失败 HTTP %d", resp.Status)); fe != nil {
 			return fe
 		}
 		return nil
@@ -486,7 +504,7 @@ func (p *Plugin) RemoveFavorite(ctx context.Context, _ string, ref plugin.Favori
 		if err != nil {
 			return err
 		}
-		if fe := classify(resp.Status, fmt.Sprintf("取消星标失败 HTTP %d", resp.Status)); fe != nil {
+		if fe := classifyResponse(resp, fmt.Sprintf("取消星标失败 HTTP %d", resp.Status)); fe != nil {
 			return fe
 		}
 		return nil
@@ -555,7 +573,7 @@ func (p *Plugin) resolveRepoReadme(ctx context.Context, fullName string) (plugin
 	if resp.Status == http.StatusNotFound {
 		return plugin.FavoriteContent{}, nil // 无 README：空正文不报错
 	}
-	if fe := classify(resp.Status, fmt.Sprintf("GitHub README 接口返回 HTTP %d", resp.Status)); fe != nil {
+	if fe := classifyResponse(resp, fmt.Sprintf("GitHub README 接口返回 HTTP %d", resp.Status)); fe != nil {
 		return plugin.FavoriteContent{}, fe
 	}
 	// html+json 部分实现会把 HTML 放在 content 字段；兼容纯 HTML 与 JSON 两种形态。
@@ -579,7 +597,7 @@ func (p *Plugin) resolveGistContent(ctx context.Context, id string) (plugin.Favo
 	if err != nil {
 		return plugin.FavoriteContent{}, err
 	}
-	if fe := classify(resp.Status, fmt.Sprintf("GitHub Gist 接口返回 HTTP %d", resp.Status)); fe != nil {
+	if fe := classifyResponse(resp, fmt.Sprintf("GitHub Gist 接口返回 HTTP %d", resp.Status)); fe != nil {
 		return plugin.FavoriteContent{}, fe
 	}
 	var gist ghGist

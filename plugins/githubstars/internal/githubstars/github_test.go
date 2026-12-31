@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -263,6 +264,36 @@ func TestClassify(t *testing.T) {
 	require.Equal(t, plugin.FavoriteErrorRateLimited, classify(429, "slow").Code)
 	require.Equal(t, plugin.FavoriteErrorOther, classify(500, "boom").Code)
 	require.Nil(t, classify(200, ""))
+}
+
+func TestClassifyResponseRetryAfter(t *testing.T) {
+	// 429 带 Retry-After：回填相对秒数。
+	resp := plugin.NetResponse{Status: 429, Headers: map[string]string{"retry-after": "42"}}
+	fe := classifyResponse(resp, "slow")
+	require.Equal(t, plugin.FavoriteErrorRateLimited, fe.Code)
+	require.Equal(t, 42, fe.RetryAfterSeconds)
+
+	// 429 未带冷却头：RetryAfterSeconds 保持 0。
+	plain := classifyResponse(plugin.NetResponse{Status: 429}, "slow")
+	require.Equal(t, plugin.FavoriteErrorRateLimited, plain.Code)
+	require.Equal(t, 0, plain.RetryAfterSeconds)
+}
+
+func TestClassifyResponseRateLimitReset(t *testing.T) {
+	// 403 且 X-RateLimit-Remaining=0 / Reset 在未来：归限流并按 Reset 换算等待秒数。
+	reset := nowUnix() + 300
+	resp := plugin.NetResponse{Status: 403, Headers: map[string]string{
+		"x-ratelimit-remaining": "0",
+		"x-ratelimit-reset":     strconv.FormatInt(reset, 10),
+	}}
+	fe := classifyResponse(resp, "rate exhausted")
+	require.Equal(t, plugin.FavoriteErrorRateLimited, fe.Code)
+	require.InDelta(t, 300, fe.RetryAfterSeconds, 2)
+
+	// 403 无限流头：仍按登录失效处理，不带等待秒数。
+	plain := classifyResponse(plugin.NetResponse{Status: 403}, "forbidden")
+	require.Equal(t, plugin.FavoriteErrorLoginRequired, plain.Code)
+	require.Equal(t, 0, plain.RetryAfterSeconds)
 }
 
 func TestFavoriteSources_Declared(t *testing.T) {

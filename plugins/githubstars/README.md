@@ -10,7 +10,7 @@ GitHub 星标收藏（官方外部插件）。作为宿主收藏视图的 `favor
 - 最新 release：`GET /repos/{owner}/{repo}/releases/latest` 经插件 KV（`release_cache`）增量缓存；新星标或 `pushed_at` 变化才查，每轮最多补 50 个、并发 2，剩余下次续补；限流耗尽（`X-RateLimit-Remaining: 0`）只停止本轮补充，保留已有缓存与条目。
 - 正文：仓库 README（`GET /repos/{owner}/{repo}/readme`，`Accept: application/vnd.github.html+json`，无 README 返回空正文）；Gist 按文件名分节拼 HTML（代码块转义）。
 - 取消收藏：仓库 `DELETE /user/starred/{owner}/{repo}`；Gist `DELETE /gists/{id}/star`。
-- 错误归类：token 失效 / 未授权归 `login_required`；404 归 `not_found`；限流归 `rate_limited`；其余归 `other`。
+- 错误归类：token 失效 / 未授权归 `login_required`；404 归 `not_found`；429 / 403 额度耗尽归 `rate_limited`（按 `Retry-After` 或 `X-RateLimit-Reset` 换算建议等待秒数，读不到保持 0）；其余归 `other`。
 - 出网：经宿主 `krss.net` 代抓（域名白名单 + 逐域名授权 + 限速），插件不直连。
 
 ## 权限
