@@ -38,8 +38,32 @@ type FavoriteSourceDescriptor struct {
 	SupportsPublicAccounts bool `json:"supportsPublicAccounts,omitempty"`
 	// SupportsScopes = 插件实现 FavoriteScopeProvider（收藏夹/列表维度分页）。
 	SupportsScopes bool `json:"supportsScopes,omitempty"`
-	// CookieHint 可选提示（无凭证时显示）。
+	// CookieHint 可选提示（无凭证时显示；通用文案，插件自行填写，不再限定 Cookie）。
 	CookieHint string `json:"cookieHint,omitempty"`
+	// CredentialInputs 凭证输入声明（通用：Cookie / Token / API Key 等均可）。
+	// 未声明（空）时宿主按兼容旧行为渲染 Cookie 多行输入并保存到 cookie 字段；
+	// 声明后宿主按声明逐项渲染输入框，保存时按字段表写入凭证库该站点的对应字段。
+	CredentialInputs []FavoriteCredentialInput `json:"credentialInputs,omitempty"`
+}
+
+// FavoriteCredentialInput 收藏来源声明的一项凭证输入（通用，不限于 Cookie）。
+// 宿主据此渲染来源卡片里的输入框，并把保存的值写入凭证库该站点的 Field 字段；
+// 插件在 Pull / CredentialsForAccount 时按 Field 读取（如 token）。
+type FavoriteCredentialInput struct {
+	// Field 凭证库字段名（cookie / token / apiKey …）；保存到站点凭证库的该字段。
+	Field string `json:"field"`
+	// Label 输入框标签（插件下发的界面文案，宿主不硬编码站点文案）。
+	Label string `json:"label"`
+	// Placeholder 可选输入占位提示。
+	Placeholder string `json:"placeholder,omitempty"`
+	// Help 可选说明文字（展示在输入框下方）。
+	Help string `json:"help,omitempty"`
+	// Secret 是否按密码输入（掩码显示）。
+	Secret bool `json:"secret,omitempty"`
+	// Multiline 是否多行输入（Cookie 等长串用 true）。
+	Multiline bool `json:"multiline,omitempty"`
+	// Required 保存时是否必填。
+	Required bool `json:"required,omitempty"`
 }
 
 // FavoriteStats 条目展示元数据（宿主落 favorites.stats_json，前端列表 / 详情属性行展示）。

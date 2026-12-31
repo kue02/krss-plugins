@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -305,6 +306,20 @@ func TestFavoriteSources_Declared(t *testing.T) {
 	require.Equal(t, 40, sources[0].Order)
 	require.True(t, sources[0].SupportsScopes)
 	require.False(t, sources[0].SupportsPublicAccounts)
+
+	inputs := sources[0].CredentialInputs
+	require.Len(t, inputs, 1)
+	in := inputs[0]
+	require.Equal(t, "token", in.Field)
+	require.True(t, in.Secret)
+	require.False(t, in.Multiline)
+	require.False(t, in.Required)
+	require.Contains(t, in.Label, "PAT")
+	require.Contains(t, in.Placeholder, "github_pat_")
+	// 展示文案不得出现 Cookie 口径字样。
+	for _, text := range []string{sources[0].CookieHint, in.Label, in.Placeholder, in.Help} {
+		require.NotContains(t, strings.ToLower(text), "cookie")
+	}
 }
 
 func TestPullScopeRepos_RateExhaustedKeepsItems(t *testing.T) {

@@ -98,7 +98,16 @@ func (p *Plugin) FavoriteSources() []plugin.FavoriteSourceDescriptor {
 		CredentialSite:         credentialSite,
 		SupportsScopes:         true,
 		SupportsPublicAccounts: false,
-		CookieHint:             "可选 GitHub PAT（Starring 读 / Gists 读，只读）；不带 token 无法拉取自己的 Star 与 Gist",
+		CookieHint:             "添加 GitHub PAT 后可拉取自己的星标仓库与 Gist",
+		CredentialInputs: []plugin.FavoriteCredentialInput{{
+			Field:       "token",
+			Label:       "GitHub Personal Access Token（PAT）",
+			Placeholder: "ghp_... / github_pat_...",
+			Help:        "在 GitHub Settings → Developer settings → Personal access tokens 创建，需 Starring 读 / Gists 读（只读）权限；Token 只保存到本机凭证库，仅随请求发往 api.github.com。",
+			Secret:      true,
+			Multiline:   false,
+			Required:    false,
+		}},
 	}}
 }
 
