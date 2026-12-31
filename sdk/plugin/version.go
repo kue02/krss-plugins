@@ -7,9 +7,9 @@ package plugin
 // 本常量必须与 tag 中的版本号一致；SDK 有破坏性改动就 bump minor/major。
 //
 // 0.1.8：
-//   - 新增 entry.card.decorate 权限词 / 能力词与条目卡片装饰契约（entry_card.go）：插件按批把列表里
-//     即将展示的条目交给宿主，返回整卡模糊等装饰决定，宿主只负责把 blur 渲染出来；
-//   - TranslateRequest 增加 FeedID / EntryID 上下文，插件可带 FeedID 经宿主 /net 走订阅代理链；
+//   - 新增 entry.card.decorate 权限词 / 能力词与条目卡片装饰契约（entry_card.go）：
+//     宿主按批把列表里的条目交给插件，插件返回需要装饰的条目（如 kind="blur" 整卡模糊）；
+//   - TranslateRequest 增加 FeedID / EntryID 上下文，插件可带 FeedID 经宿主 /net 走订阅代理；
 //   - 宿主 /net 对 translate.text 授权插件放宽限速档。
 //
 // 0.1.7：

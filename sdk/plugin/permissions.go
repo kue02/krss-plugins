@@ -19,6 +19,10 @@ const PermissionSyncSource = "sync.source"
 // 契约类型见 sdk/plugin/translate.go。
 const PermissionTranslateText = "translate.text"
 
+// PermissionEntryCardDecorate 「给条目卡片加视觉装饰」——允许插件注册 entry.card.decorate 能力，
+// 宿主按批询问列表里的条目是否需要整卡模糊等装饰。契约见 entry_card.go。
+const PermissionEntryCardDecorate = "entry.card.decorate"
+
 // PermissionFavoritesSync 「提供收藏来源并拉取收藏」——允许插件声明收藏来源描述、
 // 并响应宿主对其收藏条目的分页拉取。只读侧（不取消收藏）。契约见 favorite_source.go。
 const PermissionFavoritesSync = "favorites.sync"

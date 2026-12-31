@@ -59,6 +59,7 @@ func TestCapabilityWords_计数与权限词对齐(t *testing.T) {
 		require.True(t, IsValidPermission(w), "能力词必须同时是合法权限词: %s", w)
 	}
 	require.Contains(t, words, PermissionCommentsProvider)
+	require.Contains(t, words, PermissionEntryCardDecorate)
 }
 
 func TestCommentProvider_自动登记能力(t *testing.T) {

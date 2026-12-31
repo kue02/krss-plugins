@@ -6,9 +6,6 @@ package plugin
 // 即将展示的条目交给插件，插件返回需要装饰的条目（如 kind="blur" 整卡模糊）。
 // 宿主不解释「为什么」要装饰——判定与标记全归插件；宿主只负责把 blur 渲染出来。
 const (
-	// PermissionEntryCardDecorate 给条目卡片加视觉装饰的能力词 / 能力 key（同名）。
-	PermissionEntryCardDecorate = "entry.card.decorate"
-
 	// EntryCardDecorationBlur 整卡模糊：宿主把整张卡片（含标题、来源、缩略图）作为
 	// 一个整体模糊，并覆盖与设置页卡片同风格的发丝线磨砂表面。
 	EntryCardDecorationBlur = "blur"
