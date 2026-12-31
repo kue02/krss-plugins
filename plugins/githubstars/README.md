@@ -7,7 +7,7 @@ GitHub 星标收藏（官方外部插件）。作为宿主收藏视图的 `favor
 - 条目信息：
   - 仓库：全名、描述、作者、语言（内置常用语言色表）、星标数、License（`NOASSERTION` / 空不给）、`pushed_at`（缺则 `updated_at`）；收藏时间取 `starred_at`（`SavedAt`）。
   - Gist：描述（空则首文件名）、文件名列表 + 首文件语言、作者头像；无星标数 / License。
-- 最新 release：`GET /repos/{owner}/{repo}/releases/latest` 经插件 KV（`release_cache`）增量缓存；新星标或 `pushed_at` 变化才查，每轮最多补 100 个、并发 8，剩余下次续补；限流耗尽（`X-RateLimit-Remaining: 0`）只停止本轮补充，保留已有缓存与条目。
+- 最新 release：`GET /repos/{owner}/{repo}/releases/latest` 经插件 KV（`release_cache`）增量缓存；新星标或 `pushed_at` 变化才查，每轮最多补 100 个、并发 12，剩余下次续补；限流耗尽（`X-RateLimit-Remaining: 0`）只停止本轮补充，保留已有缓存与条目。
 - 平台识别：确定性加权——release 资产文件名命中平台权重 10，topics 权重 4，description 整词权重 2，主语言弱信号权重 2，总分 ≥4 入选；输出顺序 macos / windows / linux / ios / android / docker / web / cli；Gist 不识别平台。
 - 正文：仓库 README（`GET /repos/{owner}/{repo}/readme`，`Accept: application/vnd.github.html+json`，无 README 返回空正文）；Gist 按文件名分节拼 HTML（代码块转义）。
 - 取消收藏：仓库 `DELETE /user/starred/{owner}/{repo}`；Gist `DELETE /gists/{id}/star`。

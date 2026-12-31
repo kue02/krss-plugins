@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/kue02/krss/sdk"
 	"github.com/kue02/krss/sdk/plugin"
@@ -453,7 +454,16 @@ func (p *Plugin) fetchLatestRelease(ctx context.Context, fullName string) (tag, 
 	}
 	token, _ := p.token(ctx, "")
 	endpoint := fmt.Sprintf("/repos/%s/%s/releases/latest", owner, repo)
+	// 高并发下上游偶发 EOF / 连接重置；重试一次（非限流错误不进缓存，下一次同步也会补）。
 	resp, doErr := p.do(ctx, "GET", endpoint, token, "application/vnd.github+json", "")
+	for attempt := 0; doErr != nil && attempt == 0 && ctx.Err() == nil; attempt++ {
+		select {
+		case <-ctx.Done():
+			return "", "", "", nil, false, doErr
+		case <-time.After(300 * time.Millisecond):
+		}
+		resp, doErr = p.do(ctx, "GET", endpoint, token, "application/vnd.github+json", "")
+	}
 	if doErr != nil {
 		return "", "", "", nil, false, doErr
 	}
