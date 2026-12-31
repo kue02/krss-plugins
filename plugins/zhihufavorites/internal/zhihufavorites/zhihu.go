@@ -25,6 +25,19 @@ const (
 	authMessage   = "需要登录知乎：请粘贴含 z_c0、d_c0 的完整 Cookie 或扫码登录"
 )
 
+// isDigits 判断是否纯数字。
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, ch := range s {
+		if ch < '0' || ch > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // flexibleID 兼容知乎接口里时而是数字、时而是字符串的 id。
 type flexibleID string
 

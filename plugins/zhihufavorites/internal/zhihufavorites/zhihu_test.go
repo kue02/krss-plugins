@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -39,6 +40,10 @@ func (f *fakeHost) CredentialsForAccount(_ context.Context, _ string, accountID 
 		}
 	}
 	return f.Credentials(context.Background(), "")
+}
+
+func (f *fakeHost) RSSHubConfig(_ context.Context) (plugin.RSSHubConfig, error) {
+	return plugin.RSSHubConfig{BaseURL: "https://rsshub.example.com", AccessKey: ""}, nil
 }
 
 const validCookie = "z_c0=zzz-c0; d_c0=ddd-d0"
@@ -183,6 +188,7 @@ func TestParsePublicAccount_Link(t *testing.T) {
 	require.Equal(t, "zhihu:bob", spec.ID)
 	require.Equal(t, "bob", spec.UID)
 	require.Equal(t, "Bob", spec.Name)
+	require.Equal(t, "/zhihu/people/activities/bob", spec.Routes[0])
 }
 
 func TestParsePublicAccount_RawToken(t *testing.T) {
@@ -191,6 +197,38 @@ func TestParsePublicAccount_RawToken(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "bob-token", spec.UID)
 	require.Equal(t, "@bob-token", spec.Label)
+	require.Equal(t, "/zhihu/people/activities/bob-token", spec.Routes[0])
+}
+
+func TestParsePublicAccount_Collection(t *testing.T) {
+	p := New(&fakeHost{})
+	spec, err := p.ParseFavoritePublicAccount(context.Background(), sourceID, "https://www.zhihu.com/collection/12345", "")
+	require.NoError(t, err)
+	require.Equal(t, "12345", spec.UID)
+	require.Equal(t, "/zhihu/collection/12345", spec.Routes[0])
+}
+
+func TestFetchPublic_FallbackRSSHub(t *testing.T) {
+	var rsshubURL string
+	p := New(&fakeHost{
+		values: map[string]string{"cookie": validCookie},
+		handle: func(r plugin.NetRequest) (plugin.NetResponse, error) {
+			if strings.Contains(r.URL, "/api/v4/people/") {
+				return plugin.NetResponse{Status: 403, Body: "risk"}, nil
+			}
+			rsshubURL = r.URL
+			body := `<?xml version="1.0"?><rss><channel><title>知乎</title><item>` +
+				`<title>回答标题</title><link>https://www.zhihu.com/question/1/answer/1</link>` +
+				`<description>正文片段</description></item></channel></rss>`
+			return plugin.NetResponse{Status: 200, Body: body}, nil
+		},
+	})
+	list, err := p.FetchFavoritePublicAccount(context.Background(), sourceID,
+		plugin.FavoritePublicAccountSpec{UID: "12345", Routes: []string{"/zhihu/collection/12345"}})
+	require.NoError(t, err)
+	require.Len(t, list.Items, 1)
+	require.Contains(t, rsshubURL, "/zhihu/collection/12345")
+	require.Contains(t, list.Warnings[0], "回退 RSSHub")
 }
 
 func TestClassify_LoginRequired(t *testing.T) {

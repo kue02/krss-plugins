@@ -25,6 +25,7 @@ type HostClient interface {
 	Net(ctx context.Context, req plugin.NetRequest) (plugin.NetResponse, error)
 	Credentials(ctx context.Context, site string) (map[string]string, error)
 	CredentialsForAccount(ctx context.Context, site, accountID string) (map[string]string, error)
+	RSSHubConfig(ctx context.Context) (plugin.RSSHubConfig, error)
 }
 
 // Plugin 知乎收藏插件。
@@ -508,51 +509,80 @@ func (p *Plugin) removeVoted(ctx context.Context, cookie, dc0 string, meta remov
 	return nil
 }
 
-// --- 公开用户收藏夹 ---
+// --- 公开用户 / 收藏夹（RSSHub 路由 + 直连） ---
 
-// memberTokenPattern 从 /people/<token> 链接取 url_token。
+const (
+	zhihuRouteActivities = "/zhihu/people/activities/"
+	zhihuRouteCollection = "/zhihu/collection/"
+)
+
 var memberTokenPattern = regexp.MustCompile(`people/([A-Za-z0-9_-]+)`)
+var collectionPattern = regexp.MustCompile(`collection/([0-9]+)`)
 
-// ParseFavoritePublicAccount 解析知乎主页链接 / url_token。
-func (p *Plugin) ParseFavoritePublicAccount(_ context.Context, _ string, input, label string) (plugin.FavoritePublicAccountSpec, error) {
-	raw := strings.TrimSpace(input)
-	token := ""
-	if m := memberTokenPattern.FindStringSubmatch(raw); len(m) == 2 {
-		token = m[1]
-	} else {
-		token = strings.Trim(raw, "/")
+// parseZhihuPublicInput 解析主页链接 / 收藏夹链接 / RSSHub 路由 / 裸标识，返回身份与路由。
+func parseZhihuPublicInput(raw string) (identity, route string, ok bool) {
+	raw = strings.TrimSpace(raw)
+	switch {
+	case strings.HasPrefix(raw, zhihuRouteActivities):
+		identity = strings.Trim(strings.TrimPrefix(raw, zhihuRouteActivities), "/")
+		return identity, zhihuRouteActivities + identity, identity != ""
+	case strings.HasPrefix(raw, zhihuRouteCollection):
+		identity = strings.Trim(strings.TrimPrefix(raw, zhihuRouteCollection), "/")
+		return identity, zhihuRouteCollection + identity, identity != ""
 	}
-	if token == "" {
-		return plugin.FavoritePublicAccountSpec{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "不是合法的知乎主页链接 / 用户标识", 0)
+	if m := collectionPattern.FindStringSubmatch(raw); len(m) == 2 {
+		return m[1], zhihuRouteCollection + m[1], true
+	}
+	if m := memberTokenPattern.FindStringSubmatch(raw); len(m) == 2 {
+		return m[1], zhihuRouteActivities + m[1], true
+	}
+	raw = strings.Trim(raw, "/")
+	if raw == "" {
+		return "", "", false
+	}
+	if isDigits(raw) {
+		return raw, zhihuRouteCollection + raw, true
+	}
+	return raw, zhihuRouteActivities + raw, true
+}
+
+// ParseFavoritePublicAccount 解析知乎主页 / 收藏夹链接或标识。
+func (p *Plugin) ParseFavoritePublicAccount(_ context.Context, _ string, input, label string) (plugin.FavoritePublicAccountSpec, error) {
+	identity, route, ok := parseZhihuPublicInput(input)
+	if !ok {
+		return plugin.FavoritePublicAccountSpec{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "不是合法的知乎主页链接 / 收藏夹标识", 0)
 	}
 	display := strings.TrimSpace(label)
 	if display == "" {
-		display = "@" + token
+		display = "@" + identity
 	}
 	return plugin.FavoritePublicAccountSpec{
-		ID:     "zhihu:" + token,
+		ID:     "zhihu:" + identity,
 		Source: sourceID,
-		Input:  raw,
+		Input:  strings.TrimSpace(input),
 		Label:  display,
 		Name:   display,
-		UID:    token,
-		Routes: []string{"collections"},
+		UID:    identity,
+		Routes: []string{route},
 	}, nil
 }
 
-// RefreshFavoritePublicAccount 拉取公开用户昵称 / 头像。
+// RefreshFavoritePublicAccount 拉取公开用户昵称 / 头像（活动流路由可用 members 接口）。
 func (p *Plugin) RefreshFavoritePublicAccount(ctx context.Context, _ string, account plugin.FavoritePublicAccountSpec) (plugin.FavoritePublicAccountSpec, error) {
 	token := strings.TrimSpace(account.UID)
 	if token == "" {
 		token = strings.Trim(account.Input, "/")
 	}
+	if !strings.HasPrefix(account.Routes[0], zhihuRouteActivities) {
+		return account, nil // 收藏夹路由无对应用户资料接口
+	}
 	endpoint := baseURL + "/api/v4/members/" + url.PathEscape(token)
 	resp, err := p.do(ctx, "GET", endpoint, "", "", "")
 	if err != nil {
-		return account, err
+		return account, nil // 资料刷新失败不阻塞
 	}
 	if fe := classify(resp.Status, resp.Body); fe != nil {
-		return account, fe
+		return account, nil
 	}
 	var payload struct {
 		Name      string `json:"name"`
@@ -567,13 +597,25 @@ func (p *Plugin) RefreshFavoritePublicAccount(ctx context.Context, _ string, acc
 	return account, nil
 }
 
-// FetchFavoritePublicAccount 拉取公开用户收藏夹条目。
+// FetchFavoritePublicAccount 按路由拉取：收藏夹直连合并后回退 RSSHub；活动流走 RSSHub feed。
 func (p *Plugin) FetchFavoritePublicAccount(ctx context.Context, _ string, account plugin.FavoritePublicAccountSpec) (plugin.FavoriteList, error) {
-	token := strings.TrimSpace(account.UID)
-	if token == "" {
-		token = strings.Trim(account.Input, "/")
+	identity := strings.TrimSpace(account.UID)
+	if identity == "" {
+		identity = strings.Trim(account.Input, "/")
 	}
-	endpoint := baseURL + "/api/v4/people/" + url.PathEscape(token) + "/collections?limit=20"
+	route := account.Routes[0]
+	if strings.HasPrefix(route, zhihuRouteCollection) {
+		if items, directErr := p.fetchPublicCollections(ctx, identity); directErr == nil {
+			return items, nil
+		}
+	}
+	// 活动流 / 收藏夹直连失败：回退 RSSHub feed。
+	return p.fetchPublicRSSHub(ctx, account, route)
+}
+
+// fetchPublicCollections 直连拉取公开用户收藏夹并合并条目。
+func (p *Plugin) fetchPublicCollections(ctx context.Context, identity string) (plugin.FavoriteList, error) {
+	endpoint := baseURL + "/api/v4/people/" + url.PathEscape(identity) + "/collections?limit=20"
 	resp, err := p.do(ctx, "GET", endpoint, "", "", "")
 	if err != nil {
 		return plugin.FavoriteList{}, err
@@ -599,6 +641,33 @@ func (p *Plugin) FetchFavoritePublicAccount(ctx context.Context, _ string, accou
 		}
 	}
 	return plugin.FavoriteList{Items: items, Done: true}, nil
+}
+
+// fetchPublicRSSHub 回退 RSSHub 路由解析 feed。
+func (p *Plugin) fetchPublicRSSHub(ctx context.Context, account plugin.FavoritePublicAccountSpec, route string) (plugin.FavoriteList, error) {
+	cfg, err := p.host.RSSHubConfig(ctx)
+	if err != nil {
+		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "读取 RSSHub 配置失败: "+err.Error(), 0)
+	}
+	feed, err := fetchRSSHubFeed(ctx, p.host, cfg.BaseURL, cfg.AccessKey, route)
+	if err != nil {
+		return plugin.FavoriteList{}, err
+	}
+	folder := "收藏夹"
+	if strings.HasPrefix(route, zhihuRouteActivities) {
+		folder = "公开动态"
+	}
+	items := make([]plugin.FavoriteItem, 0, len(feed.Items))
+	for _, entry := range feed.Items {
+		if item, ok := rssEntryToItem(sourceID, route, entry); ok {
+			item.FeedTitle = folder
+			items = append(items, item)
+		}
+	}
+	if len(items) == 0 {
+		return plugin.FavoriteList{}, plugin.NewFavoriteError(plugin.FavoriteErrorOther, "RSSHub 未返回可用的知乎内容", 0)
+	}
+	return plugin.FavoriteList{Items: items, Done: true, Warnings: []string{"直连公开接口失败，已回退 RSSHub 路由 " + route}}, nil
 }
 
 // ResolveFavoriteContent 正文解析：条目自带 Content 之外，兜底按 v4 内容接口拉取 HTML。
