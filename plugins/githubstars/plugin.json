@@ -1,0 +1,73 @@
+{
+  "id": "githubstars",
+  "name": "GitHub 星标",
+  "version": "0.0.1",
+  "transport": "http",
+  "entrypoint": "./githubstars",
+  "capabilities": [
+    "favorite-source"
+  ],
+  "permissions": [
+    "network",
+    "settings",
+    "credentials",
+    "favorites.sync",
+    "favorites.write"
+  ],
+  "description": "拉取 GitHub 星标仓库：登录账号自己的 Star，或订阅公开用户的 Star；支持取消星标",
+  "author": "Krss",
+  "icon": "icon.svg",
+  "network": {
+    "hosts": [
+      "api.github.com",
+      "github.com",
+      "avatars.githubusercontent.com"
+    ]
+  },
+  "credentialSites": [
+    "github"
+  ],
+  "settings": {
+    "version": 1,
+    "groups": [
+      {
+        "id": "github",
+        "title": "GitHub 星标",
+        "fields": [
+          {
+            "type": "credential",
+            "key": "token",
+            "label": "GitHub Personal Access Token（可选）",
+            "site": "github",
+            "field": "token",
+            "secret": true,
+            "placeholder": "ghp_... / github_pat_...",
+            "help": "可选：需要 public_repo 只读权限；带上后可拉取自己 Star 并取消星标。不带 token 可订阅公开用户的星标。Token 只保存在本机设置，仅随请求发往 api.github.com。"
+          }
+        ],
+        "actions": [
+          {
+            "id": "github.test",
+            "label": "测试连接",
+            "style": "secondary",
+            "result": "toast"
+          },
+          {
+            "id": "github.clear",
+            "label": "清除 Token",
+            "style": "danger",
+            "confirm": {
+              "title": "清除 GitHub Token？",
+              "body": "将删除凭证库中 GitHub 的全部已保存账号，星标回到未登录状态。",
+              "danger": true
+            },
+            "result": "toast",
+            "clearsCredential": "github"
+          }
+        ]
+      }
+    ]
+  },
+  "sdkVersion": "0.2.0",
+  "minHostVersion": "1.4.9-dev.54"
+}
