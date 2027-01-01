@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T14:53:25Z",
+  "generatedAt": "2027-01-01T14:54:52Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -685,7 +685,48 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {},
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/microsoft-translate/v0.0.1/microsoft-translate-0.0.1-darwin_amd64.zip",
+          "sha256": "b33dfadcd467f6d2369049c4ff1be24fe26e7f340a5669086dc573f150ff453a",
+          "size": 2943141,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "MDVKCKXoVw-SLD6Wh9DDJS9AX2X3VBjtru9TfIlThmrizIYkj_t360fs0aN0RlJu7eoTAF23VFAvTlhkfx7oAQ"
+          }
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/microsoft-translate/v0.0.1/microsoft-translate-0.0.1-darwin_arm64.zip",
+          "sha256": "75bc15b12526504d98a38b7990012ae4808aadb570d94b49c13e92b7d1f507a0",
+          "size": 2726757,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "40ZhOSn1ro5vJDQ4CYZxim7sUe1rZyoaaNgQIDkXcxt10swI2TDUWclCeGpMfe42D9KTRNayFCKyVRpy8o3ACw"
+          }
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/microsoft-translate/v0.0.1/microsoft-translate-0.0.1-linux_amd64.zip",
+          "sha256": "a4f4361ad10811dcb8305505386b8aeaa19f4e003eac5df861357ca20af41b8c",
+          "size": 2906991,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "oCS5bIIM7KvfS_3EqMFVT-N6V0Tj4FYbUfJRqo7H8aaJKjgUKJVEtzIAqrSkxEjISg48-BhgtMvz7UjyPPb9BA"
+          }
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/microsoft-translate/v0.0.1/microsoft-translate-0.0.1-linux_arm64.zip",
+          "sha256": "bb1f113a1063e940385a98c6e3458b91fcab7ff5d38a49c72cd871de571b5526",
+          "size": 2634880,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "hqbP3fcnbRwB1B-da79D5-LRLN9ObUpOuhIEdioXo05EtVohRuc-FbjYAq9aZKydh2eTHQzZgEvzqQK2SQwKBA"
+          }
+        }
+      },
       "icon": "icon.svg",
       "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/microsoft-translate/icon.svg",
       "permissions": [
