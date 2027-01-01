@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T14:54:52Z",
+  "generatedAt": "2027-01-01T14:56:36Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -820,7 +820,48 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {},
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/nowledge-mem/v0.0.1/nowledge-mem-0.0.1-darwin_amd64.zip",
+          "sha256": "01d5c02dad2a5a5aa007aecc4a7f252271f4f571b5fb500e443f40b4e5ba0372",
+          "size": 2922670,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "zNmCyrMWmG0m-WoYpRLXHeLScjle0vrvYOLdcSiQN0rWiY9952gR3fFtOKBi3OA7wTR65oBQR51fY8oFD5qfAQ"
+          }
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/nowledge-mem/v0.0.1/nowledge-mem-0.0.1-darwin_arm64.zip",
+          "sha256": "c99cc2c8e3ed0868d222b5bcd2263f8f35ebca1709bf57f3e78396499c0117ea",
+          "size": 2705599,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "fu0GLQPmqZKHLgTv9H8JgG8o7xvcPoXQ6sGvM9oOtmNKbojxiQHfoSz_eMUh3d6HzM_6qZnzZ0YVzQk-ypJXDQ"
+          }
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/nowledge-mem/v0.0.1/nowledge-mem-0.0.1-linux_amd64.zip",
+          "sha256": "8382fc651d79e6ec55066f962ed96810dee1ba7ab1f99a55f5e17d3cc9f3ecfb",
+          "size": 2892738,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "iXdLkl6JPwZ55zeLif-wyArYjUlahv_ulKP81oet0C3AvZczIekKKSqFHPgpkPbb6qw1Hc0FPEcFNZyfm10IDA"
+          }
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/nowledge-mem/v0.0.1/nowledge-mem-0.0.1-linux_arm64.zip",
+          "sha256": "580087f57e90d14afd2b0091919430cb66d94a55c4c2ae630f73d5a65c0dc552",
+          "size": 2615519,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "Hfpa5DdvlBDqf8G3O3eJAr8dTDZf3i-7I2RgvhUqxX5l775qlZT7F9kcVLFEWZpmgM8G4CTq0acY1yB35ePuCA"
+          }
+        }
+      },
       "icon": "icon.svg",
       "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/nowledge-mem/icon.svg",
       "permissions": [
