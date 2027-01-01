@@ -22,7 +22,8 @@
       "api.bilibili.com",
       "www.bilibili.com",
       "space.bilibili.com",
-      "i0.hdslb.com"
+      "i0.hdslb.com",
+      "passport.bilibili.com"
     ]
   },
   "credentialSites": [

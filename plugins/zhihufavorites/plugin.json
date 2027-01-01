@@ -23,7 +23,8 @@
       "api.zhihu.com",
       "zhuanlan.zhihu.com",
       "pic1.zhimg.com",
-      "pic.zhimg.com"
+      "pic.zhimg.com",
+      "captcha.zhihu.com"
     ],
     "requestHeaders": [
       "x-zse-93",
