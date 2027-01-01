@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-30T12:43:15Z",
+  "generatedAt": "2027-01-01T14:48:03Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -120,6 +120,105 @@
       "minHostVersion": "1.4.9-dev.54",
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/bark",
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/bark/README.md"
+    },
+    {
+      "id": "bilibili-translate",
+      "name": "B 站翻译（FREE）",
+      "description": "免密钥的 B 站翻译通道（由插件经宿主代抓出网）",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/bilibili-translate/v0.0.1/bilibili-translate-0.0.1-darwin_amd64.zip",
+          "sha256": "59d731ed62a294aef6806f00b46850fe3206844dbac651430c0c8672e25acf75",
+          "size": 2949023,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "pgFn4hn8hagwGgDTaZlq0aXh5v6D4i1c06RroWJTO325665s-VIyTngwibGMPiMBFhOMdlqSs1c4WgKCBhtpAA"
+          }
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/bilibili-translate/v0.0.1/bilibili-translate-0.0.1-darwin_arm64.zip",
+          "sha256": "589de3e8c74ef37195dbdd44177891f0398fdf3cef9745f9f231b6ac8b2f995b",
+          "size": 2729904,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "j8fNGLh5kut339T7zr0gwrBI-QqyJkPiTR4GzbqKwZXT6dHOaBLa-e_wqZov7rb1yUPZSijoP-YD_EdgzH5gAg"
+          }
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/bilibili-translate/v0.0.1/bilibili-translate-0.0.1-linux_amd64.zip",
+          "sha256": "12e933857a4e31b43eb313064379877be94c5447e170fa5f57f63334621a6076",
+          "size": 2915791,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "LrjjuzsCcd9zKqHp-NEJ97iOVzodRyEF7JDwcO9PMANKZPb9GOsa3hYmewyb5WDDqEmuU6v0DJXwbVndRmYTBg"
+          }
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/bilibili-translate/v0.0.1/bilibili-translate-0.0.1-linux_arm64.zip",
+          "sha256": "1b44f3d99d4f458c93afba88953762ea5b62095ea9206084aab898c57c78a012",
+          "size": 2641336,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "OB123IRpC0KAZy4qiJ4gaF0J70H9BxCk-jJYLhococ_sAuLoE6h7NuN38IbdztxuDnJhVR5ojN0Y5RqlgomvDA"
+          }
+        }
+      },
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/bilibili-translate/icon.svg",
+      "permissions": [
+        "translate.text",
+        "network"
+      ],
+      "network": {
+        "hosts": [
+          "index-translate.bilibili.com"
+        ]
+      },
+      "sdkVersion": "0.1.8",
+      "minHostVersion": "1.5.0-dev.1",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/bilibili-translate",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/bilibili-translate/README.md"
+    },
+    {
+      "id": "bilibilifavorites",
+      "name": "B站收藏",
+      "description": "拉取 B 站收藏夹（自建 / 收藏的收藏夹 / 合集），支持取消收藏；可订阅公开 UP 主收藏夹",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {},
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/bilibilifavorites/icon.svg",
+      "permissions": [
+        "network",
+        "settings",
+        "credentials",
+        "favorites.sync",
+        "favorites.write"
+      ],
+      "network": {
+        "hosts": [
+          "api.bilibili.com",
+          "www.bilibili.com",
+          "space.bilibili.com",
+          "i0.hdslb.com",
+          "passport.bilibili.com"
+        ]
+      },
+      "credentialSites": [
+        "bilibili"
+      ],
+      "sdkVersion": "0.1.8",
+      "minHostVersion": "1.5.0-dev.1",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/bilibilifavorites",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/bilibilifavorites/README.md"
     },
     {
       "id": "bilicomments",
@@ -397,6 +496,90 @@
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/githubavatar/README.md"
     },
     {
+      "id": "githubstars",
+      "name": "GitHub 星标",
+      "description": "拉取 GitHub 星标仓库与星标 Gist；支持取消星标",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {},
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/githubstars/icon.svg",
+      "permissions": [
+        "network",
+        "settings",
+        "credentials",
+        "favorites.sync",
+        "favorites.write"
+      ],
+      "network": {
+        "hosts": [
+          "api.github.com",
+          "github.com",
+          "gist.github.com",
+          "raw.githubusercontent.com"
+        ],
+        "requestHeaders": [
+          "authorization"
+        ]
+      },
+      "credentialSites": [
+        "github.com"
+      ],
+      "sdkVersion": "0.1.8",
+      "minHostVersion": "1.5.0-dev.1",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/githubstars",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/githubstars/README.md"
+    },
+    {
+      "id": "google-translate",
+      "name": "Google 翻译（FREE）",
+      "description": "免密钥的 Google 翻译通道（由插件经宿主代抓出网）",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {},
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/google-translate/icon.svg",
+      "permissions": [
+        "translate.text",
+        "network"
+      ],
+      "network": {
+        "hosts": [
+          "translate.googleapis.com"
+        ]
+      },
+      "sdkVersion": "0.1.8",
+      "minHostVersion": "1.5.0-dev.1",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/google-translate",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/google-translate/README.md"
+    },
+    {
+      "id": "microsoft-translate",
+      "name": "微软翻译（FREE）",
+      "description": "免密钥的微软翻译通道（由插件经宿主代抓出网）",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {},
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/microsoft-translate/icon.svg",
+      "permissions": [
+        "translate.text",
+        "network"
+      ],
+      "network": {
+        "hosts": [
+          "edge.microsoft.com"
+        ]
+      },
+      "sdkVersion": "0.1.8",
+      "minHostVersion": "1.5.0-dev.1",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/microsoft-translate",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/microsoft-translate/README.md"
+    },
+    {
       "id": "miniflux",
       "name": "Miniflux适配",
       "description": "把 Miniflux 实例的订阅与条目双向同步到 Krss：拉取订阅与条目，回写已读/未读与星标，并支持在 Krss 侧新建、修改、删除订阅。",
@@ -467,6 +650,31 @@
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/miniflux/README.md"
     },
     {
+      "id": "nowledge-mem",
+      "name": "Nowledge Mem",
+      "description": "把本机 Nowledge Mem 的当前工作记忆与最近记忆接入 Krss 外部记忆通道（只读）：推荐时按你的工作上下文做小幅情境加分。",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {},
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/nowledge-mem/icon.svg",
+      "permissions": [
+        "memory.context",
+        "local.network"
+      ],
+      "network": {
+        "hosts": [
+          "127.0.0.1",
+          "localhost"
+        ]
+      },
+      "sdkVersion": "0.1.8",
+      "minHostVersion": "1.5.0-dev.1",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/nowledge-mem",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/nowledge-mem/README.md"
+    },
+    {
       "id": "paper-screen",
       "name": "纸感屏幕",
       "description": "把整页界面调成纸质观感：色调、纸纹颗粒、压暗与灰度。",
@@ -525,6 +733,26 @@
       "minHostVersion": "1.4.9-dev.54",
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/paper-screen",
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/paper-screen/README.md"
+    },
+    {
+      "id": "r18guard",
+      "name": "R18 保护",
+      "description": "标为 R18 的订阅在列表里整卡模糊；可在订阅、文件夹编辑弹窗的「来自插件」里设置，或右键快捷标记。",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {},
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/r18guard/icon.svg",
+      "permissions": [
+        "data",
+        "feeds:read",
+        "entry.card.decorate"
+      ],
+      "sdkVersion": "0.1.8",
+      "minHostVersion": "1.5.0-dev.1",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/r18guard",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/r18guard/README.md"
     },
     {
       "id": "reader-api",
@@ -920,6 +1148,70 @@
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/wechatread/README.md"
     },
     {
+      "id": "xfavorites",
+      "name": "X 收藏",
+      "description": "拉取 X（Twitter）书签收藏，支持取消书签；登录态 Cookie 存宿主凭证库",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {},
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/xfavorites/icon.svg",
+      "permissions": [
+        "network",
+        "settings",
+        "credentials",
+        "favorites.sync",
+        "favorites.write"
+      ],
+      "network": {
+        "hosts": [
+          "x.com",
+          "api.x.com",
+          "pbs.twimg.com"
+        ],
+        "requestHeaders": [
+          "authorization",
+          "x-csrf-token",
+          "x-twitter-auth-type",
+          "x-twitter-active-user",
+          "x-twitter-client-language",
+          "x-client-transaction-id"
+        ]
+      },
+      "credentialSites": [
+        "x"
+      ],
+      "sdkVersion": "0.1.8",
+      "minHostVersion": "1.5.0-dev.1",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/xfavorites",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/xfavorites/README.md"
+    },
+    {
+      "id": "youdao-translate",
+      "name": "有道翻译（FREE）",
+      "description": "免密钥的有道翻译通道（由插件经宿主代抓出网）",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {},
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/youdao-translate/icon.svg",
+      "permissions": [
+        "translate.text",
+        "network"
+      ],
+      "network": {
+        "hosts": [
+          "aidemo.youdao.com"
+        ]
+      },
+      "sdkVersion": "0.1.8",
+      "minHostVersion": "1.5.0-dev.1",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/youdao-translate",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/youdao-translate/README.md"
+    },
+    {
       "id": "youtubecomments",
       "name": "YouTube 评论",
       "description": "在视频详情页显示 YouTube 视频评论。",
@@ -1062,6 +1354,45 @@
       "minHostVersion": "1.4.9-dev.54",
       "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/zhihucomments",
       "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/zhihucomments/README.md"
+    },
+    {
+      "id": "zhihufavorites",
+      "name": "知乎收藏",
+      "description": "拉取知乎收藏夹、赞同与划线，支持取消收藏 / 取消赞同；可订阅公开用户收藏夹",
+      "version": "0.0.1",
+      "author": "Krss",
+      "tier": "official",
+      "platforms": {},
+      "icon": "icon.svg",
+      "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/zhihufavorites/icon.svg",
+      "permissions": [
+        "network",
+        "settings",
+        "credentials",
+        "favorites.sync",
+        "favorites.write"
+      ],
+      "network": {
+        "hosts": [
+          "www.zhihu.com",
+          "api.zhihu.com",
+          "zhuanlan.zhihu.com",
+          "pic1.zhimg.com",
+          "pic.zhimg.com",
+          "captcha.zhihu.com"
+        ],
+        "requestHeaders": [
+          "x-zse-93",
+          "x-zse-96"
+        ]
+      },
+      "credentialSites": [
+        "zhihu"
+      ],
+      "sdkVersion": "0.1.8",
+      "minHostVersion": "1.5.0-dev.1",
+      "homepage": "https://github.com/kue02/krss-plugins/tree/main/plugins/zhihufavorites",
+      "readmeUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/zhihufavorites/README.md"
     }
   ]
 }
