@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T15:01:35Z",
+  "generatedAt": "2027-01-01T15:03:24Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -1690,7 +1690,48 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {},
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/zhihufavorites/v0.0.1/zhihufavorites-0.0.1-darwin_amd64.zip",
+          "sha256": "729a816e1862d9252f686f36208669001a8b77ac45fdf12b3ceb8259950042fc",
+          "size": 3794933,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "FSNBlMKF4PhxM_KhPfUU17vEUvuZPiJ9v3Sj6C2kbeksRwQPM999uiun3GwRDaYnuRC1PwFjcUQ-uc3dEf7CCQ"
+          }
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/zhihufavorites/v0.0.1/zhihufavorites-0.0.1-darwin_arm64.zip",
+          "sha256": "252b2a5e321ca2f7add1331c55e921747b9cab8805ed494bee077b115b7a0a7b",
+          "size": 3542908,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "tWGIXdnpcPXhFHs20yxinD0KhS-eAiZ5PfTsAClGsStGAH0DrFHy3ks056eDcrzIZ8Cb_ghfp2VILdlXFo78Cw"
+          }
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/zhihufavorites/v0.0.1/zhihufavorites-0.0.1-linux_amd64.zip",
+          "sha256": "f13223344cad333ad05d564490aca571456d7c6f603c7ecc651f45fc5c08b04d",
+          "size": 3745517,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "xMSNn7rSCfdty5L7K9KKvJXHn3RDn5RlyC1Wgl3gbyrV98cpHKQYMSGdVqBtcLctUmfxobr7K24mStE1ajkXCA"
+          }
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/zhihufavorites/v0.0.1/zhihufavorites-0.0.1-linux_arm64.zip",
+          "sha256": "174de0609809b5ed273180eaadbbe80bc720f47359f96e978e9b80a19a375cc0",
+          "size": 3419720,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "DJK7AsZUgVSv_2PDWr27pNKDjMyE_ZGE6uUVH3PW8sW7mDbpuAd7lQoR01Ky9SQRycI7bjYZY59eeDO3ms0-DQ"
+          }
+        }
+      },
       "icon": "icon.svg",
       "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/zhihufavorites/icon.svg",
       "permissions": [
