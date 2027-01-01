@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T15:00:02Z",
+  "generatedAt": "2027-01-01T15:01:35Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -1481,7 +1481,48 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {},
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/youdao-translate/v0.0.1/youdao-translate-0.0.1-darwin_amd64.zip",
+          "sha256": "ed07d0fb8fa6d7fa0b5741ac1fc1a2cafb3a156ca6dbad6007d7ea1d1d7a7f99",
+          "size": 2912928,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "zAMlatoHppqkQipD3TelyjrsBGPNg6x3cWawrMEARDZ33733WUCkE4vjqLenTWcC3Suo_p2l2mlZM479P1GXBQ"
+          }
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/youdao-translate/v0.0.1/youdao-translate-0.0.1-darwin_arm64.zip",
+          "sha256": "6d2ee10f61a5d07cedaecee2993fc5e7c5a4abf0f3e1351c6030fc998a371246",
+          "size": 2697655,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "Uor2czuWQZC2aUXd7zNeQ3SGAG5_TZqth0Cd48w-V8iIs9yOy57fvWODWfLCb22Csst6jJQaYBAt9qTQ8h0PCg"
+          }
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/youdao-translate/v0.0.1/youdao-translate-0.0.1-linux_amd64.zip",
+          "sha256": "0c9a5b4bcb3dcf4b372b240875d007bc0877fa226702f012186d303634bb1e10",
+          "size": 2880496,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "bYndDBA1H7B3mOat5KimjB99wzHr8qsys8C49lobWh-zWVDj8l5yZ3G1-bkLKJMRwSaFB8znI3E7ng7BcM89BA"
+          }
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/youdao-translate/v0.0.1/youdao-translate-0.0.1-linux_arm64.zip",
+          "sha256": "5ab05c29227b5a477e5456dfafe83dfb9da2638875e898a7dba34d88e1283a8c",
+          "size": 2607874,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "d9FuA8WlMVsvb5MswZUSbFxbPeo91lt68I-XoWOx2V-DA4yUqhLlovgxnkV7r0ueh3upuMpxK3lS60SpjrFGDw"
+          }
+        }
+      },
       "icon": "icon.svg",
       "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/youdao-translate/icon.svg",
       "permissions": [
