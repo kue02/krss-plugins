@@ -3,7 +3,7 @@
   "name": "有道翻译（FREE）",
   "version": "0.0.1",
   "sdkVersion": "0.1.8",
-  "minHostVersion": "1.4.9-dev.55",
+  "minHostVersion": "1.5.0-dev.1",
   "transport": "http",
   "entrypoint": "./youdao-translate",
   "description": "免密钥的有道翻译通道（由插件经宿主代抓出网）",

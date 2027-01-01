@@ -17,6 +17,16 @@ func TestDeclarative_ResultKindsRegistered(t *testing.T) {
 	require.Equal(t, "panel", plugin.ResultKindPanel)
 }
 
+func TestDeclarative_ActionDisabledMarshal(t *testing.T) {
+	spec := plugin.ActionSpec{Action: "share", Disabled: true}
+	raw, err := json.Marshal(spec)
+	require.NoError(t, err)
+	var decoded map[string]any
+	require.NoError(t, json.Unmarshal(raw, &decoded))
+	require.Equal(t, "share", decoded["action"])
+	require.Equal(t, true, decoded["disabled"])
+}
+
 func TestDeclarative_FormFieldTypes(t *testing.T) {
 	for _, kind := range []string{"select", "multiSelect", "switch", "text", "textarea", "number", "url"} {
 		require.True(t, plugin.IsFormFieldType(kind), "字段类型 %s 必须被 SDK 认识", kind)

@@ -52,13 +52,14 @@ var capabilityWords = map[string]bool{
 	PermissionClassifyTag:       true,
 	PermissionASRTranscribe:     true,
 	PermissionNotifySend:        true,
+	PermissionEmbeddingGenerate: true,
+	PermissionMemoryContext:     true,
 	PermissionFavoritesSync:     true,
 	PermissionFavoritesWrite:    true,
 	PermissionMCPTool:           true,
 	PermissionSearchProvider:    true,
 	PermissionCommentsProvider:  true,
 	PermissionEntryCardDecorate: true,
-	PermissionMemoryContext:     true,
 }
 
 // IsCapabilityWord 该词是不是一个「按 key 派发」的能力词。
@@ -87,11 +88,18 @@ type CapabilityRequest struct {
 	PluginID string          `json:"pluginId,omitempty"`
 	Key      string          `json:"key"`
 	Payload  json.RawMessage `json:"payload,omitempty"`
+	// Chain 插件间互调链状态（跨跳传递）；单跳派发 / 旧插件缺省为 nil。
+	Chain *InteropChain `json:"chain,omitempty"`
 }
 
 // CapabilityResult 一次能力调用的出参。Payload 同样不透明。
 type CapabilityResult struct {
 	Payload json.RawMessage `json:"payload,omitempty"`
+	// ErrorCode 结构化错误码（四码名单 plugin.ValidErrorCode 内；空 = 无错误码）。
+	// 能力派发链的通用载体：外部轨经既有 /capabilities 报文自动透传；未知码由适配器在边界拒绝，
+	// 不冒充合法码。注意：翻译 / 收藏 / 同步等既有契约的响应体有各自的错误形状（TranslateResponse /
+	// FavoriteError / SyncError），该字段只做派发链上的附加引导码，不替代契约自身的错误对象。
+	ErrorCode string `json:"errorCode,omitempty"`
 }
 
 // CapabilityHandler 一个能力实现。
@@ -116,6 +124,8 @@ func newCapabilityRegistrar(pluginID string) *CapabilityRegistrar {
 }
 
 // Register 登记一个能力实现。key 不能为空、不能重复；handler 不能为 nil。
+// 注册表只管「谁实现了什么」：key 是内置词还是自定义命名空间 key、声明 / 授权门禁都在
+// 宿主 service 层与契约自检那里把关（与本文件头部的模型一致）。
 func (r *CapabilityRegistrar) Register(key string, handler CapabilityHandler) error {
 	if r == nil {
 		return errors.New("plugin: CapabilityRegistrar 为 nil")

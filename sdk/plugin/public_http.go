@@ -51,6 +51,12 @@ type CapabilityReporter interface {
 	ReportsCapability(name string) bool
 }
 
+// ReportedCapabilityLister 可选接口：外部适配器列出进程 /meta.capabilities 自报的全部能力名。
+// 仅供诊断比对 manifest 声明标签与运行态自报；不参与任何 RPC 派发门禁。
+type ReportedCapabilityLister interface {
+	ReportedCapabilities() []string
+}
+
 // 公开路由保留前缀：这些顶层路径属于宿主自身或敏感入口，插件不得占用。
 var reservedPublicPrefixes = map[string]bool{
 	"api": true, "swagger": true, "mcp": true, "health": true,

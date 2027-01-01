@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strings"
 )
@@ -83,6 +84,12 @@ const (
 	maxComponentNodes = 200
 )
 
+// MaxComponentDepth / MaxComponentNodes 对外暴露的组件树上限（测试与文档引用；运行时清洗 / 严格校验共用同一组值）。
+const (
+	MaxComponentDepth = maxComponentDepth
+	MaxComponentNodes = maxComponentNodes
+)
+
 // ComponentNode 声明式组件树的一个节点。
 //
 // Props 的语义由宿主定义（见各组件注释）；文案类值可以是字符串，也可以是 {"$t":"key"}。
@@ -116,9 +123,70 @@ func LooksLikeHTML(value string) bool {
 
 // ValidateComponentTree 校验一棵组件树：组件名在库里、字段类型在 12 类里、
 // 子节点只出现在该出现的地方、不传 HTML、图片不直连外网、规模不超上限。
+//
+// 严格口径：契约测试（conformance）用它报错，让插件作者在开发期发现问题；
+// 运行时归一化路径用 CleanComponentTree 清洗降级，两者不混用。
 func ValidateComponentTree(nodes []ComponentNode) error {
 	count := 0
 	return validateNodes("body", nodes, 1, &count)
+}
+
+// CleanComponentTree 清洗降级版组件树：未知组件节点跳过、非法 props 节点丢弃、
+// 超深度 / 超节点数截断，其余宿主可渲染的合法节点保留。不会因为组件树问题把整条
+// area 贡献 / 整个 modal 丢弃；被丢掉的分支留一条 warn 日志便于排障。
+func CleanComponentTree(nodes []ComponentNode) []ComponentNode {
+	count := 0
+	return cleanNodes("body", nodes, 1, &count)
+}
+
+func cleanNodes(path string, nodes []ComponentNode, depth int, count *int) []ComponentNode {
+	if depth > maxComponentDepth {
+		slog.Warn("plugin component tree truncated: depth exceeded",
+			"module", "plugin", "resource", "component-tree", "maxDepth", maxComponentDepth)
+		return nil
+	}
+	out := make([]ComponentNode, 0, len(nodes))
+	for i, node := range nodes {
+		if *count >= maxComponentNodes {
+			slog.Warn("plugin component tree truncated: node limit exceeded",
+				"module", "plugin", "resource", "component-tree", "maxNodes", maxComponentNodes)
+			break
+		}
+		nodePath := fmt.Sprintf("%s[%d](%s)", path, i, node.Type)
+		if !IsComponent(node.Type) {
+			slog.Warn("plugin component node dropped: unknown component",
+				"module", "plugin", "resource", "component-tree", "type", node.Type)
+			continue
+		}
+		if err := validateNode(nodePath, node); err != nil {
+			slog.Warn("plugin component node dropped: invalid props",
+				"module", "plugin", "resource", "component-tree", "type", node.Type, "error", err)
+			continue
+		}
+		*count++
+		cleaned := node
+		if len(node.Children) > 0 {
+			if node.Type != ComponentList {
+				slog.Warn("plugin component children dropped: only list can have children",
+					"module", "plugin", "resource", "component-tree", "type", node.Type)
+				cleaned.Children = nil
+			} else {
+				children := cleanNodes(nodePath, node.Children, depth+1, count)
+				kept := make([]ComponentNode, 0, len(children))
+				for _, child := range children {
+					if child.Type != ComponentListItem {
+						slog.Warn("plugin list child dropped: only list-item allowed",
+							"module", "plugin", "resource", "component-tree", "type", child.Type)
+						continue
+					}
+					kept = append(kept, child)
+				}
+				cleaned.Children = kept
+			}
+		}
+		out = append(out, cleaned)
+	}
+	return out
 }
 
 func validateNodes(path string, nodes []ComponentNode, depth int, count *int) error {

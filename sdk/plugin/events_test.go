@@ -2,6 +2,7 @@ package plugin_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/kue02/krss/sdk/plugin"
@@ -56,5 +57,21 @@ func TestValidEvent(t *testing.T) {
 	require.True(t, plugin.ValidEvent(plugin.EventEntryCreated))
 	require.True(t, plugin.ValidEvent(plugin.EventRefreshDone))
 	require.True(t, plugin.ValidEvent(plugin.EventFilterMatched))
+	require.True(t, plugin.ValidEvent(plugin.EventEntriesBulkChanged))
 	require.False(t, plugin.ValidEvent("entry.deleted"))
+}
+
+func TestEventEntriesBulkChangedPayload(t *testing.T) {
+	raw, err := json.Marshal(plugin.EventEntriesBulkChangedPayload{
+		Op:     "opml_import",
+		Count:  12,
+		Source: "opml",
+	})
+	require.NoError(t, err)
+	require.JSONEq(t, `{"op":"opml_import","count":12,"source":"opml"}`, string(raw))
+
+	// Source 省略时不带出字段。
+	raw, err = json.Marshal(plugin.EventEntriesBulkChangedPayload{Op: "backup_restore", Count: 3})
+	require.NoError(t, err)
+	require.JSONEq(t, `{"op":"backup_restore","count":3}`, string(raw))
 }

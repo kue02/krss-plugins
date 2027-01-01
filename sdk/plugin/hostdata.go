@@ -105,6 +105,68 @@ type HostEntriesResponse struct {
 	Total   int         `json:"total"`
 }
 
+// HostSemanticSearchQuery 语义搜索参数（需 entries:read）。
+// 宿主优先走向量语义检索；未配置 / 不可用时自动回退关键词并标记 Fallback="keyword"。
+type HostSemanticSearchQuery struct {
+	Query       string `json:"query"`
+	Limit       int    `json:"limit,omitempty"`
+	Offset      int    `json:"offset,omitempty"`
+	FeedID      string `json:"feedId,omitempty"`
+	UnreadOnly  bool   `json:"unreadOnly,omitempty"`
+	StarredOnly bool   `json:"starredOnly,omitempty"`
+}
+
+// HostSemanticHit 语义命中：条目摘要 + 相似度（1 - cosine 距离，0–1，越大越像；关键词回退时为 0）。
+// JSON 字段名为 score（与设计 §3.5 / MCP search_semantic 契约一致）。
+type HostSemanticHit struct {
+	Entry      HostEntry `json:"entry"`
+	Similarity float64   `json:"score,omitempty"`
+}
+
+// HostSemanticSearchResponse 语义搜索结果。
+type HostSemanticSearchResponse struct {
+	Query          string            `json:"query"`
+	Mode           string            `json:"mode"`               // semantic | keyword
+	Fallback       string            `json:"fallback,omitempty"` // 空=语义正常；"keyword"=已回退关键词
+	FallbackReason string            `json:"fallbackReason,omitempty"`
+	Total          int               `json:"total"`
+	Hits           []HostSemanticHit `json:"hits"`
+}
+
+// HostSimilarQuery 找相似参数（需 entries:read；目标条目未嵌入时宿主按需现算）。
+type HostSimilarQuery struct {
+	EntryID string `json:"entryId"`
+	Limit   int    `json:"limit,omitempty"`
+}
+
+// HostSimilarResponse 找相似结果；入口条目自身不在 Hits 里。
+type HostSimilarResponse struct {
+	EntryID string            `json:"entryId"`
+	Hits    []HostSemanticHit `json:"hits"`
+}
+
+// HostEmbeddingStatus 宿主语义检索索引状态（entries:read；只读，不含重建 / 回填写操作）。
+// 插件调用 HostSemanticSearch / HostSimilarEntries 前可先看 Configured / Ready，避免无谓调用；
+// 未配置或未就绪时语义搜索会自动回退关键词，找相似会返回「语义检索不可用」。
+type HostEmbeddingStatus struct {
+	Configured   bool   `json:"configured"`
+	Ready        bool   `json:"ready"`
+	Source       string `json:"source,omitempty"`       // ai | plugin
+	ProviderName string `json:"providerName,omitempty"` // 所选 provider 显示名
+	Model        string `json:"model,omitempty"`
+	Dim          int    `json:"dim"`
+	Embedded     int    `json:"embedded"`
+	Failed       int    `json:"failed"`
+	Pending      int    `json:"pending"`
+	LimitReached bool   `json:"limitReached"`
+	NeedsRebuild bool   `json:"needsRebuild"`
+	Running      bool   `json:"running"`
+	ScopeDays    int    `json:"scopeDays"`
+	MaxEntries   int    `json:"maxEntries"`
+	Reason       string `json:"reason,omitempty"`  // 不可用原因码：not_configured / invalid_config / stale / empty ...
+	Message      string `json:"message,omitempty"` // 人类可读说明
+}
+
 // HostStats 宿主未读 / 星标统计（entries:read）。
 type HostStats struct {
 	TotalUnread  int            `json:"totalUnread"`
@@ -140,4 +202,39 @@ var HostViewKeys = []string{"article", "picture", "notification", "social", "vid
 func IsHostViewKey(key string) bool {
 	_, ok := HostViewKeyNames[key]
 	return ok
+}
+
+// HostTag Jev 受控标签库中的标签（迁移 95）。
+type HostTag struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Slug        string   `json:"slug"`
+	Type        string   `json:"type"`
+	Aliases     []string `json:"aliases"`
+	Description string   `json:"description,omitempty"`
+	RefCount    int      `json:"refCount"`
+	Status      string   `json:"status"`
+	MergedInto  string   `json:"mergedInto,omitempty"`
+	Preference  string   `json:"preference,omitempty"`
+	FirstSeenAt string   `json:"firstSeenAt,omitempty"`
+	CreatedAt   string   `json:"createdAt,omitempty"`
+	UpdatedAt   string   `json:"updatedAt,omitempty"`
+}
+
+// HostEntryTag 条目上的标签关联。
+type HostEntryTag struct {
+	Tag        HostTag `json:"tag"`
+	Source     string  `json:"source"`
+	Confidence float64 `json:"confidence"`
+}
+
+// HostRecommendPreferences 推荐设置（只读快照；插件可据此展示当前档位）。
+type HostRecommendPreferences struct {
+	TopicLevels         map[string]string `json:"topicLevels"`
+	FeedLevels          map[string]string `json:"feedLevels"`
+	DailySourceCap      int               `json:"dailySourceCap"`
+	ExplorationEnabled  bool              `json:"explorationEnabled"`
+	NewSourceEnabled    bool              `json:"newSourceEnabled"`
+	RevisitEnabled      bool              `json:"revisitEnabled"`
+	SessionStableMinute int               `json:"sessionStableMinutes"`
 }

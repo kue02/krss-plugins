@@ -79,6 +79,8 @@ type ActionSpec struct {
 	Confirm      Text           `json:"confirm,omitempty"`
 	ConfirmLabel Text           `json:"confirmLabel,omitempty"`
 	CancelLabel  Text           `json:"cancelLabel,omitempty"`
+	// Disabled 缺省 false：true = 宿主渲染成不可点（不调插件动作）。
+	Disabled bool `json:"disabled,omitempty"`
 }
 
 // FormSpec 动态表单规格：字段 + 规则 + 提交动作。

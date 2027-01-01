@@ -268,6 +268,8 @@ type metaResponse struct {
 	Capabilities     []string           `json:"capabilities"`
 	// CapabilityKeys 插件主动登记的能力 key（K0 · F3；/meta.capabilities 是扩展点清单，两者不是一回事）。
 	CapabilityKeys []string `json:"capabilityKeys,omitempty"`
+	// Provides 插件 manifest 声明的对外能力 key（宿主信任边界以磁盘 manifest 为准；/meta 自报仅作兜底）。
+	Provides []string `json:"provides,omitempty"`
 	// Providers 插件声明的 Provider（P4-4）。
 	Providers []ProviderDescriptor `json:"providers,omitempty"`
 	// TaskHandlers 异步任务处理器清单（P4-3；§2.6 起条目可带 schedule）。
@@ -496,6 +498,8 @@ type remotePlugin struct {
 	manifestBadges []FeedBadgeSpec
 	// manifestDependencies 是 manifest 里声明的插件依赖（宿主信任边界，以磁盘为准）。
 	manifestDependencies []PluginDependency
+	// manifestProvides 是 manifest 里声明的对外能力 key（宿主信任边界，以磁盘为准）。
+	manifestProvides []string
 }
 
 // APIVersion 外部适配器自报的协议版本（供宿主注册时校验；不属于 plugin.Plugin 主契约）。
@@ -572,6 +576,12 @@ func (p *remotePlugin) WithBadges(badges []FeedBadgeSpec) *remotePlugin {
 	return p
 }
 
+// WithProvides 把 manifest 里声明的对外能力 key 挂到适配器上（宿主信任边界，以磁盘为准）。
+func (p *remotePlugin) WithProvides(provides []string) *remotePlugin {
+	p.manifestProvides = append([]string(nil), provides...)
+	return p
+}
+
 // ServePublic 实现 PublicHTTPProvider：把宿主转发来的匿名公开请求送给插件进程的 /public。
 func (p *remotePlugin) ServePublic(ctx context.Context, req PublicHTTPRequest) (PublicHTTPResponse, error) {
 	return p.client.ServePublic(ctx, req)
@@ -590,6 +600,11 @@ func (p *remotePlugin) ServeAPI(ctx context.Context, req APIHTTPRequest) (APIHTT
 
 // ReportsCapability 实现 CapabilityReporter：转达插件 /meta.capabilities 的自报结果。
 func (p *remotePlugin) ReportsCapability(name string) bool { return p.hasCapability(name) }
+
+// ReportedCapabilities 实现 ReportedCapabilityLister：返回 /meta.capabilities 自报的全部能力名（副本）。
+func (p *remotePlugin) ReportedCapabilities() []string {
+	return append([]string(nil), p.meta.Capabilities...)
+}
 
 // CapabilityKeys 实现 CapabilityDispatcher：插件进程登记了哪些能力 key。
 func (p *remotePlugin) CapabilityKeys() []string { return p.capabilityKeys }
@@ -617,6 +632,10 @@ func (p *remotePlugin) Meta() Meta {
 	if i18n == nil {
 		i18n = p.meta.I18n
 	}
+	provides := p.manifestProvides
+	if provides == nil {
+		provides = p.meta.Provides
+	}
 	return Meta{
 		ID:                 p.meta.ID,
 		Name:               p.meta.Name,
@@ -638,6 +657,7 @@ func (p *remotePlugin) Meta() Meta {
 		Events:             p.manifestEvents,
 		Dependencies:       p.manifestDependencies,
 		Badges:             p.manifestBadges,
+		Provides:           provides,
 	}
 }
 
@@ -962,6 +982,15 @@ func AttachBadges(p Plugin, badges []FeedBadgeSpec) Plugin {
 func AttachDependencies(p Plugin, deps []PluginDependency) Plugin {
 	if remote, ok := p.(*remotePlugin); ok {
 		return remote.WithDependencies(deps)
+	}
+	return p
+}
+
+// AttachProvides 给外部插件适配器挂上 manifest 里声明的对外能力 key（宿主信任边界以磁盘为准）。
+// 非外部插件原样返回，不影响。
+func AttachProvides(p Plugin, provides []string) Plugin {
+	if remote, ok := p.(*remotePlugin); ok {
+		return remote.WithProvides(provides)
 	}
 	return p
 }

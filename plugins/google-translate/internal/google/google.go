@@ -22,7 +22,7 @@ const (
 	providerID     = "google"
 	pluginVersion  = "0.0.1"
 	sdkVersion     = "0.1.8"
-	minHostVersion = "1.4.9-dev.55"
+	minHostVersion = "1.5.0-dev.1"
 
 	endpoint = "https://translate.googleapis.com/translate_a/single"
 )

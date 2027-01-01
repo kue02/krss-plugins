@@ -22,7 +22,7 @@ const (
 	providerID     = "microsoft"
 	pluginVersion  = "0.0.1"
 	sdkVersion     = "0.1.8"
-	minHostVersion = "1.4.9-dev.55"
+	minHostVersion = "1.5.0-dev.1"
 
 	endpoint  = "https://edge.microsoft.com/translate/translatetext"
 	userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"

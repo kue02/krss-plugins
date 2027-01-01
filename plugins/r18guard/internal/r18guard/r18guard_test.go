@@ -306,7 +306,7 @@ func TestMeta_与Manifest一致(t *testing.T) {
 	require.Equal(t, "r18guard", m.ID)
 	require.Equal(t, "0.0.1", m.Version)
 	require.Equal(t, "0.1.8", m.SDKVersion)
-	require.Equal(t, "1.4.9-dev.55", m.MinHostVersion)
+	require.Equal(t, "1.5.0-dev.1", m.MinHostVersion)
 	require.Equal(t, plugin.TransportHTTP, m.Transport)
 	require.Contains(t, m.Permissions, plugin.PermissionData)
 	require.Contains(t, m.Permissions, plugin.PermissionFeedsRead)

@@ -3,7 +3,7 @@
   "name": "R18 保护",
   "version": "0.0.1",
   "sdkVersion": "0.1.8",
-  "minHostVersion": "1.4.9-dev.55",
+  "minHostVersion": "1.5.0-dev.1",
   "transport": "http",
   "entrypoint": "./r18guard",
   "description": "标为 R18 的订阅在列表里整卡模糊；可在订阅、文件夹编辑弹窗的「来自插件」里设置，或右键快捷标记。",

@@ -196,8 +196,9 @@ type ModalSpec struct {
 
 // DataSource 异步数据源贡献（K0 · F1 第 3 条）。
 //
-// 宿主负责：输入框 → 调插件 action → 渲染 loading（Skeleton）/ empty / error / 结果。
-// 插件只回 `{items:[{key, props}], total}`（DataPayload）—— **不传 HTML**。
+// 宿主负责：输入框 / 筛选 / 排序 → 调插件 action → 渲染 loading（Skeleton）/ empty / error / 结果，
+// 以及游标分页（加载更多）。插件只回 `{items:[{key, props}], total, nextCursor?, hasMore?}`
+// （DataPayload）—— **不传 HTML**。
 type DataSource struct {
 	// Action 查询动作 id（插件实现 Invoker）。
 	Action string `json:"action"`
@@ -213,10 +214,19 @@ type DataSource struct {
 	Container string `json:"container,omitempty"`
 	// Search 搜索框的补充规格（按钮文案 / 回车是否提交）；缺省 = 宿主默认。
 	Search *SearchSpec `json:"search,omitempty"`
+	// Filters 声明式筛选字段（宿主按 options 画下拉 / 单选）；当前选中值由宿主随动作参数带回。
+	Filters []QueryFilter `json:"filters,omitempty"`
+	// SortOptions 声明式排序选项；当前选中项由宿主随动作参数带回。
+	SortOptions []SortOption `json:"sortOptions,omitempty"`
+	// PageSize 每页条数（缺省 0 = 插件自己定页大小，宿主不主动分页）。
+	PageSize int `json:"pageSize,omitempty"`
 	// Item 结果行的组件与默认 props（每行 props 与它合并，行覆盖默认）。
 	Item ItemSpec `json:"item"`
 	// Actions 行内动作（宿主把被点的那一行的 {key, props} 作为 payload 带给动作）。
 	Actions []RowAction `json:"actions,omitempty"`
+	// Detail 行点击查看详情的动作（可选）：不点行不触发，避免列表 N+1；
+	// 动作回 `data`（DataPayload）时宿主在详情层渲染。
+	Detail *QueryDetail `json:"detail,omitempty"`
 	// States 三态文案（缺省用宿主文案）。
 	States DataStates `json:"states,omitempty"`
 	// Footer 模态框页脚（说明文案 + 关闭按钮文案）；缺省 = 宿主不画页脚。
@@ -227,6 +237,54 @@ type DataSource struct {
 	// 「这条是不是已经生效」，据此把行内动作切到 done 态。
 	RowState *RowState `json:"rowState,omitempty"`
 }
+
+// QueryFilter 声明式筛选字段：宿主按 options 画下拉（缺省）或单选组，选中值随动作参数带回。
+type QueryFilter struct {
+	// Key 筛选键名（动作参数 filters[key] 的键）；同一份贡献内不允许重复。
+	Key string `json:"key"`
+	// Label 筛选字段名（缺省回落 Key）。
+	Label Text `json:"label,omitempty"`
+	// Type 控件形态：select（缺省）| radio。未知取值被清空。
+	Type string `json:"type,omitempty"`
+	// Options 候选值；Value 必填，Label 缺省回落 Value。
+	Options []FilterOption `json:"options,omitempty"`
+	// Default 缺省选中值；不在 Options 里时宿主回落第一个选项（空 = 不选）。
+	Default string `json:"default,omitempty"`
+	// Help 字段下的说明文案。
+	Help Text `json:"help,omitempty"`
+}
+
+// FilterOption 一个筛选候选值。
+type FilterOption struct {
+	Value string `json:"value"`
+	Label Text   `json:"label,omitempty"`
+}
+
+// SortOption 一个排序选项。
+type SortOption struct {
+	// Key 排序键名（动作参数 sort.key 的键）；同一份贡献内不允许重复。
+	Key string `json:"key"`
+	// Label 选项名（缺省回落 Key）。
+	Label Text `json:"label,omitempty"`
+	// Direction 方向：asc（缺省）| desc。未知取值被清空。
+	Direction string `json:"direction,omitempty"`
+	// Default 是否缺省选中；多个默认只认第一个。
+	Default bool `json:"default,omitempty"`
+}
+
+// QueryDetail 行点击查看详情的动作声明。
+type QueryDetail struct {
+	// Action 详情动作 id；宿主把被点行的 {key, props} 作为 payload 带给它。
+	Action string `json:"action"`
+	// Label 详情入口的可选文案（行的可点提示；缺省用宿主默认）。
+	Label Text `json:"label,omitempty"`
+}
+
+// 筛选字段控件形态 / 排序方向白名单。
+var (
+	filterTypes    = []string{"select", "radio"}
+	sortDirections = []string{"asc", "desc"}
+)
 
 // SearchSpec 搜索框的补充规格。
 type SearchSpec struct {
@@ -338,9 +396,16 @@ func normalizeEnum(value string, allowed []string) string {
 }
 
 // DataPayload 插件对一次数据源查询的回答。
+//
+// 游标分页：NextCursor 是下一页的不透明游标（宿主原样回传给动作）；HasMore 表示是否还有下一页。
+// 两者都缺省 = 一次性返回全部，宿主不画「加载更多」。
 type DataPayload struct {
 	Items []DataItem `json:"items"`
 	Total int        `json:"total"`
+	// NextCursor 下一页游标；空串 = 没有下一页。
+	NextCursor string `json:"nextCursor,omitempty"`
+	// HasMore 是否还有下一页；缺省 false。
+	HasMore bool `json:"hasMore,omitempty"`
 }
 
 // DataItem 一行结果：key 是这一行的稳定标识，props 交给宿主组件渲染。
@@ -399,6 +464,9 @@ func NormalizeAreaContributions(pluginID string, items []AreaContribution, permi
 		if normalized.Modal != nil {
 			modal := *normalized.Modal
 			modal.Container = normalizeEnum(modal.Container, modalContainers)
+			// 组件树清洗降级：未知组件 / 非法 props 节点跳过、超限截断，不让整条贡献消失。
+			modal.Body = CleanComponentTree(modal.Body)
+			modal.Footer = CleanComponentTree(modal.Footer)
 			normalized.Modal = &modal
 		}
 		normalized.Query = normalizeDataSource(item.Query)
@@ -454,12 +522,8 @@ func validateAreaContribution(item AreaContribution) string {
 		if len(item.Modal.Body) == 0 && !hasQuery {
 			return "modal without body"
 		}
-		if err := ValidateComponentTree(item.Modal.Body); err != nil {
-			return "modal body: " + err.Error()
-		}
-		if err := ValidateComponentTree(item.Modal.Footer); err != nil {
-			return "modal footer: " + err.Error()
-		}
+		// 组件树违规不在丢弃口径内：归一化路径走 CleanComponentTree 清洗降级（见下），
+		// 严格校验只在契约测试（conformance）里报错。
 	}
 	if item.Query != nil {
 		query := item.Query
@@ -474,6 +538,39 @@ func validateAreaContribution(item AreaContribution) string {
 		}
 		if query.DebounceMs < 0 || query.DebounceMs > 5000 {
 			return "query.debounceMs out of range (0..5000)"
+		}
+		if query.PageSize < 0 || query.PageSize > 100 {
+			return "query.pageSize out of range (0..100)"
+		}
+		filterKeys := make(map[string]bool, len(query.Filters))
+		for _, filter := range query.Filters {
+			key := strings.TrimSpace(filter.Key)
+			if key == "" {
+				return "query.filter without key"
+			}
+			if filterKeys[key] {
+				return "duplicate query filter " + key
+			}
+			filterKeys[key] = true
+			for _, option := range filter.Options {
+				if strings.TrimSpace(option.Value) == "" {
+					return "query.filter option without value"
+				}
+			}
+		}
+		sortKeys := make(map[string]bool, len(query.SortOptions))
+		for _, option := range query.SortOptions {
+			key := strings.TrimSpace(option.Key)
+			if key == "" {
+				return "query sort option without key"
+			}
+			if sortKeys[key] {
+				return "duplicate query sort option " + key
+			}
+			sortKeys[key] = true
+		}
+		if query.Detail != nil && strings.TrimSpace(query.Detail.Action) == "" {
+			return "query.detail without action"
 		}
 		seen := make(map[string]bool, len(query.Actions))
 		for _, action := range query.Actions {
@@ -533,6 +630,17 @@ func normalizeDataSource(query *DataSource) *DataSource {
 	out.States.Error = withStateDefaults(out.States.Error, 0)
 	out.Item.Props = normalizeItemProps(out.Item.Props)
 	out.Actions = normalizeRowActions(query.Actions)
+	out.Filters = normalizeQueryFilters(query.Filters)
+	out.SortOptions = normalizeSortOptions(query.SortOptions)
+	if query.PageSize < 0 {
+		out.PageSize = 0
+	} else if query.PageSize > 100 {
+		out.PageSize = 100
+	}
+	if query.Detail != nil && strings.TrimSpace(query.Detail.Action) != "" {
+		detail := *query.Detail
+		out.Detail = &detail
+	}
 	if query.Search != nil {
 		search := *query.Search
 		out.Search = &search
@@ -591,6 +699,70 @@ func normalizeRowActions(actions []RowAction) []RowAction {
 	return out
 }
 
+// normalizeQueryFilters 拷贝并清洗筛选字段：未知类型清空；缺选项的值不在这里丢（宿主回落）。
+func normalizeQueryFilters(filters []QueryFilter) []QueryFilter {
+	if len(filters) == 0 {
+		return nil
+	}
+	out := make([]QueryFilter, 0, len(filters))
+	for _, filter := range filters {
+		key := strings.TrimSpace(filter.Key)
+		if key == "" {
+			continue
+		}
+		cleaned := filter
+		cleaned.Key = key
+		cleaned.Type = normalizeEnum(filter.Type, filterTypes)
+		if len(filter.Options) > 0 {
+			options := make([]FilterOption, 0, len(filter.Options))
+			for _, option := range filter.Options {
+				value := strings.TrimSpace(option.Value)
+				if value == "" {
+					continue
+				}
+				option.Value = value
+				options = append(options, option)
+			}
+			cleaned.Options = options
+		}
+		out = append(out, cleaned)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// normalizeSortOptions 拷贝并清洗排序选项：未知方向清空；多个默认只认第一个。
+func normalizeSortOptions(options []SortOption) []SortOption {
+	if len(options) == 0 {
+		return nil
+	}
+	out := make([]SortOption, 0, len(options))
+	seenDefault := false
+	for _, option := range options {
+		key := strings.TrimSpace(option.Key)
+		if key == "" {
+			continue
+		}
+		cleaned := option
+		cleaned.Key = key
+		cleaned.Direction = normalizeEnum(option.Direction, sortDirections)
+		if cleaned.Default {
+			if seenDefault {
+				cleaned.Default = false
+			} else {
+				seenDefault = true
+			}
+		}
+		out = append(out, cleaned)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 func normalizeRowActionState(state *RowActionState) *RowActionState {
 	if state == nil {
 		return nil
@@ -645,6 +817,11 @@ func AreaContributionActions(item AreaContribution) []string {
 	if item.Query != nil {
 		if id := strings.TrimSpace(item.Query.Action); id != "" {
 			out = append(out, id)
+		}
+		if item.Query.Detail != nil {
+			if id := strings.TrimSpace(item.Query.Detail.Action); id != "" {
+				out = append(out, id)
+			}
 		}
 		for _, action := range item.Query.Actions {
 			if id := strings.TrimSpace(action.ID); id != "" {

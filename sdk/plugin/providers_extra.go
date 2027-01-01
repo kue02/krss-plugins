@@ -34,6 +34,11 @@ const ProviderKindTheme = "theme"
 // ProviderKindNotify 通知 / 推送发送通道。
 const ProviderKindNotify = "notify"
 
+// ProviderKindEmbedding 文本向量化（embedding）通道。宿主把待向量化文本交给插件，
+// 取回同长度的向量数组；宿主在「AI 设置 → 语义检索 · 向量化」没有单独指定模型时，
+// 回退使用当前选中的 embedding Provider（契约见下方 EmbeddingRequest / EmbeddingResponse）。
+const ProviderKindEmbedding = "embedding"
+
 // ---- 权限词（与 capabilityWords / permissionTable 同源；加词两处都要登记）----
 
 // PermissionSummaryGenerate 「作为摘要生成通道」：宿主把标题 / 正文交给插件，取回一段摘要。
@@ -51,6 +56,9 @@ const PermissionASRTranscribe = "asr.transcribe"
 // PermissionNotifySend 「作为通知推送通道」：宿主把通知内容交给插件发出。
 const PermissionNotifySend = "notify.send"
 
+// PermissionEmbeddingGenerate 「作为文本向量化通道」：宿主把待向量化文本交给插件，取回向量数组。
+const PermissionEmbeddingGenerate = "embedding.generate"
+
 // AllProviderKinds 全部已知 Provider 类别（宿主列表 / 契约测试枚举用）。
 var AllProviderKinds = []string{
 	ProviderKindSummary,
@@ -59,6 +67,7 @@ var AllProviderKinds = []string{
 	ProviderKindASR,
 	ProviderKindTheme,
 	ProviderKindNotify,
+	ProviderKindEmbedding,
 	ProviderKindMemory,
 }
 
@@ -187,4 +196,36 @@ type ThemeResponse struct {
 	// Error 可选结构化失败说明（正常通过 error 返回）。
 	Error string          `json:"error,omitempty"`
 	Theme json.RawMessage `json:"theme,omitempty"`
+}
+
+// ---- 向量化 embedding.generate ----
+
+// EmbeddingPurpose 向量用途：文档入库（document）与检索查询（query）可能要加不同的模型前缀 / 指令，
+// 由插件按自己接的模型决定；宿主只负责如实告知。
+type EmbeddingPurpose string
+
+const (
+	EmbeddingPurposeDocument EmbeddingPurpose = "document"
+	EmbeddingPurposeQuery    EmbeddingPurpose = "query"
+)
+
+// EmbeddingRequest 一次文本向量化请求。
+type EmbeddingRequest struct {
+	ProviderID string           `json:"providerId,omitempty"`
+	Inputs     []string         `json:"inputs"`
+	Purpose    EmbeddingPurpose `json:"purpose,omitempty"`
+	// Model 宿主期望的模型（可选；空 = 插件用自己配置的默认模型，响应里必须回报实际模型名）。
+	Model string `json:"model,omitempty"`
+}
+
+// EmbeddingResponse 向量化结果。Vectors 必须与 Inputs 等长且每条维度一致。
+//
+// 维度提示：bge-m3 / qwen3-embedding:0.6b / text-embedding-v4 常见 1024 维，
+// text-embedding-3-small 1536 维。宿主首次成功调用后把维度记入 ai.embedding_dim，
+// 模型或维度变化触发「重建索引」。
+type EmbeddingResponse struct {
+	Vectors [][]float32 `json:"vectors"`
+	// Model 实际使用的模型名（宿主用它判断模型是否变化、是否需要重建索引）。
+	Model string `json:"model,omitempty"`
+	Error string `json:"error,omitempty"`
 }

@@ -134,6 +134,22 @@ func TestBridgeScript_QueryNamespaces(t *testing.T) {
 	}
 }
 
+// TestBridgeScript_EntryStateWriteTokens 条目状态写入桥接：setRead / setStarred（entries:write），
+// 回执复用既有 host:data.result 通道；navigate 的 settings 目标（打开宿主设置弹窗）。
+func TestBridgeScript_EntryStateWriteTokens(t *testing.T) {
+	for _, token := range []string{
+		"plugin:entries.setRead",
+		"plugin:entries.setStarred",
+		"setRead: function",
+		"setStarred: function",
+		"options.settings === true",
+	} {
+		if !strings.Contains(bridgeJS, token) {
+			t.Fatalf("bridge.js 缺条目状态写入 / 设置跳转 token %q", token)
+		}
+	}
+}
+
 // TestBridgeScript_CredentialsSiteTypeCheck 凭证的 site 必须是非空字符串：
 // 非字符串在插件侧就本地抛错，不能 String() 化成 "[object Object]" 再发给宿主。
 func TestBridgeScript_CredentialsSiteTypeCheck(t *testing.T) {

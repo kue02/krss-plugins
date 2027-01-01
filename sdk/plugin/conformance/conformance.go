@@ -15,6 +15,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -26,10 +28,15 @@ import (
 type Options struct {
 	// Areas manifest 里声明的统一形状贡献；nil = 从插件实例上读（内置轨）。
 	Areas []plugin.AreaContribution
+	// Contributions 旧轨（surface）贡献；nil = 从插件实例 ContributionsProvider 上读。
+	Contributions []plugin.Contribution
 	// I18n manifest 里的字典：lang → key → 文案。
 	I18n map[string]map[string]string
 	// Hosts manifest 里声明的可代抓域名；空 = 读 Meta().Network.Hosts。
 	Hosts []string
+	// PluginDir 插件包在磁盘上的目录；非空时包内图标资产会额外校验文件存在 / 普通文件 / 非 symlink / ≤2MB。
+	// 留空 = 只校验写法，不校验文件存在（保持旧调用兼容）。
+	PluginDir string
 }
 
 // Report 一次契约测试的结果。
@@ -55,6 +62,7 @@ var pluginIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
 type checker struct {
 	report Report
+	opts   Options
 }
 
 func (c *checker) check() { c.report.Checks++ }
@@ -65,7 +73,7 @@ func (c *checker) fail(format string, args ...any) {
 
 // Run 对一个插件跑契约测试。
 func Run(ctx context.Context, p plugin.Plugin, opts Options) Report {
-	c := &checker{}
+	c := &checker{opts: opts}
 	if p == nil {
 		c.fail("插件是 nil")
 		return c.report
@@ -79,11 +87,20 @@ func Run(ctx context.Context, p plugin.Plugin, opts Options) Report {
 			areas = provider.AreaContributions()
 		}
 	}
+	contributions := opts.Contributions
+	if contributions == nil {
+		if provider, ok := p.(plugin.ContributionsProvider); ok {
+			contributions = provider.Contributions()
+		}
+	}
 	c.checkAreas(meta, areas, actions)
+	c.checkContributions(contributions)
 	c.checkI18n(areas, opts.I18n)
+	c.checkProvides(meta)
 	c.checkCapabilities(ctx, p, meta)
 	c.checkNetwork(meta, opts.Hosts)
 	c.checkTasks(p)
+	c.checkCLIJSON(meta)
 	return c.report
 }
 
@@ -98,13 +115,19 @@ func (c *checker) checkMeta(meta plugin.Meta) {
 	}
 	c.check()
 	switch meta.Transport {
-	case "", plugin.TransportBuiltin, plugin.TransportHTTP:
+	case "", plugin.TransportBuiltin, plugin.TransportHTTP, plugin.TransportCLIJSON:
 	default:
-		c.fail("Meta.Transport %q 宿主不支持（只有 builtin / http）", meta.Transport)
+		c.fail("Meta.Transport %q 宿主不支持（只有 builtin / http / cli-json）", meta.Transport)
 	}
 	c.check()
 	if strings.TrimSpace(meta.Name) == "" {
 		c.fail("Meta.Name 是空的")
+	}
+	c.check()
+	c.checkIconReference("meta.icon", meta.Icon)
+	for i, badge := range meta.Badges {
+		c.check()
+		c.checkIconReference(fmt.Sprintf("meta.badges[%d].icon", i), badge.Icon)
 	}
 	seen := make(map[string]bool, len(meta.Permissions))
 	for _, perm := range meta.Permissions {
@@ -170,6 +193,31 @@ func (c *checker) checkAreas(meta plugin.Meta, areas []plugin.AreaContribution, 
 			c.fail("area 贡献 %q 会被宿主丢弃：%s", item.ID, plugin.AreaContributionProblem(item))
 			continue
 		}
+		for _, target := range item.Refresh {
+			c.check()
+			if !plugin.ValidRefreshTarget(target) {
+				c.fail("area 贡献 %q 的 refresh %q 不是已知目标（已知：%s）", item.ID, target, strings.Join(plugin.RefreshTargets, " / "))
+			}
+		}
+		c.check()
+		c.checkIconReference(fmt.Sprintf("areas[%q].icon", item.ID), item.Icon)
+		if item.Modal != nil {
+			c.check()
+			c.checkIconReference(fmt.Sprintf("areas[%q].modal.icon", item.ID), item.Modal.Icon)
+			// 严格组件树校验：归一化路径会清洗降级，契约测试仍用严格口径报错。
+			if err := plugin.ValidateComponentTree(item.Modal.Body); err != nil {
+				c.fail("area 贡献 %q 的 modal body 组件树不合规：%s", item.ID, err)
+			}
+			if err := plugin.ValidateComponentTree(item.Modal.Footer); err != nil {
+				c.fail("area 贡献 %q 的 modal footer 组件树不合规：%s", item.ID, err)
+			}
+			c.checkComponentTreeIcons(fmt.Sprintf("areas[%q].modal.body", item.ID), item.Modal.Body)
+			c.checkComponentTreeIcons(fmt.Sprintf("areas[%q].modal.footer", item.ID), item.Modal.Footer)
+		}
+		if item.Query != nil {
+			c.check()
+			c.checkDataSourceIcons(fmt.Sprintf("areas[%q]", item.ID), item.Query)
+		}
 		// 入口级必须写清需要哪些宿主能力：宿主按「声明即申请、授权才放行」决定入口是否下发。
 		// 省略等于对所有人显示入口、点开才报未授权 —— 统一形状的贡献不允许这样（行内动作的 requirePermissions 可省略）。
 		if plugin.IsUnifiedArea(item.Area) {
@@ -212,6 +260,93 @@ func (c *checker) checkAreas(meta plugin.Meta, areas []plugin.AreaContribution, 
 				}
 			}
 		}
+	}
+}
+
+// checkComponentTreeIcons 递归校验组件树节点 Props 里的 icon 写法（empty 等组件的图标走 props.icon）。
+func (c *checker) checkComponentTreeIcons(where string, nodes []plugin.ComponentNode) {
+	for i, node := range nodes {
+		path := fmt.Sprintf("%s[%d]", where, i)
+		if raw, ok := node.Props["icon"].(string); ok {
+			c.checkIconReference(path+".icon", raw)
+		}
+		c.checkComponentTreeIcons(path+".children", node.Children)
+	}
+}
+
+// checkDataSourceIcons 校验数据源贡献里各处图标写法：行内动作 / 过渡态 / 三态。
+func (c *checker) checkDataSourceIcons(where string, query *plugin.DataSource) {
+	if query == nil {
+		return
+	}
+	for _, row := range query.Actions {
+		c.check()
+		c.checkIconReference(fmt.Sprintf("%s.actions[%q].icon", where, row.ID), row.Icon)
+		if row.States != nil {
+			if row.States.Pending != nil {
+				c.check()
+				c.checkIconReference(fmt.Sprintf("%s.actions[%q].states.pending.icon", where, row.ID), row.States.Pending.Icon)
+			}
+			if row.States.Done != nil {
+				c.check()
+				c.checkIconReference(fmt.Sprintf("%s.actions[%q].states.done.icon", where, row.ID), row.States.Done.Icon)
+			}
+		}
+	}
+	states := []struct {
+		name  string
+		state *plugin.StateSpec
+	}{
+		{"idle", query.States.Idle}, {"loading", query.States.Loading},
+		{"empty", query.States.Empty}, {"error", query.States.Error},
+	}
+	for _, st := range states {
+		if st.state != nil {
+			c.check()
+			c.checkIconReference(fmt.Sprintf("%s.states.%s.icon", where, st.name), st.state.Icon)
+		}
+	}
+}
+
+// checkContributions 校验旧轨（surface）贡献的图标与 refresh 目标。
+func (c *checker) checkContributions(contributions []plugin.Contribution) {
+	for i, item := range contributions {
+		c.check()
+		c.checkIconReference(fmt.Sprintf("contributions[%d].icon", i), item.Icon)
+		for _, target := range item.Refresh {
+			c.check()
+			if !plugin.ValidRefreshTarget(target) {
+				c.fail("contributions[%d] 的 refresh %q 不是已知目标（已知：%s）", i, target, strings.Join(plugin.RefreshTargets, " / "))
+			}
+		}
+	}
+}
+
+// checkIconReference 校验图标写法：内置名语法或包内相对资产路径；给了 PluginDir 时再校验文件存在性。
+func (c *checker) checkIconReference(where, value string) {
+	if strings.TrimSpace(value) == "" {
+		return
+	}
+	if !plugin.IsValidIconReference(value) {
+		c.fail("图标 %q 写法不合法（应为内置图标名或包内相对图片路径）：%s", value, where)
+		return
+	}
+	if plugin.IsIconAssetPath(value) && strings.TrimSpace(c.opts.PluginDir) != "" {
+		c.checkIconAssetFile(where, value)
+	}
+}
+
+// checkIconAssetFile 校验包内图标资产：存在、普通文件、非 symlink、非空、≤2MB。
+func (c *checker) checkIconAssetFile(where, raw string) {
+	dir := strings.TrimSpace(c.opts.PluginDir)
+	full := filepath.Join(dir, filepath.Clean(filepath.FromSlash(raw)))
+	info, err := os.Lstat(full)
+	if err != nil {
+		c.fail("图标文件缺失：%s（%s）", where, raw)
+		return
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() || info.Size() == 0 || info.Size() > 2<<20 {
+		c.fail("图标文件非法（必须是 ≤2MB 的普通文件，不能是符号链接）：%s（%s）", where, raw)
 	}
 }
 
@@ -298,15 +433,11 @@ func (c *checker) checkCapabilities(ctx context.Context, p plugin.Plugin, meta p
 		c.fail("注册能力失败：%v", err)
 		// 不 return：已经登记上的 key 继续逐条查，插件作者一次看到全部问题。
 	}
-	declared := make(map[string]bool, len(meta.Permissions))
-	for _, perm := range meta.Permissions {
-		declared[strings.TrimSpace(perm)] = true
-	}
 	seen := make(map[string]bool)
 	for _, key := range host.Keys() {
 		c.check()
 		// 宿主 capabilityPermission 先裁空白再认 key，契约自检同一口径；裁完是空串 / 仍不是能力词 /
-		// 裁后没在 Meta.Permissions 里声明的照旧报（不放宽），重复登记仍按原样 key 判。
+		// 裁后没在 Meta.Permissions（或 Provides）里声明的照旧报（不放宽），重复登记仍按原样 key 判。
 		word := strings.TrimSpace(key)
 		if word == "" {
 			c.fail("登记了一个空的能力 key")
@@ -316,18 +447,7 @@ func (c *checker) checkCapabilities(ctx context.Context, p plugin.Plugin, meta p
 			c.fail("能力 key %q 重复登记", key)
 		}
 		seen[key] = true
-		switch word {
-		case plugin.CapabilityKeyEntryProcess, plugin.CapabilityKeyRenderDecorate:
-			// 宿主在固定时机调用的内部能力：由宿主包成注册表项，不走插件页授权。
-			continue
-		}
-		if !plugin.IsValidPermission(word) {
-			c.fail("能力 key %q 宿主不认识（可派发的能力词：%s）", key, strings.Join(plugin.CapabilityWords(), " / "))
-			continue
-		}
-		if !declared[word] {
-			c.fail("登记了能力 %q，但 Meta.Permissions 没声明它", key)
-		}
+		c.checkRegisteredCapability(meta, key)
 	}
 }
 

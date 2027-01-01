@@ -42,8 +42,10 @@ type Entry struct {
 	Interested    bool
 	NotInterested bool
 	ReadCompleted bool
-	OpenedAt      *time.Time
-	OpenCount     int
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// MoreLike 「更多 → 多看这类」显式正向事件；置真时 read=1、清 not_interested/interested。
+	MoreLike bool
+	OpenedAt *time.Time
+	OpenCount int
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }

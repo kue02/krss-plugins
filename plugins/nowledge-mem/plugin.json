@@ -2,6 +2,8 @@
   "id": "nowledge-mem",
   "name": "Nowledge Mem",
   "version": "0.0.1",
+  "sdkVersion": "0.1.8",
+  "minHostVersion": "1.5.0-dev.1",
   "transport": "http",
   "entrypoint": "./nowledge-mem",
   "capabilities": [

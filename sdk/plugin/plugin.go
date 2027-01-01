@@ -83,6 +83,13 @@ type Meta struct {
 	APIRoutes []APIRoute `json:"apiRoutes,omitempty"`
 	// Dependencies 插件声明的依赖（manifest 的 dependencies；宿主按声明校验启停 / 卸载门禁）。
 	Dependencies []PluginDependency `json:"dependencies,omitempty"`
+	// Provides 本插件对外派发的能力 key 声明（manifest 的 "provides"）。
+	// 每项可以是宿主内置能力词（与 Permissions 同源），也可以是本插件命名空间的自定义 key
+	// （`<pluginId>.<name>`，规则见 capability_keys.go）。自定义 key 必须归属本插件命名空间；
+	// 加载时校验，非法 / 跨命名空间的 key 拒装。声明 ≠ 授权：通用派发仍要过目标侧门禁。
+	Provides []string `json:"provides,omitempty"`
+	// CLI 声明式 CLI 运行时（transport = "cli-json"）的命令声明；仅该传输形态使用。
+	CLI *CliJSONSpec `json:"cli,omitempty"`
 }
 
 // NetworkConfig 插件 manifest 的网络策略。插件只能声明「怎么走」（模式），

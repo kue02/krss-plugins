@@ -245,6 +245,53 @@ type FeedStat struct {
 	Starred int `json:"starred"`
 }
 
+// NavigateTarget 声明式动作回执里请求宿主跳转的目标（与沙箱 bridge `plugin:navigate`
+// 同一套形状与语义）。只允许三类：切插件自己的视图 / 打开条目 / 打开宿主设置弹窗的插件标签页；
+// 插件不能揣任意 URL 进宿主路由，其余键宿主一律丢弃。
+//
+// 三类目标由宿主按既有优先级分流（前端共享 navigate 工厂）；`Settings` 为 true 时打开
+// 设置弹窗插件标签页。空目标（三个都没给）视同没带导航。
+type NavigateTarget struct {
+	// ViewID 插件自己注册的视图 id（宿主补 owner 前缀；不是本插件声明的视图会被丢弃）。
+	ViewID string `json:"viewId,omitempty"`
+	// EntryID 要打开的条目 id（字符串形态，与 bridge navigate 一致）。
+	EntryID string `json:"entryId,omitempty"`
+	// Settings 为 true 时打开宿主设置弹窗的插件标签页。
+	Settings bool `json:"settings,omitempty"`
+}
+
+// Navigate 字段长度上限（字节）：视图 id / 条目 id 只是定位键，超长截断后仍按未知目标处理。
+const navigateTargetMaxLen = 200
+
+// truncateRunes 按字节上限安全截断：逐码点累加，下一个码点会超上限就停下，
+// 绝不从中间切开一个多字节 UTF-8 字符（不会留下非法 UTF-8 尾字节）。
+func truncateRunes(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	var b []byte
+	for _, r := range s {
+		rb := string(r)
+		if len(b)+len(rb) > maxBytes {
+			break
+		}
+		b = append(b, rb...)
+	}
+	return string(b)
+}
+
+// NormalizeNavigateTarget 清洗导航目标：去空白、截长、丢弃空目标；三类都空 ⇒ nil。
+// 未知字段本就不进结构体；`settings` 非 true 忽略。视图归属（是不是本插件声明的视图）
+// 由宿主 service 再校一遍，这里只做形状与长度边界。
+func NormalizeNavigateTarget(t NavigateTarget) *NavigateTarget {
+	viewID := truncateRunes(strings.TrimSpace(t.ViewID), navigateTargetMaxLen)
+	entryID := truncateRunes(strings.TrimSpace(t.EntryID), navigateTargetMaxLen)
+	if viewID == "" && entryID == "" && !t.Settings {
+		return nil
+	}
+	return &NavigateTarget{ViewID: viewID, EntryID: entryID, Settings: t.Settings}
+}
+
 // InvokeResult 界面直调的结果。Message/Level 给提示条，Refresh 让前端失效哪几块缓存，
 // Files 是「插件产出了一个文件」（导出场景；56-30 的 Obsidian 导出是第一个用户）。
 type InvokeResult struct {
@@ -256,6 +303,42 @@ type InvokeResult struct {
 	Level   string          `json:"level,omitempty"`
 	Refresh []string        `json:"refresh,omitempty"`
 	Files   []ExportFile    `json:"files,omitempty"`
+	// ErrorCode 结构化错误码（Sip 风格，旧插件可留空保持原行为）：前端据此挑选恢复引导
+	// （去设置 / 去授权 / 稍后重试）；未知 code 被忽略，仍按 Message 展示。
+	ErrorCode string `json:"errorCode,omitempty"`
+	// Navigate 可选的宿主跳转目标：声明式动作无需沙箱 iframe，凭回执请求宿主跳转；
+	// 形状校验在宿主 service，执行在前端共享 navigate 工厂。旧插件不带此字段（零回归）。
+	Navigate *NavigateTarget `json:"navigate,omitempty"`
+}
+
+// 动作结果的结构化错误码取值（ErrorCodes 名单；宿主前端按 code 挑选恢复引导文案）。
+const (
+	// ErrorCodeNotConfigured 插件缺少必要配置（如服务器地址 / Token）→ 引导去插件设置。
+	ErrorCodeNotConfigured = "not_configured"
+	// ErrorCodeAuthExpired 登录态 / 授权已过期 → 引导重新授权 / 登录。
+	ErrorCodeAuthExpired = "auth_expired"
+	// ErrorCodeRateLimited 触发上游限流 → 提示稍后重试。
+	ErrorCodeRateLimited = "rate_limited"
+	// ErrorCodeUpstreamError 上游服务错误 / 网络异常 → 提示可重试。
+	ErrorCodeUpstreamError = "upstream_error"
+)
+
+// ErrorCodes 全部已知的动作结果错误码（排序）。
+var ErrorCodes = []string{
+	ErrorCodeAuthExpired,
+	ErrorCodeNotConfigured,
+	ErrorCodeRateLimited,
+	ErrorCodeUpstreamError,
+}
+
+// ValidErrorCode 判断 code 是不是已知的错误码（空串不算错误码）。
+func ValidErrorCode(code string) bool {
+	for _, item := range ErrorCodes {
+		if item == code {
+			return true
+		}
+	}
+	return false
 }
 
 // 结果渲染方式。8 个是既有的，data / modal 是 K0 · F1 新增。

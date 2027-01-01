@@ -5,7 +5,7 @@
 
 ## 插件列表
 
-当前 15 个官方插件，在 Krss「设置 → 插件 → 发现」里一键安装 / 更新（各插件的版本、安装包与签名以 [`registry.json`](registry.json) 为准）：
+当前 25 个官方插件，在 Krss「设置 → 插件 → 发现」里一键安装 / 更新（各插件的版本、安装包与签名以 [`registry.json`](registry.json) 为准）：
 
 | 插件 | id | 说明 |
 | --- | --- | --- |
@@ -24,6 +24,16 @@
 | [微信公众号正文](plugins/wechatread/README.md) | `wechatread` | 抓取公众号文章正文并提供原文渲染 |
 | [YouTube 评论](plugins/youtubecomments/README.md) | `youtubecomments` | 在视频详情页显示 YouTube 视频评论 |
 | [知乎评论](plugins/zhihucomments/README.md) | `zhihucomments` | 提供知乎文章 / 回答 / 想法的评论数据（需登录），由宿主内置评论区渲染 |
+| [Google 翻译（FREE）](plugins/google-translate/README.md) | `google-translate` | 免密钥的 Google 翻译通道，出网走宿主代抓 |
+| [微软翻译（FREE）](plugins/microsoft-translate/README.md) | `microsoft-translate` | 免密钥的微软翻译通道，出网走宿主代抓 |
+| [有道翻译（FREE）](plugins/youdao-translate/README.md) | `youdao-translate` | 免密钥的有道翻译通道，出网走宿主代抓 |
+| [B 站翻译（FREE）](plugins/bilibili-translate/README.md) | `bilibili-translate` | 免密钥的 B 站翻译通道，出网走宿主代抓 |
+| [R18 保护](plugins/r18guard/README.md) | `r18guard` | 标为 R18 的订阅在列表里整卡模糊，支持订阅 / 文件夹标记与设置开关 |
+| [Nowledge Mem 外部记忆](plugins/nowledge-mem/README.md) | `nowledge-mem` | 只读接入本机 Nowledge Mem，作为推荐排序的外部记忆 Provider |
+| [GitHub 星标](plugins/githubstars/README.md) | `githubstars` | 收藏来源：GitHub 星标仓库与 Gist，含 release 平台识别与正文解析 |
+| [B 站收藏](plugins/bilibilifavorites/README.md) | `bilibilifavorites` | 收藏来源：B 站自建 / 关注收藏夹、收藏的收藏夹与合集 |
+| [X 书签](plugins/xfavorites/README.md) | `xfavorites` | 收藏来源：X（Twitter）书签分页拉取与取消收藏 |
+| [知乎收藏](plugins/zhihufavorites/README.md) | `zhihufavorites` | 收藏来源：知乎自建 / 关注收藏夹、赞同动态与划线 |
 
 ### 插件包
 
@@ -55,6 +65,26 @@ scripts/build.sh       跨平台编译 + 打包 dist/<id>/<version>/<os>_<arch>.
 取值与 `credentialSites` 同 key（如 `"bilibili"` / `"zhihu"`）。宿主只按这类动作在
 收藏来源弹窗挂「扫码登录」入口；`loginSite` 留空或写错站点，对应来源卡片就不会出现
 扫码登录按钮。
+
+## 兼容声明检查（CI 必跑）
+
+改插件或发版前运行：
+
+```bash
+python3 scripts/check-compat.py          # 检查
+python3 scripts/check-compat.py --fix    # 自动修复被误改的兼容声明字段
+```
+
+规则：
+
+- 三条版本线独立：Krss 本体 `1.x`，SDK `0.1.x`，单个插件 `0.0.1` → `0.0.9`；不得串号。
+- `SDKMinCompatibleVersion` 必须等于已发布官方插件历史最低 `sdkVersion`（当前 `0.1.3`），不能提前抬高把老插件拒之门外。
+- 已发布版本的 `sdkVersion` / `minHostVersion` 不可修改；需要新能力必须递增插件版本再改声明。
+- 新插件 / 未发布版本的 `sdkVersion` 跟随当前 `SDKVersion`；`minHostVersion` 只写第一个包含所需宿主能力的版本（本批能力为 `1.5.0-dev.1`）。
+- `publish: true` 的插件必须有 README、含当前版本节的 CHANGELOG、有效图标文件。
+- 插件单插件独立发版，只给有改动的插件递增版本并打 `<plugin-id>/v<版本>` 标签，不再整仓批量发版。
+
+更多约定见 [`AGENTS.md`](AGENTS.md) 与 Krss 仓库 `docs/dev/发版规则.md`。
 
 ## 出网域名清单审计（network.hosts）
 
@@ -158,13 +188,13 @@ python3 scripts/gen-registry.py            # 生成
 
 ## 本地开发
 
-SDK 随 Krss 仓 `sdk/` 以子目录 module 发布（tag 形如 `sdk/vX.Y.Z`，当前最新已发布 tag 为 `sdk/v0.1.7`）。第三方插件直接：
+SDK 随 Krss 仓 `sdk/` 以子目录 module 发布（tag 形如 `sdk/vX.Y.Z`，当前最新已发布 tag 为 `sdk/v0.1.8`）。第三方插件直接：
 
 ```bash
-go get github.com/kue02/krss/sdk@v0.1.7
+go get github.com/kue02/krss/sdk@v0.1.8
 ```
 
-当前各插件清单统一声明 SDK `0.1.7`；仓库根 `sdk/` 为同步源副本，各插件 `go.mod` 通过相对
+新插件与使用本批新能力的插件声明 SDK `0.1.8`，未改动的已发布旧插件保留原 `0.1.7` / 宿主版本声明；仓库根 `sdk/` 为同步源副本，各插件 `go.mod` 通过相对
 `replace github.com/kue02/krss/sdk => ../../sdk` 引用，CI 克隆本仓即可构建、无需本机 Krss
 检出。
 

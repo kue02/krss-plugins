@@ -2,7 +2,7 @@
 
 本插件遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/zh-CN/1.1.0/) 与 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。
 
-## [0.0.1] - 2026-12-31
+## [0.0.1] - 2027-01-01
 
 ### 新增
 - 新增 GitHub 星标来源：星标仓库（`/user/starred`，star+json 取 `starred_at`）与星标 Gist（`/gists/starred`）两个范围分页。
@@ -14,4 +14,4 @@
 - 正文解析：仓库 README（html+json）；Gist 各文件按文件名分节拼 HTML。
 - 取消收藏：仓库 `DELETE /user/starred/:owner/:repo`；Gist `DELETE /gists/:id/star`。
 - 结构化错误归类：未授权 / 失效 `login_required`、不存在 `not_found`、限流 `rate_limited`（按 `Retry-After` / `X-RateLimit-Reset` 回填建议等待秒数）、其余 `other`。
-- 构建 SDK `0.2.0`，最低宿主 `1.4.9-dev.54`。
+- 构建 SDK `0.1.8`，最低宿主 `1.5.0-dev.1`。

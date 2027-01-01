@@ -194,6 +194,81 @@ func TestDataSource_新增字段归一(t *testing.T) {
 	require.Equal(t, "check", got.Query.Actions[0].States.Done.Icon, "别的过渡态不受影响")
 }
 
+// TestDataSource_查询筛选排序分页 声明式 filters / sortOptions / 分页游标 / 按需详情：归一不丢字段，未知取值只清自己。
+func TestDataSource_查询筛选排序分页(t *testing.T) {
+	item := queryOnly()
+	item.Query.Filters = []plugin.QueryFilter{
+		{
+			Key:     "status",
+			Label:   plugin.T("filter.status"),
+			Type:    "radio",
+			Default: "active",
+			Options: []plugin.FilterOption{
+				{Value: "active", Label: plugin.Plain("进行中")},
+				{Value: "done", Label: plugin.Plain("已完成")},
+			},
+		},
+		{Key: "bad-type", Type: "slider"},
+	}
+	item.Query.SortOptions = []plugin.SortOption{
+		{Key: "updated", Label: plugin.T("sort.updated"), Direction: "desc", Default: true},
+		{Key: "views", Direction: "sideways"},
+	}
+	item.Query.PageSize = 50
+	item.Query.Detail = &plugin.QueryDetail{Action: "detail", Label: plugin.T("detail.label")}
+
+	got := normalizedOne(t, item)
+	require.Len(t, got.Query.Filters, 2, "类型非法的筛选字段只清自己，不丢整条")
+	require.Equal(t, "status", got.Query.Filters[0].Key)
+	require.Equal(t, "radio", got.Query.Filters[0].Type)
+	require.Equal(t, "active", got.Query.Filters[0].Default)
+	require.Len(t, got.Query.Filters[0].Options, 2)
+	require.Empty(t, got.Query.Filters[1].Type, "未知控件形态清空")
+	require.Equal(t, "desc", got.Query.SortOptions[0].Direction)
+	require.True(t, got.Query.SortOptions[0].Default)
+	require.Empty(t, got.Query.SortOptions[1].Direction, "未知方向清空，缺省方向由宿主按 asc 处理")
+	require.Equal(t, 50, got.Query.PageSize)
+	require.Equal(t, "detail", got.Query.Detail.Action)
+
+	// 分页载荷：游标 / 还有更多原样下发。
+	payload := plugin.DataPayload{
+		Items:      []plugin.DataItem{{Key: "a"}},
+		Total:     9,
+		NextCursor: "eyJpIjo3fQ",
+		HasMore:   true,
+	}
+	raw, err := json.Marshal(payload)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"items":[{"key":"a"}],"total":9,"nextCursor":"eyJpIjo3fQ","hasMore":true}`, string(raw))
+}
+
+// TestDataSource_筛选排序校验 缺 key / 重复键 / 选项缺值 / 详情缺动作 / pageSize 越界：整条贡献被拒。
+func TestDataSource_筛选排序校验(t *testing.T) {
+	mustReject := func(mutate func(*plugin.DataSource), want string) {
+		item := queryOnly()
+		mutate(item.Query)
+		require.Contains(t, plugin.AreaContributionProblem(item), want)
+	}
+	mustReject(func(q *plugin.DataSource) { q.Filters = []plugin.QueryFilter{{Key: ""}} }, "filter without key")
+	mustReject(func(q *plugin.DataSource) {
+		q.Filters = []plugin.QueryFilter{{Key: "k"}, {Key: "k"}}
+	}, "duplicate query filter")
+	mustReject(func(q *plugin.DataSource) {
+		q.Filters = []plugin.QueryFilter{{Key: "k", Options: []plugin.FilterOption{{Value: ""}}}}
+	}, "option without value")
+	mustReject(func(q *plugin.DataSource) { q.SortOptions = []plugin.SortOption{{Key: ""}} }, "sort option without key")
+	mustReject(func(q *plugin.DataSource) {
+		q.SortOptions = []plugin.SortOption{{Key: "k"}, {Key: "k"}}
+	}, "duplicate query sort option")
+	mustReject(func(q *plugin.DataSource) { q.Detail = &plugin.QueryDetail{Action: "  "} }, "detail without action")
+	mustReject(func(q *plugin.DataSource) { q.PageSize = 200 }, "pageSize out of range")
+
+	// 详情动作计入贡献引用的动作集合。
+	item := queryOnly()
+	item.Query.Detail = &plugin.QueryDetail{Action: "detail"}
+	require.Contains(t, plugin.AreaContributionActions(item), "detail")
+}
+
 // TestRowAction_样式 行内动作样式：secondary 合法；未知样式仍丢弃整条贡献（K0 口径不变）。
 func TestRowAction_样式(t *testing.T) {
 	for _, style := range []string{"", "default", "primary", "danger", "secondary"} {

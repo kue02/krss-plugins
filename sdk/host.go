@@ -200,3 +200,58 @@ func (h *Host) HostDeleteTheme(ctx context.Context, themeID string) error {
 	target := h.api + "/api/plugins/" + url.PathEscape(h.pluginID) + "/host/themes/" + url.PathEscape(themeID)
 	return h.hostDelete(ctx, target)
 }
+
+// invokePluginRequest 跨插件调用请求（POST /api/plugins/<self>/host/invoke 的载荷）。
+type invokePluginRequest struct {
+	Target  string               `json:"target"`
+	Key     string               `json:"key"`
+	Payload json.RawMessage      `json:"payload,omitempty"`
+	Chain   *plugin.InteropChain `json:"chain,omitempty"`
+}
+
+// InvokePluginCapability 调用另一个已启用插件对外派发的能力（插件间互调）。
+//
+// 门禁由宿主统一把关：
+//   - 调用方必须声明 plugin.invoke 权限（没声明 ⇒ 403）；
+//   - 目标插件必须存在且已启用；目标 key 必须是目标插件已声明并注册的能力；
+//   - 宿主侧再按目标 key 走目标自己的声明 / 授权门禁；
+//   - 调用链有深度上限与成环检测，超时由 ctx 控制（宿主另加一层有界预算兜底）。
+//
+// payload 是不透明 JSON；目标返回的错误原样带回到调用方。Builtin 插件不走本通道，
+// 直接调宿主 service 层的同名方法。
+func (h *Host) InvokePluginCapability(ctx context.Context, targetPluginID, key string, payload json.RawMessage) (plugin.CapabilityResult, error) {
+	if !h.Usable() {
+		return plugin.CapabilityResult{}, fmt.Errorf("宿主通道不可用：宿主没有注入 KRSS_PLUGIN_API/TOKEN/ID")
+	}
+	body := invokePluginRequest{Target: targetPluginID, Key: key, Payload: payload}
+	// 带上调用链状态：插件 handler 收到的 ctx 里若已有上游链，继续跨跳累积；
+	// 没有链（单跳 / 旧插件）时不带 chain 字段，宿主按零值处理。
+	if chain := plugin.InteropChainFromContext(ctx); !chain.Empty() {
+		body.Chain = &chain
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return plugin.CapabilityResult{}, err
+	}
+	target := h.api + "/api/plugins/" + url.PathEscape(h.pluginID) + "/host/invoke"
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(raw))
+	if err != nil {
+		return plugin.CapabilityResult{}, err
+	}
+	httpReq.Header.Set("X-Krss-Plugin-Token", h.token)
+	httpReq.Header.Set("Content-Type", "application/json")
+	resp, err := h.client.Do(httpReq)
+	if err != nil {
+		return plugin.CapabilityResult{}, err
+	}
+	defer resp.Body.Close()
+	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+	if resp.StatusCode >= 400 {
+		return plugin.CapabilityResult{}, hostErrorFromBody("invoke", resp.StatusCode, respBody)
+	}
+	var out plugin.CapabilityResult
+	if err := json.Unmarshal(respBody, &out); err != nil {
+		return plugin.CapabilityResult{}, err
+	}
+	return out, nil
+}

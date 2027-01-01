@@ -207,7 +207,11 @@ func (r *Registry) DispatchCapability(ctx context.Context, pluginID, key string,
 	}
 	for _, entry := range entries {
 		if entry.key == key {
-			return entry.handler(ctx, CapabilityRequest{PluginID: pluginID, Key: key, Payload: payload})
+			req := CapabilityRequest{PluginID: pluginID, Key: key, Payload: payload}
+			if chain := InteropChainFromContext(ctx); !chain.Empty() {
+				req.Chain = &chain
+			}
+			return entry.handler(ctx, req)
 		}
 	}
 	return CapabilityResult{}, fmt.Errorf("%w: %s", ErrCapabilityUnknown, key)

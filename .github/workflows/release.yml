@@ -44,6 +44,9 @@ jobs:
           test "$jid" == "$PID" || { echo "标签插件 $PID 与清单 id $jid 不一致" >&2; exit 1; }
           test "$jver" == "$PVER" || { echo "标签版本 $PVER 与清单版本 $jver 不一致" >&2; exit 1; }
 
+      - name: Check plugin compatibility declarations
+        run: python3 scripts/check-compat.py
+
       - name: Validate signing secret
         env:
           KRSS_PLUGIN_SIGNING_PRIVATE_KEY: ${{ secrets.KRSS_PLUGIN_SIGNING_PRIVATE_KEY }}

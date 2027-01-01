@@ -6,7 +6,11 @@ package plugin
 // `sdk/vX.Y.Z`（见 docs/plugins/README.md「SDK 怎么引用」）。打这个 tag 时，
 // 本常量必须与 tag 中的版本号一致；SDK 有破坏性改动就 bump minor/major。
 //
-// 0.2.0：
+// 0.1.8：
+//   - 新增 entry.card.decorate 权限词 / 能力词与条目卡片装饰契约（entry_card.go）：
+//     宿主按批把列表里的条目交给插件，插件返回需要装饰的条目（如 kind="blur" 整卡模糊）；
+//   - TranslateRequest 增加 FeedID / EntryID 上下文，插件可带 FeedID 经宿主 /net 走订阅代理；
+//   - 宿主 /net 对 translate.text 授权插件放宽限速档；
 //   - FavoriteSourceProvider 升级：PullFavorites 改为 FavoritePullRequest（sourceId/accountId/cursor）；
 //     FavoriteSourceDescriptor 新增 CredentialSite / LoginSite / SupportsPublicAccounts / SupportsScopes / CookieHint；
 //     FavoriteItem 新增 AuthorURL / Content / Meta / Stats（FavoriteStats 展示元数据）；
@@ -15,13 +19,11 @@ package plugin
 //     FavoritePublicAccountProvider（公开主页账号解析/刷新/拉取）；NewCapabilityHost 为 FavoriteSourceProvider
 //     自动注册 favorites.sync / favorites.write 能力 handler；/meta capabilities 自动补 favorite-source；
 //   - Host 新增 CredentialAccounts / CredentialsForAccount（多账号凭证库）与 RSSHubConfig（宿主 RSSHub 配置）；
-//   - network.requestHeaders 允许显式声明 authorization（插件向第三方 API 出示自己的凭证，宿主不注入自身身份；未声明仍丢弃）。
-//
-// 0.1.8：
-//   - 新增 entry.card.decorate 权限词 / 能力词与条目卡片装饰契约（entry_card.go）：
-//     宿主按批把列表里的条目交给插件，插件返回需要装饰的条目（如 kind="blur" 整卡模糊）；
-//   - TranslateRequest 增加 FeedID / EntryID 上下文，插件可带 FeedID 经宿主 /net 走订阅代理；
-//   - 宿主 /net 对 translate.text 授权插件放宽限速档。
+//   - network.requestHeaders 允许显式声明 authorization（插件向第三方 API 出示自己的凭证，宿主不注入自身身份；未声明仍丢弃）；
+//   - embedding 语义检索：embedding.generate 权限词与 ProviderKindEmbedding（EmbeddingRequest / EmbeddingResponse）；
+//   - 宿主只读数据新增 HostSemanticSearch / HostSimilarEntries / HostEmbeddingStatus
+//     与 HostSemanticSearchResponse / HostSimilarResponse / HostEmbeddingStatus 类型（均需 entries:read）；
+//   - 外部记忆：memory.context 权限词与 ProviderKindMemory（MemoryRequest / MemoryResponse），宿主可接入只读外部记忆。
 //
 // 0.1.7：
 //   - translate.text 权限词、ProviderKindTranslate 与 TranslateRequest/TranslateResponse，
@@ -55,11 +57,11 @@ package plugin
 //
 // 0.x 阶段的兼容口径：插件声明的 sdkVersion 落在 [SDKMinCompatibleVersion, SDKVersion]
 // 窗口内即视为兼容（同 major 0、要求版本不高于宿主）；低于基线的插件按不兼容拒绝。
-// 0.2.0 相对 0.1.7 对非收藏插件为纯增量兼容（新能力/新字段均为可选，旧插件不声明即不受影响），
-// 因此把基线放在 0.1.7；0.1.0 等更早的旧插件仍按 sdk_minor 拒绝。
+// 0.1.8 相对 0.1.7 / 0.1.3 保持向后兼容（新能力/新字段均为可选，旧插件不声明即不受影响）；
+// 基线放在 0.1.3，允许仍按 0.1.3 声明的存量官方插件继续安装。
 //
-// 上一发布 tag：sdk/v0.1.6。
+// 上一发布 tag：sdk/v0.1.7。
 const (
-	SDKVersion              = "0.2.0"
-	SDKMinCompatibleVersion = "0.1.7"
+	SDKVersion              = "0.1.8"
+	SDKMinCompatibleVersion = "0.1.3"
 )

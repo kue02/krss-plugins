@@ -13,13 +13,15 @@
  *               plugin:settings.get|set           {id, key?, value?}（读写自己的插件设置）
  *               plugin:entries.get                {id, entryId}
  *               plugin:entries.query              {id, filter?, limit?, offset?}
+ *               plugin:entries.setRead            {id, entryId, read}
+ *               plugin:entries.setStarred          {id, entryId, starred}
  *               plugin:feeds.list                 {id}
  *               plugin:panels.list                {id, entryId}
  *               plugin:actions.invoke             {id, actionId, params?}
  *               plugin:ui.toast                   {message}
  *               plugin:ui.confirm                 {id, title, body}
  *               plugin:ui.close                   {}（请求宿主关闭承载本页的模态框）
- *               plugin:navigate                   {viewId|entryId}
+ *               plugin:navigate                   {viewId|entryId|settings:boolean}
  *               plugin:net.get                    {id, url, method?, headers?, body?}
  *               plugin:credentials.get            {id, site}
  *               plugin:credentials.set            {id, site, values}（只限本插件声明过的站点）
@@ -409,6 +411,23 @@
         if (opts.limit !== undefined && opts.limit !== null) payload.limit = opts.limit;
         if (opts.offset !== undefined && opts.offset !== null) payload.offset = opts.offset;
         return request("plugin:entries.query", payload);
+      },
+      /**
+       * 标记已读 / 未读（需 entries:write 权限）。read=true 标已读，false 标未读；
+       * 其余形状的值按 false 处理（与宿主布尔归一化同口径）。
+       */
+      setRead: function (entryId, read) {
+        return request("plugin:entries.setRead", {
+          entryId: requireText("entryId", entryId),
+          read: read === true
+        });
+      },
+      /** 星标 / 取消星标（需 entries:write 权限）；非 true 一律按 false。 */
+      setStarred: function (entryId, starred) {
+        return request("plugin:entries.setStarred", {
+          entryId: requireText("entryId", entryId),
+          starred: starred === true
+        });
       }
     },
 
@@ -599,12 +618,16 @@
       return request("plugin:file.save", payload);
     },
 
-    /** 只允许「切视图 / 打开条目」两种，其余键丢掉（沙箱不能揣任意 URL 进宿主路由） */
+    /**
+     * 只允许「切视图 / 打开条目 / 打开宿主设置」三种，其余键丢掉（沙箱不能揣任意 URL 进宿主路由）。
+     * settings: true 打开宿主设置弹窗（插件标签页）；与 viewId / entryId 互斥，宿主按 viewId → entryId → settings 取首个命中。
+     */
     navigate: function (target) {
       var options = target || {};
       var payload = {};
       if (options.viewId) payload.viewId = String(options.viewId);
       if (options.entryId) payload.entryId = String(options.entryId);
+      if (options.settings === true) payload.settings = true;
       post("plugin:navigate", payload);
     },
 

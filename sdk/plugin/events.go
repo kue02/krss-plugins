@@ -44,6 +44,9 @@ const (
 	EventRefreshDone = "refresh.done"
 	// EventFilterMatched 过滤规则命中一条条目。
 	EventFilterMatched = "filter.matched"
+	// EventEntriesBulkChanged 批量入库完成（OPML 导入 / 备份恢复等）：只发一次汇总事件，
+	// 不逐条 entry.created；载荷见 EventEntriesBulkChangedPayload。
+	EventEntriesBulkChanged = "entries.bulk_changed"
 )
 
 // AllEvents 全部已知宿主事件（注册表 / 契约测试枚举用）。
@@ -55,6 +58,7 @@ var AllEvents = []string{
 	EventFolderCreated, EventFolderUpdated, EventFolderDeleted,
 	EventFilterCreated, EventFilterUpdated, EventFilterDeleted,
 	EventRefreshDone, EventFilterMatched,
+	EventEntriesBulkChanged,
 }
 
 // ValidEvent 判断事件名是否已知。
@@ -111,6 +115,17 @@ type EventFilterMatchedPayload struct {
 type EventEntryUpdatedPayload struct {
 	Feed  model.Feed  `json:"feed"`
 	Entry model.Entry `json:"entry"`
+}
+
+// EventEntriesBulkChangedPayload entries.bulk_changed 载荷（批量入库汇总事件）。
+//
+//   - Op: 批量来源操作（如 "opml_import" / "backup_restore"）；
+//   - Count: 本次批量操作入库 / 影响的记录条数；
+//   - Source: 不含绝对路径与敏感信息的最小来源标识（如 "opml" / "backup"）；留空可省略。
+type EventEntriesBulkChangedPayload struct {
+	Op     string `json:"op"`
+	Count  int    `json:"count"`
+	Source string `json:"source,omitempty"`
 }
 
 // EventEntriesStatePayload entry.read / entry.unread / entry.starred / entry.unstarred 载荷。
