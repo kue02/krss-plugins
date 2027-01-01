@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T14:56:36Z",
+  "generatedAt": "2027-01-01T14:58:19Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -946,7 +946,48 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {},
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/r18guard/v0.0.1/r18guard-0.0.1-darwin_amd64.zip",
+          "sha256": "614c905e780583e3d5e47f1353654f8578312a1d334eba0a77a1f3d7476f441b",
+          "size": 2939520,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "H11Tjzol23uAtYxqa2FSbJrdfCEiFJncRZX4K_lCoZhbeiNEj8NNXFX1yYxlPo2qZ_Zwa_rYjZZS0xuqSq3dCQ"
+          }
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/r18guard/v0.0.1/r18guard-0.0.1-darwin_arm64.zip",
+          "sha256": "99d8f45721ca1f468bf3e2e44dd9f922336356b5391c315d80d220a417a8213a",
+          "size": 2721420,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "ttSPxIyj8Hy93VGLTcmDoH-C_ueGb-uIfgynHHgqiJrwpG6xuFWRhulCdSdqbUOL9PEROm3y-ZI_1xriNNjuCQ"
+          }
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/r18guard/v0.0.1/r18guard-0.0.1-linux_amd64.zip",
+          "sha256": "2fdec5cd5c665e909d53feafc3fe01ed564f7c848d99dad3f894a6178d994217",
+          "size": 2907040,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "iYgr7yDFEe42te6Kk0MELAGA784dCAPpO-AIJoj0CrCjMLxqTrwuuOw-6EaqsoKwMmvV_1FREYJyz7tyNgejBg"
+          }
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/r18guard/v0.0.1/r18guard-0.0.1-linux_arm64.zip",
+          "sha256": "02969ac6a8650811994b8fe6f29bf739e449a41c09e6bc52354b0fd2e9e924a7",
+          "size": 2628988,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "_hmge6j4qFqUufG_xWUKTMSMkQg1t2fWm5OioisHswx1mcjO8J-B-X1K76qwtvbGE0KVbiVHGxtgVjNqK7Y9CQ"
+          }
+        }
+      },
       "icon": "icon.svg",
       "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/r18guard/icon.svg",
       "permissions": [
