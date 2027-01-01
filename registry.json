@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T14:51:52Z",
+  "generatedAt": "2027-01-01T14:53:25Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -620,7 +620,48 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {},
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/google-translate/v0.0.1/google-translate-0.0.1-darwin_amd64.zip",
+          "sha256": "6780033bfd10c4a6c0b3e74485d7ab04f63a0211e74b7c5356776ae45e8ed0cc",
+          "size": 2916922,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "CcrbtxWshbK0IuChl_I_QUfWjVHZxRC5Dc--JIaf_7uNTOzf-pRf9_mJzeTa58RQzVnN29WeAHW6LaqF2JuyCg"
+          }
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/google-translate/v0.0.1/google-translate-0.0.1-darwin_arm64.zip",
+          "sha256": "696b8e6a8a4e125b42e29823d60f4e78e3d733c56f389dcc87ec8fa9adc45751",
+          "size": 2701563,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "etfmk-NPEw5wugujQuJfNxkrZBnBjTiHLicMV7qAX77E5ft_IWCGzWIUEjDlMRg98ifEm2o9k_wjcmA6B90FCg"
+          }
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/google-translate/v0.0.1/google-translate-0.0.1-linux_amd64.zip",
+          "sha256": "f2fb9d6a54c1fb2fd68a083f397e6aaf51226589591e51ca0448d050bbde4e28",
+          "size": 2887387,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "e96CFqg4d4wrNDfQNPKP_EiisCNuSSszqCX12KpQ8_gFaCnmcLViSz3h8tPHmfIw1cwFULMFNh3bENLIGBN1AA"
+          }
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/google-translate/v0.0.1/google-translate-0.0.1-linux_arm64.zip",
+          "sha256": "35a145cc1b2c643f40e4095bf263c2208941c1b3ffc682a8605f954a274858ce",
+          "size": 2613779,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "b0swIUHpnfl4bpZte7ECot_8YxmnccF7AetXlW_-G_ySVOcRaoQ_dXxWGPj5d9w5vZL1bXxaJP6ej3I-OwpDDg"
+          }
+        }
+      },
       "icon": "icon.svg",
       "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/google-translate/icon.svg",
       "permissions": [
