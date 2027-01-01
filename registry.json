@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T14:58:19Z",
+  "generatedAt": "2027-01-01T15:00:02Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -1400,7 +1400,48 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {},
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/xfavorites/v0.0.1/xfavorites-0.0.1-darwin_amd64.zip",
+          "sha256": "fc035f65c2538a0d2a0261a289fcc52ce999ea9cc0ce05cfa47ac2e78e0360dd",
+          "size": 2980095,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "eGzGvNJCRunpq_xkeF5d58tiu95iTSTdKS7Cc7UbMnNfydXjR_7PRe8jri6bK72ZW4lCe-N_rMD293RDdjZPBw"
+          }
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/xfavorites/v0.0.1/xfavorites-0.0.1-darwin_arm64.zip",
+          "sha256": "c254a58666efc7736ced28e3479be1e524d6e32d3359d95870286a8c2739e522",
+          "size": 2760341,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "JIwBlu-b2l4_PPB6eREv6rk56nmvrqzr23H_O8ao6pbAeF2kKTTIWD2y28OUcYLclnwz7b1vFaCJYjy8HJQLBQ"
+          }
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/xfavorites/v0.0.1/xfavorites-0.0.1-linux_amd64.zip",
+          "sha256": "028484290d39439eb647982ea42c38550e6a38e6a30c4cfd9cc11bdc1d3e0763",
+          "size": 2944805,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "E4vb4INJip5OLaW8AOWOCyjyuQ527rZ3T3MzvgU8S-i-GcwYDMFpwWujnNIkrmJ07NXkcy-9KZx4nRfqgZ2sCA"
+          }
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/xfavorites/v0.0.1/xfavorites-0.0.1-linux_arm64.zip",
+          "sha256": "193efe180cd14a956f286ed0fbf9092ca5b8507079b5f20e3afb1e7d6271b3e3",
+          "size": 2665956,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "y5_iHyyySeJsoQmTuwIoypr-22Y5r3XRPSGRK7lNYVtLGwXqASi1NrCDp8IfmAV5J16a_jwZe8JKLuGz3BvVAA"
+          }
+        }
+      },
       "icon": "icon.svg",
       "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/xfavorites/icon.svg",
       "permissions": [
