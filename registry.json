@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T14:48:03Z",
+  "generatedAt": "2027-01-01T14:50:02Z",
   "bundles": [
     {
       "schemaVersion": 1,
@@ -193,7 +193,48 @@
       "version": "0.0.1",
       "author": "Krss",
       "tier": "official",
-      "platforms": {},
+      "platforms": {
+        "darwin-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/bilibilifavorites/v0.0.1/bilibilifavorites-0.0.1-darwin_amd64.zip",
+          "sha256": "9c4e71ff6f4c6d4bb8f7913f8daf062b6a9c1f2b1e76094251f29aa21ca9606b",
+          "size": 3723841,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "A7l1OAFhxRU4oljsnN8B0-G0tHKQe4H8YOGGQr9wApRRnRaIUGyLU0etLDSSASyMU9u6bImp37K70_Z-yIk-Bw"
+          }
+        },
+        "darwin-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/bilibilifavorites/v0.0.1/bilibilifavorites-0.0.1-darwin_arm64.zip",
+          "sha256": "65b124e45d1562c57e8278ce40310264ac59965b1271547e253c990c6e8d32e8",
+          "size": 3476669,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "1EdeKhCkROQYBvFtqfb1TKC2vAf1AxkWwcXXLEF50beR0C1HG0aUTQds-YU_S-8gfIzpioKGmFhGgnPwIWCLBg"
+          }
+        },
+        "linux-amd64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/bilibilifavorites/v0.0.1/bilibilifavorites-0.0.1-linux_amd64.zip",
+          "sha256": "95b9c202a21e50f200fe2be1ae6e06bc1e3deef7238520260fb6f785304f68ef",
+          "size": 3677293,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "PoayBVOFPfDUlwo4szcmvekhFDKCHkOlvNu3FZ_wKlJNDXSDJ5K8e-oV0591Ix1PHC3LZvn6G5GQZZ98mSg2Cg"
+          }
+        },
+        "linux-arm64": {
+          "url": "https://github.com/kue02/krss-plugins/releases/download/bilibilifavorites/v0.0.1/bilibilifavorites-0.0.1-linux_arm64.zip",
+          "sha256": "29fde5b09e9f2d75a0115333e327173220d2e95c210c3025030a3de96986c105",
+          "size": 3361027,
+          "signature": {
+            "alg": "ed25519",
+            "keyId": "official-2026-12",
+            "signature": "SdqITri_WeOuZYunQrJ2iZ4H3a-D-ca5Culi_S0f2zqc_A3iXLExr6FEYWtEmTZkd93lELNsbcDQoc7hDiDiBA"
+          }
+        }
+      },
       "icon": "icon.svg",
       "iconUrl": "https://raw.githubusercontent.com/kue02/krss-plugins/main/plugins/bilibilifavorites/icon.svg",
       "permissions": [
