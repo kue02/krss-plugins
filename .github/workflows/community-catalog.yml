@@ -1,0 +1,65 @@
+name: Community Catalog
+
+on:
+  schedule:
+    # 每 30 分钟扫描一次 topic:krss-plugin，生成轻量社区发现目录（避开整点高峰）
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/community-catalog.yml"
+      - "scripts/gen-community-catalog.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: community-catalog
+  cancel-in-progress: true
+
+jobs:
+  catalog:
+    name: Generate & publish community.json
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch previous published catalog
+        run: |
+          set -euo pipefail
+          if git fetch origin dist:refs/remotes/origin/dist --depth=1 2>/dev/null; then
+            git show refs/remotes/origin/dist:community.json > /tmp/previous-community.json || true
+          fi
+
+      - name: Generate community catalog
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/gen-community-catalog.py \
+            --output /tmp/community.json \
+            --previous /tmp/previous-community.json
+
+      - name: Publish to dist branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git show-ref --verify --quiet refs/remotes/origin/dist; then
+            git checkout -B dist refs/remotes/origin/dist
+          else
+            git checkout --orphan dist
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          cp /tmp/community.json community.json
+          git add community.json
+          if git diff --cached --quiet; then
+            echo "community catalog unchanged"
+            exit 0
+          fi
+          git commit -m "chore(community): 更新社区插件目录"
+          git push origin HEAD:dist

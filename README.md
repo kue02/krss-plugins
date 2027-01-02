@@ -177,6 +177,23 @@ python3 scripts/gen-registry.py            # 生成
 }
 ```
 
+## 社区插件发现目录（dist 分支 community.json）
+
+`topic:krss-plugin` 的社区插件由 [Community Catalog 工作流](.github/workflows/community-catalog.yml)
+每 30 分钟扫描一次：用 `GITHUB_TOKEN` 调 GitHub Search API，并发读取各仓库默认分支根目录的
+`registry.json` / `bundle.json`，把**轻量发现索引**写到独立 `dist` 分支的 `community.json`：
+
+- 只含展示与发现字段（id / 名称 / 描述 / 版本 / 作者 / repo / branch / 权限 / hosts / 平台名等）；
+- **不包含**平台包下载地址、sha256、签名、README 正文，这些安装时再按来源仓库的完整 registry 按需读取；
+- 不放进 `main`、不合并进官方 `registry.json`，避免每次官方发版解析整份大索引；
+  raw 地址为 `https://raw.githubusercontent.com/kue02/krss-plugins/dist/community.json`；
+- 单个仓库读取失败时保留上一版目录中该仓库的条目；搜索被 1000 条上限截断时同样保留旧条目。
+
+本地生成 / 验证：
+
+```bash
+python3 scripts/gen-community-catalog.py --output /tmp/community.json
+```
 
 ### 插件包（bundles/）
 
